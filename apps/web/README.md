@@ -2,9 +2,9 @@
 
 TanStack Start + Tailwind v4. Screens read data through the hooks in
 `src/lib/data` (the contract with the Solana client is at the top of
-`index.ts`). There is no mock data: until T05 and T10 exist, every hook
-throws `NotConnectedError`, and the screens that need data show the
-"Not connected to Solana yet" error screen.
+`index.ts`). There is no mock data: until T10 exists, the challenge
+hooks throw `NotConnectedError`, and the screens that need them show
+the "Not connected to the unplugd program yet" error screen.
 
 ```sh
 pnpm install
@@ -55,6 +55,15 @@ commit sample data.
   `src/components/icons.tsx`, bottom navigation in `BottomNav.tsx`,
   switches in `PrefSwitches.tsx`.
 - Amounts are `bigint` (`src/lib/solana/amount.ts`).
+- **Wallet**: one Kit client in `src/lib/solana/client.ts` (RPC URL and
+  USDC mint from env, see `config.ts`), published by `ClientProvider` in
+  `__root.tsx`. Screens use `useWallet()` (status, address, wallet list,
+  connect / disconnect) and `useBalances()` (SOL and USDC) from
+  `src/lib/data`. Both are safe during SSR: `ready` is false until the
+  page hydrates. UI: `ConnectWallet` and `WalletCard` in
+  `src/components/Wallet.tsx`. Mobile Wallet Adapter registers itself on
+  Android over HTTPS (or localhost); on iOS the app offers links that open
+  it in the Phantom or Solflare browser.
 - **Game modes**: the list on `/modes` comes from `src/lib/modes.ts`.
   To add a mode, add it there and add its texts under `modes.items` in
   every language.

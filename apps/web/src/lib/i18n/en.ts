@@ -30,7 +30,6 @@ const en = {
     intro: 'Set a daily limit and stake money. Go over it and the money goes into a pool for a night out with your crew.',
     steps: { stake: 'Stake', hold: 'Hold', goOut: 'Go out' },
     cta: 'Start',
-    connect: 'I have a wallet → connect',
   },
   home: {
     dayOf: (day: number, days: number) => `DAY ${day} / ${days}`,
@@ -132,11 +131,28 @@ const en = {
     theme: 'Theme',
     themes: { light: 'Light', dark: 'Dark', system: 'System' },
     wallet: 'Wallet',
-    walletNotConnected: 'Not connected yet',
     network: 'Network',
     about: 'About',
     version: 'Version',
     app: 'App',
+  },
+  wallet: {
+    connect: 'Connect wallet',
+    connectWith: (name: string) => `Connect ${name}`,
+    connecting: 'Connecting…',
+    connected: (address: string) => `Connected: ${address}`,
+    notConnected: 'Not connected yet',
+    disconnect: 'Disconnect',
+    failed: 'Could not connect the wallet.',
+    noWallet: 'No Solana wallet in this browser.',
+    getPhantom: 'Get Phantom',
+    openIn: (name: string) => `Open in ${name}`,
+    openInHint: 'On a phone, open unplugd in your wallet app’s browser.',
+    address: 'Address',
+    sol: 'SOL',
+    usdc: 'USDC',
+    balanceFailed: 'Could not load the balance.',
+    retry: 'Retry',
   },
   install: {
     button: 'Install the app',
@@ -160,8 +176,8 @@ const en = {
   error: {
     title: 'Something went wrong',
     retry: 'Try again',
-    notConnected: 'Not connected to Solana yet',
-    notConnectedBody: 'This screen needs your wallet and the unplugd program on devnet. Neither is connected yet.',
+    notConnected: 'Not connected to the unplugd program yet',
+    notConnectedBody: 'This screen reads your challenge from the unplugd program on devnet, and the app cannot reach it yet.',
   },
 }
 

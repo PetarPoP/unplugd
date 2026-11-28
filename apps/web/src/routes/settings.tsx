@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { InstallCard } from '../components/InstallApp'
 import { LanguageSwitch, ThemeSwitch } from '../components/PrefSwitches'
+import { WalletCard } from '../components/Wallet'
 import { BackButton, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 
@@ -42,11 +43,7 @@ function Settings() {
 
       <section className="flex flex-col gap-2">
         <MonoLabel>{t.settings.wallet}</MonoLabel>
-        {/* T05: wallet connection and address go here */}
-        <div className="rounded-3xl bg-card px-[18px] py-1">
-          <Row label={t.settings.wallet} value={t.settings.walletNotConnected} />
-          <Row label={t.settings.network} value="Solana devnet" />
-        </div>
+        <WalletCard />
       </section>
 
       <section className="flex flex-col gap-2">

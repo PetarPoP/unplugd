@@ -7,18 +7,20 @@
 // - Write hooks return an async function that resolves when the transaction
 //   is confirmed and rejects with a readable Error.
 //
-// There is no wallet (T05) or program client (T10) yet, so every hook throws
-// NotConnectedError. The app never shows made-up data. T10 replaces the
-// bodies below and keeps the signatures, so the screens do not change.
+// There is no program client (T10) yet, so the challenge hooks below throw
+// NotConnectedError. The app never shows made-up data. T10 replaces their
+// bodies and keeps the signatures, so the screens do not change.
 import type { Challenge, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
+export { shortAddress, useBalances, useWallet } from '../solana/wallet'
+export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
-/** Thrown while the app cannot read from or write to Solana. */
+/** Thrown while the app cannot read from or write to the unplugd program. */
 export class NotConnectedError extends Error {
   override name = 'NotConnectedError'
   constructor() {
-    super('Not connected to Solana yet')
+    super('Not connected to the unplugd program yet')
   }
 }
 

@@ -1,9 +1,11 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import type { ComponentType } from 'react'
 import { InstallButton } from '../components/InstallApp'
+import { ConnectWallet } from '../components/Wallet'
 import { LanguageSwitch } from '../components/PrefSwitches'
 import { LockIcon, PhoneOffIcon, PowerIcon, UsersIcon } from '../components/icons'
 import { Screen } from '../components/ui'
+import { shortAddress, useWallet } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 
 export const Route = createFileRoute('/')({ component: Start })
@@ -16,6 +18,8 @@ const steps: { key: 'stake' | 'hold' | 'goOut'; Icon: ComponentType<{ size?: num
 
 function Start() {
   const { t } = useI18n()
+  const { address } = useWallet()
+  const navigate = useNavigate()
   return (
     <Screen className="items-center px-6 pt-6 pb-8 text-center">
       <div className="self-end">
@@ -47,10 +51,11 @@ function Start() {
           {t.start.cta}
         </Link>
         <InstallButton quiet className="w-full" />
-        {/* T05: wallet connection goes here */}
-        <Link to="/home" className="text-sm font-medium text-ink-soft underline">
-          {t.start.connect}
-        </Link>
+        {address ? (
+          <span className="text-sm font-medium text-green">{t.wallet.connected(shortAddress(address))}</span>
+        ) : (
+          <ConnectWallet className="w-full" onConnected={() => void navigate({ to: '/home' })} />
+        )}
       </div>
     </Screen>
   )
