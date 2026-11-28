@@ -10,7 +10,7 @@
 // There is no program client (T10) yet, so the challenge hooks below throw
 // NotConnectedError. The app never shows made-up data. T10 replaces their
 // bodies and keeps the signatures, so the screens do not change.
-import type { Challenge, NewChallenge, Player, Pool, WeekStats } from './types'
+import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
 export { shortAddress, useBalances, useWallet } from '../solana/wallet'
@@ -49,7 +49,19 @@ export function useWeek(): WeekStats {
 }
 
 /** Creates a challenge and pays the stake (`create_challenge` + `join_challenge`). */
-export function useCreateChallenge(): (input: NewChallenge) => Promise<void> {
+export function useCreateChallenge(): (input: NewChallenge) => Promise<CreatedChallenge> {
+  return async () => {
+    throw new NotConnectedError()
+  }
+}
+
+/** The challenge behind an invite code, or null when the code is unknown or the challenge has started. */
+export function useInvite(_code: string): Invite | null {
+  throw new NotConnectedError()
+}
+
+/** Joins the challenge of an invite code and pays the stake (`join_challenge`). */
+export function useJoinChallenge(): (code: string) => Promise<void> {
   return async () => {
     throw new NotConnectedError()
   }

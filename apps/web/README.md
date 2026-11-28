@@ -41,6 +41,7 @@ commit sample data.
 | `/modes` | Game modes |
 | `/stats` | Stats |
 | `/duel/$friendId` | Challenge a friend (`$friendId` is the friend's wallet address) |
+| `/j/$code` | Crew invite link: connects the wallet and joins the challenge |
 | `/settings` | Language, theme, wallet, version |
 
 - **i18n**: all UI text is in `src/lib/i18n/en.ts` and `hr.ts`. Use

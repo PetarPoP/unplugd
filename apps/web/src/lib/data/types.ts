@@ -33,8 +33,8 @@ export interface Challenge {
   leftTodayMin: number
   /** One entry per day of the challenge. */
   history: DayResult[]
-  /** Invite link without the protocol, e.g. "unplugd.app/j/7KQ2-HVR". */
-  invite: string
+  /** Code of the crew invite link (`/j/<code>`, see inviteUrl). */
+  inviteCode: string
 }
 
 export interface Pool {
@@ -59,4 +59,21 @@ export interface NewChallenge {
   stake: bigint
   days: number
   goalLabel: string
+}
+
+export interface CreatedChallenge {
+  /** Code for the crew invite link (`/j/<code>`). */
+  inviteCode: string
+}
+
+/** A challenge someone was invited to, read by its invite code. */
+export interface Invite {
+  poolName: string
+  goalLabel: string
+  dailyLimitMin: number
+  /** Stake every player pays when joining. */
+  stake: bigint
+  days: number
+  /** Players who already joined. */
+  members: Player[]
 }
