@@ -53,7 +53,7 @@ report (T30).
 | T07 | ~~Program: report_day, settle, refund, payout with voting~~ (done) | `program/settlement` | P0 | T06 | punff |
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
 | T09 | ~~Oracle endpoint for day reports~~ (done) | `feat/oracle` | P0 | — | TPeran |
-| T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
+| T10 | ~~Codama codegen and program hooks~~ (done) | `feat/program-client` | P0 | T05, T06 | Ivan |
 | T11 | ~~Start screen: real onboarding and wallet~~ (done) | `feat/screen-start` | P0 | T05 | Pop |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
 | T13 | Home: real data | `feat/screen-home` | P0 | T10 | |
@@ -142,6 +142,7 @@ unplugd is Android only (AGENTS.md §6.5).
 - Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
 - Until then these hooks throw `NotConnectedError` (T27). Never put sample data back, not even temporarily in a commit.
 - Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
+- Done: `pnpm codegen` (`apps/web/scripts/codegen.mjs`, Codama) writes `src/generated/`. Hooks read through `src/lib/solana/game.ts` (Participant lookup by user, Suspense cache in `resource.ts`, mapping in `map.ts` with tests). The invite code is the challenge address; players are named by short address; `leftTodayMin` and weekly minutes are `null` until T24 / T29 (Home and Stats show "—"). Creating a challenge is one transaction (`create_pool` + `create_challenge` + `join_challenge`, day 1 = next local midnight) and needs `VITE_ORACLE_ADDRESS`; `NewChallenge.goal` is optional until T12 adds a pool target to the form. Simulated on devnet: create_pool and create_challenge succeed. `.env` is read from the repo root (`envDir`). The public devnet RPC rate-limits heavy calls (429), so the demo needs its own RPC URL.
 
 ### T11–T19 · Screens with real data
 The screens already read their data through the hooks in

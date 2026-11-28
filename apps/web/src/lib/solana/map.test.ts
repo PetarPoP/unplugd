@@ -1,0 +1,138 @@
+import { address, type Address, getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder } from '@solana/kit'
+import { describe, expect, it } from 'vitest'
+import { ChallengeState, Mode, type Challenge, type Participant } from '../../generated'
+import { findChallengePda, PROGRAM_ADDRESS } from './program'
+import {
+  SECONDS_PER_DAY,
+  dayIndex,
+  history,
+  longestStreak,
+  streak,
+  toChallenge,
+  toPlayer,
+  toWeek,
+  toneFor,
+  weekStart,
+} from './map'
+
+const ME: Address = address('9Hzk9rpjBKRMDpcSVq4i5NGpd73jMAmyfYU63gFMNJLL')
+const OTHER: Address = address('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
+const START = 1_800_000_000 // a fixed day boundary
+
+function challenge(days = 7, stake = 70_000_000n): Challenge {
+  return {
+    discriminator: new Uint8Array(8),
+    pool: OTHER,
+    challengeId: 1n,
+    mode: Mode.Sot,
+    dailyLimitMin: 180,
+    stake,
+    days,
+    start: BigInt(START),
+    oracle: OTHER,
+    state: ChallengeState.Active,
+    participants: 2,
+    totalStaked: stake * 2n,
+    bump: 255,
+    vaultBump: 254,
+  }
+}
+
+/** Days are 0-based: reported and lost list the days whose bit is set. */
+function participant(reported: number[], lost: number[], user = ME, perDay = 10_000_000n): Participant {
+  const mask = (days: number[]) => days.reduce((m, d) => m | (1n << BigInt(d)), 0n)
+  return {
+    discriminator: new Uint8Array(8),
+    challenge: OTHER,
+    user,
+    staked: 70_000_000n,
+    lost: perDay * BigInt(lost.length),
+    reportedDays: mask(reported),
+    lostDays: mask(lost),
+    refunded: false,
+    bump: 255,
+  }
+}
+
+const during = (day: number) => START + day * SECONDS_PER_DAY + 3600
+
+describe('history', () => {
+  it('marks reported days, today and the days ahead', () => {
+    const days = history(challenge(), participant([0, 1, 2], [1]), during(4))
+    expect(days).toEqual(['won', 'lost', 'won', 'future', 'today', 'future', 'future'])
+  })
+
+  it('is all future before the start, and has no today after the end', () => {
+    expect(history(challenge(3), participant([], []), START - 100)).toEqual(['future', 'future', 'future'])
+    expect(history(challenge(3), participant([0, 1, 2], [2]), during(5))).toEqual(['won', 'won', 'lost'])
+  })
+
+  it('shows a day lost at claim_refund even without a report', () => {
+    expect(history(challenge(2), participant([0], [1]), during(3))).toEqual(['won', 'lost'])
+  })
+})
+
+describe('streaks', () => {
+  it('counts won days back from the last result, skipping days not reported yet', () => {
+    expect(streak(['won', 'lost', 'won', 'won', 'future', 'today', 'future'])).toBe(2)
+    expect(streak(['won', 'won', 'lost', 'today'])).toBe(0)
+    expect(streak(['future', 'today'])).toBe(0)
+  })
+
+  it('finds the longest run', () => {
+    expect(longestStreak(['won', 'won', 'lost', 'won', 'won', 'won', 'today'])).toBe(3)
+  })
+})
+
+describe('toChallenge', () => {
+  it('keeps the program rule for the daily loss and the balance', () => {
+    const c = toChallenge(OTHER, challenge(7, 50_000_000n), participant([0, 1], [1], ME, 7_142_857n), during(2))
+    expect(c.day).toBe(3)
+    expect(c.perDay).toBe(7_142_857n) // 50 USDC / 7 days, rounded down like the program
+    expect(c.lostByMe).toBe(7_142_857n)
+    expect(c.myBalance).toBe(70_000_000n - 7_142_857n)
+    expect(c.leftTodayMin).toBeNull()
+    expect(c.inviteCode).toBe(OTHER)
+  })
+
+  it('clamps the day to the challenge', () => {
+    expect(dayIndex(challenge(), START - 1)).toBe(-1)
+    expect(toChallenge(OTHER, challenge(3), participant([], []), START - 1).day).toBe(1)
+    expect(toChallenge(OTHER, challenge(3), participant([], []), during(9)).day).toBe(3)
+  })
+})
+
+describe('toPlayer', () => {
+  it('names a player by the address and counts the lost days', () => {
+    const p = toPlayer(participant([0, 1, 2], [0, 2]), ME)
+    expect(p).toMatchObject({ id: ME, name: '9Hzk…NJLL', initial: '9', isMe: true, daysOver: 2, leftTodayMin: null })
+    expect(toPlayer(participant([], [], OTHER), ME).isMe).toBe(false)
+  })
+
+  it('gives an address the same colour every time', () => {
+    expect(toneFor(ME)).toBe(toneFor(ME))
+  })
+})
+
+describe('toWeek', () => {
+  it('counts only days with a result that started this week', () => {
+    const now = during(6)
+    const week = toWeek(challenge(), participant([0, 1, 2, 3, 4, 5], [2]), now)
+    const firstThisWeek = Math.ceil((weekStart(now) - START) / SECONDS_PER_DAY)
+    const counted = [0, 1, 2, 3, 4, 5].filter((d) => d >= firstThisWeek)
+    expect(week.daysTotal).toBe(counted.length)
+    expect(week.daysWithinLimit).toBe(counted.filter((d) => d !== 2).length)
+    expect(week.longestStreak).toBe(3)
+    expect(week.minutes).toEqual(Array(7).fill(null))
+  })
+})
+
+describe('findChallengePda', () => {
+  it('uses the program seeds ["challenge", pool, challenge_id as u64 LE]', async () => {
+    const [expected] = await getProgramDerivedAddress({
+      programAddress: PROGRAM_ADDRESS,
+      seeds: [getUtf8Encoder().encode('challenge'), getAddressEncoder().encode(OTHER), getU64Encoder().encode(42n)],
+    })
+    expect(await findChallengePda(OTHER, 42n)).toBe(expected)
+  })
+})

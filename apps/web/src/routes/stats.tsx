@@ -71,9 +71,9 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
               key={i}
               title={`${t.stats.weekdays[i]}: ${formatMinutes(min)}`}
               className={`grow-y rounded-[10px] ${
-                i === todayIdx ? 'bg-lime' : min > challenge.dailyLimitMin ? 'bg-peach' : 'bg-bar'
+                i === todayIdx ? 'bg-lime' : min !== null && min > challenge.dailyLimitMin ? 'bg-peach' : 'bg-bar'
               }`}
-              style={{ height: Math.min(CHART_H, Math.round(min * pxPerMin)), '--i': i } as CSSProperties}
+              style={{ height: Math.min(CHART_H, Math.round((min ?? 0) * pxPerMin)), '--i': i } as CSSProperties}
             />
           ))}
         </div>

@@ -6,6 +6,7 @@
     "task": "node scripts/task.mjs",
     "dev": "pnpm --filter @unplugd/web dev",
     "build": "pnpm --filter @unplugd/web build",
+    "codegen": "pnpm --filter @unplugd/web codegen",
     "preview": "pnpm --filter @unplugd/web preview",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",

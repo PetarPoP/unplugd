@@ -1,68 +1,83 @@
 // Data hooks for the screens. This is the contract between the screens
 // (lane D) and the Solana client (T10):
 //
-// - Read hooks return data, or null when there is nothing yet (no active
-//   challenge, no pool). They may suspend while loading and throw on error:
+// - Read hooks return data, or null when there is nothing yet (no wallet, no
+//   active challenge, no pool). They suspend while loading and throw on error:
 //   the router shows the pending screen and the route's error screen.
 // - Write hooks return an async function that resolves when the transaction
-//   is confirmed and rejects with a readable Error.
+//   is confirmed and rejects with a readable Error (NotConnectedError when no
+//   wallet is connected).
 //
-// There is no program client (T10) yet, so the challenge hooks below throw
-// NotConnectedError. The app never shows made-up data. T10 replaces their
-// bodies and keeps the signatures, so the screens do not change.
+// The data comes from the unplugd program (src/lib/solana/game.ts). What the
+// chain does not know is null: today's minutes (from the phone, T24) and the
+// minutes per day (from the oracle, T29). Players are named by their address.
+import { client } from '../solana/client'
+import { createChallenge, joinChallenge, loadGame, loadInvite, type Game } from '../solana/game'
+import { useResource, useWaitForWallet } from '../solana/resource'
+import { useWallet } from '../solana/wallet'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
+export { isNotConnected, NotConnectedError } from './errors'
 export { shortAddress, useBalances, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
-/** Thrown while the app cannot read from or write to the unplugd program. */
-export class NotConnectedError extends Error {
-  override name = 'NotConnectedError'
-  constructor() {
-    super('Not connected to the unplugd program yet')
-  }
+/** The connected wallet, once its silent reconnect has settled (suspends until then). */
+function useWalletAddress() {
+  const { ready, address } = useWallet()
+  useWaitForWallet(ready, () => client.wallet.whenReady())
+  return address
 }
 
-export function isNotConnected(error: unknown): boolean {
-  return error instanceof NotConnectedError
+function useGame(): Game | null {
+  const address = useWalletAddress()
+  return useResource(`game:${address ?? ''}`, () => (address ? loadGame(address) : Promise.resolve(null)))
 }
 
 /** The challenge the connected wallet is playing, or null. */
 export function useMyChallenge(): Challenge | null {
-  throw new NotConnectedError()
+  return useGame()?.challenge ?? null
 }
 
 /** The crew pool of the current challenge, or null. */
 export function usePool(): Pool | null {
-  throw new NotConnectedError()
+  return useGame()?.pool ?? null
 }
 
 /** Everyone in the current challenge, including the connected wallet (`isMe`). */
 export function useCrew(): Player[] {
-  throw new NotConnectedError()
+  return useGame()?.crew ?? []
+}
+
+const noWeek: WeekStats = {
+  minutes: Array<number | null>(7).fill(null),
+  avgPerDayMin: null,
+  daysWithinLimit: 0,
+  daysTotal: 0,
+  longestStreak: 0,
 }
 
 /** Screen time of the connected wallet this week. */
 export function useWeek(): WeekStats {
-  throw new NotConnectedError()
+  return useGame()?.week ?? noWeek
 }
 
-/** Creates a challenge and pays the stake (`create_challenge` + `join_challenge`). */
+/**
+ * Creates the pool and the challenge and pays the stake (`create_pool` +
+ * `create_challenge` + `join_challenge`, one transaction). Resolves with the
+ * invite code.
+ */
 export function useCreateChallenge(): (input: NewChallenge) => Promise<CreatedChallenge> {
-  return async () => {
-    throw new NotConnectedError()
-  }
+  return createChallenge
 }
 
-/** The challenge behind an invite code, or null when the code is unknown or the challenge has started. */
-export function useInvite(_code: string): Invite | null {
-  throw new NotConnectedError()
+/** The challenge behind an invite code, or null when the code is unknown or joining has closed. */
+export function useInvite(code: string): Invite | null {
+  const address = useWalletAddress()
+  return useResource(`invite:${code}:${address ?? ''}`, () => loadInvite(code, address))
 }
 
-/** Joins the challenge of an invite code and pays the stake (`join_challenge`). */
+/** Joins the challenge of an invite code and pays the stake (`join_pool` if needed + `join_challenge`). */
 export function useJoinChallenge(): (code: string) => Promise<void> {
-  return async () => {
-    throw new NotConnectedError()
-  }
+  return joinChallenge
 }
