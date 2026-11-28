@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { ClientProvider } from '@solana/react'
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { type ReactNode, useEffect } from 'react'
 import { ErrorScreen, NotFoundScreen } from '../components/StatusScreens'
@@ -6,6 +7,7 @@ import { PrefsProvider } from '../lib/i18n'
 import en from '../lib/i18n/en'
 import { THEME_COOKIE } from '../lib/prefs'
 import { setupPwa } from '../lib/pwa'
+import { client, registerMobileWallet } from '../lib/solana/client'
 import { getPrefs } from '../server/prefs'
 import appCss from '../styles.css?url'
 
@@ -42,6 +44,7 @@ export const Route = createRootRoute({
 function RootDocument({ children }: { children: ReactNode }) {
   const prefs = Route.useLoaderData()
   useEffect(setupPwa, [])
+  useEffect(registerMobileWallet, [])
   return (
     <html lang={prefs.locale} className={prefs.theme === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
       <head>
@@ -49,7 +52,9 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <PrefsProvider initial={prefs}>{children}</PrefsProvider>
+        <ClientProvider client={client}>
+          <PrefsProvider initial={prefs}>{children}</PrefsProvider>
+        </ClientProvider>
         <Scripts />
       </body>
     </html>

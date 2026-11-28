@@ -13,6 +13,8 @@ import { challenge, players, pool, week } from './mock'
 import type { Challenge, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
+export { shortAddress, useBalances, useWallet } from '../solana/wallet'
+export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
 /** The challenge the connected wallet is playing, or null. */
 export function useMyChallenge(): Challenge | null {
