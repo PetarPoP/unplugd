@@ -244,6 +244,9 @@ screens are in `src/components/StatusScreens.tsx`.
 | `Participant` | `["participant", challenge, user]` | staked, lost, reported days (bitmap) |
 | `stake_vault` | `["stake_vault", challenge]` | token account with the stakes |
 
+- Limits (in `state.rs`): pool name up to 40 bytes, up to 16 members,
+  challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days. Players
+  can join a challenge until the end of its first day.
 - Instructions: `create_pool`, `join_pool`, `create_challenge`,
   `join_challenge` (pays the stake), `report_day` (signed by the
   oracle), `settle` / `claim_refund` (after the end), `propose_payout`,

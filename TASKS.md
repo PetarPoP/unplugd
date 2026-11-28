@@ -29,7 +29,9 @@ numbers, sliding switches and nav indicator, all off under reduced
 motion (T28), crew invite link `/j/<code>` that connects the wallet and
 joins on its own, and the invite link after creating a crew challenge
 (T15; it shows the error until T10 brings the program client), Anchor
-1.1 workspace with LiteSVM tests (T02).
+1.1 workspace with LiteSVM tests (T02), program accounts and
+`create_pool`, `join_pool`, `create_challenge`, `join_challenge` with
+tests (T06).
 
 ## Overview
 
@@ -40,7 +42,7 @@ joins on its own, and the invite link after creating a crew challenge
 | T03 | ~~Design tokens, fonts, layout with bottom navigation~~ (done) | `feat/design-system` | P0 | T01 | Pop |
 | T04 | ~~PWA: manifest, icons, service worker, "Add to Home Screen"~~ (done) | `feat/pwa` | P0 | T01 | Pop |
 | T05 | ~~Solana client and wallet connection~~ (done) | `feat/wallet` | P0 | T01 | Ivan |
-| T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
+| T06 | ~~Program: Pool, Challenge, join, vaults~~ (done) | `program/core` | P0 | T02 | punff |
 | T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
 | T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T24 | |
@@ -92,10 +94,13 @@ light and dark (AGENTS.md §5).
   wallet card in Settings. Checked in the browser with a test Wallet Standard
   wallet against devnet. The real device is checked in the demo (T22).
 
-### T06 · Program: Pool, Challenge, join, vaults
-- Accounts and seeds from AGENTS.md §6.3.
-- Instructions: `create_pool`, `join_pool`, `create_challenge`, `join_challenge` (stake paid into `stake_vault`).
-- Tests for every instruction, including errors (double join, wrong mint).
+### T06 · Program: Pool, Challenge, join, vaults (done)
+- Accounts and seeds from AGENTS.md §6.3, in `programs/unplugd/src/state.rs`; one file per instruction in `src/instructions/`.
+- `create_pool(pool_id, name, goal)` makes the pool and `pool_vault` (owned by the pool PDA); the creator is the first member. `join_pool` adds a member (max 16).
+- `create_challenge(args)`: pool members only; limit 1–1440 min, 1–64 days (the `reported_days` bitmap is a u64), stake ≥ days so the daily loss is at least one base unit, start not in the past. It makes `stake_vault` (owned by the challenge PDA). The creator joins with a separate `join_challenge`, like the `useCreateChallenge` hook expects.
+- `join_challenge`: pool members only, until the end of day 1; pays the stake with `transfer_checked` and creates the `Participant`.
+- 10 LiteSVM tests in `programs/unplugd/tests/test_core.rs`, including double join, wrong mint, non-member, full pool and joining too late.
+- For T07: `Challenge.state` is `Active` until `settle`; `Pool.collected` and `Participant.lost` stay 0 until `report_day` moves money.
 
 ### T07 · Program: report_day, settle, refund, payout
 - `report_day(day, minutes)`: oracle only, once per day per player. If over the limit, move `stake / days` to `pool_vault`.
