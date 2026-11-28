@@ -52,6 +52,15 @@ in `src/lib/data/index.ts` (e.g. `useMyChallenge` returns `null`).
   `src/components/icons.tsx`, bottom navigation in `BottomNav.tsx`,
   switches in `PrefSwitches.tsx`.
 - Amounts are `bigint` (`src/lib/solana/amount.ts`), also in the mock data.
+- **Wallet**: one Kit client in `src/lib/solana/client.ts` (RPC URL and
+  USDC mint from env, see `config.ts`), published by `ClientProvider` in
+  `__root.tsx`. Screens use `useWallet()` (status, address, wallet list,
+  connect / disconnect) and `useBalances()` (SOL and USDC) from
+  `src/lib/data`. Both are safe during SSR: `ready` is false until the
+  page hydrates. UI: `ConnectWallet` and `WalletCard` in
+  `src/components/Wallet.tsx`. Mobile Wallet Adapter registers itself on
+  Android over HTTPS (or localhost); on iOS the app offers links that open
+  it in the Phantom or Solflare browser.
 - **Game modes**: the list on `/modes` comes from `src/lib/modes.ts`.
   To add a mode, add it there and add its texts under `modes.items` in
   every language.

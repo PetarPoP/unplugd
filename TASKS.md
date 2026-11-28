@@ -18,7 +18,8 @@ modes list from config (T17), PWA install and offline start (T04),
 desktop layout for every screen (T19), screens read data through
 hooks in `src/lib/data` with loading, empty and error states (T23),
 decision on where SOT comes from: TWA wrapper on Android, screenshot
-check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
+check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24),
+Solana client and wallet connection with SOL / USDC balance (T05).
 
 ## Overview
 
@@ -28,7 +29,7 @@ check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
 | T02 | Set up Anchor workspace and an empty program | `chore/anchor-setup` | P0 | — | |
 | T03 | ~~Design tokens, fonts, layout with bottom navigation~~ (done) | `feat/design-system` | P0 | T01 | Pop |
 | T04 | ~~PWA: manifest, icons, service worker, "Add to Home Screen"~~ (done) | `feat/pwa` | P0 | T01 | Pop |
-| T05 | Solana client and wallet connection | `feat/wallet` | P0 | T01 | |
+| T05 | ~~Solana client and wallet connection~~ (done) | `feat/wallet` | P0 | T01 | Ivan |
 | T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
 | T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
 | T08 | iOS SOT: screenshot check-in, AI reads the minutes | `feat/sot-source` | P0 | — | |
@@ -49,6 +50,7 @@ check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
 | T25 | Crew can dispute a reported day | `feat/crew-dispute` | P1 | T08, T09 | |
+| T26 | Check wallet connection on real devices | `chore/wallet-devices` | P0 | T05 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -73,6 +75,11 @@ light and dark (AGENTS.md §5).
 - "Connect wallet" button (Start and Settings), address and USDC balance.
 - Android: Mobile Wallet Adapter. iOS: deep link to Phantom / Solflare.
 - Done when: connecting works with Phantom on desktop and on an Android phone.
+- Done: client in `src/lib/solana/client.ts` (env in `config.ts`), `ClientProvider`
+  in `__root.tsx`, MWA registered on the client, `useWallet` / `useBalances` in
+  `src/lib/solana/wallet.ts` (exported from `src/lib/data`), connect on Start,
+  wallet card in Settings. Checked in the browser with a test Wallet Standard
+  wallet against devnet; the real-device check is T26.
 
 ### T06 · Program: Pool, Challenge, join, vaults
 - Accounts and seeds from AGENTS.md §6.3.
@@ -136,3 +143,10 @@ devnet data. Screenshot at 390 px in the PR, light and dark.
 ### T25 · Crew dispute
 - Crew members can flag a reported day (mainly iOS screenshots); the record from T09 shows the proof.
 - Agree on the rule (e.g. majority of the crew) before building it.
+
+### T26 · Check wallet connection on real devices
+- Phantom extension on desktop Chrome: connect, balances, disconnect, reconnect after reload.
+- Android Chrome over HTTPS (`pnpm preview` + tunnel, see `apps/web/README.md`): Mobile Wallet Adapter with Phantom or Solflare.
+- Android inside the TWA wrapper (T24): MWA must open the wallet app and return to unplugd.
+- iOS Safari: the "Open in Phantom / Solflare" links open the app in the wallet's browser and connect there.
+- Fix what breaks, or write it down in the README risks.
