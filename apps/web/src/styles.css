@@ -4,7 +4,14 @@
 @import '@fontsource/barlow-semi-condensed/700.css';
 @import '@fontsource/barlow-semi-condensed/800.css';
 
-/* Tokeni iz design/unplugd — web3 app.html. Koristi ih umjesto hex vrijednosti. */
+/* Dark mode follows the `dark` class on <html> (set by the theme switch). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens from design/unplugd — web3 app.html.
+ * Use these utilities (bg-canvas, text-muted, bg-lime...) instead of hex values.
+ * Light values live in @theme, dark overrides in .dark below.
+ */
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Barlow Semi Condensed', sans-serif;
@@ -15,6 +22,9 @@
   --color-ink: #23213a;
   --color-ink-soft: #4a4760;
   --color-muted: #6b6880;
+
+  /* Text and icons on accent fills (lime, lavender, avatars). Same in both themes. */
+  --color-on-accent: #23213a;
 
   --color-lime: #c8f07a;
   --color-lime-mid: #ddefaf;
@@ -36,6 +46,30 @@
   --color-salmon: #e8a08a;
 
   --shadow-nav: 0 8px 28px rgb(70 60 130 / 0.12);
+}
+
+.dark {
+  --color-canvas: #14131d;
+  --color-card: #1f1d2c;
+  --color-ink: #f1effa;
+  --color-ink-soft: #c9c5dc;
+  --color-muted: #9b97b0;
+
+  --color-lime-mid: #6f8f35;
+  --color-lime-soft: #26301b;
+  --color-green: #a9d861;
+
+  --color-violet: #a898ff;
+  --color-violet-soft: #2c2840;
+  --color-track: #2a2739;
+  --color-bar: #3a3650;
+  --color-dash: #5d5874;
+
+  --color-danger: #f08a5d;
+  --color-amber: #e0ab45;
+
+  --shadow-nav: 0 8px 28px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
 }
 
 html,

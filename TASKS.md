@@ -1,113 +1,103 @@
-# Zadaci
+# Tasks
 
-Svaki zadatak = jedna grana = jedan PR (vidi [AGENTS.md](AGENTS.md)).
-Kad uzmeš zadatak, upiši svoje ime u stupac **Tko** (kroz mali PR ili
-dogovor u grupi), da dvoje ne radi isto.
+Every task = one branch = one PR (see [AGENTS.md](AGENTS.md)). When
+you take a task, put your name in the **Who** column (through a small
+PR or by agreeing in the group), so two people do not work on the same thing.
 
-Oznake: **P0** = potrebno za demo, **P1** = jako poželjno, **P2** = ako stignemo.
+Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we have time.
 
-## Pregled
+Already done: web app setup and all design screens on mock data
+(T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
+light / dark / system theme, settings, 404 and error screens.
 
-| # | Zadatak | Grana | Prioritet | Ovisi o | Tko |
+## Overview
+
+| # | Task | Branch | Priority | Depends on | Who |
 | --- | --- | --- | --- | --- | --- |
-| T01 | Postavi TanStack Start app i pnpm workspace | `chore/web-setup` | P0 | — | |
-| T02 | Postavi Anchor workspace i prazan program | `chore/anchor-setup` | P0 | — | |
-| T03 | Dizajn tokeni, fontovi i layout s donjom navigacijom | `feat/design-system` | P0 | T01 | |
-| T04 | PWA: manifest, ikone, service worker, "Dodaj na početni zaslon" | `feat/pwa` | P0 | T01 | |
-| T05 | Solana klijent i spajanje walleta | `feat/wallet` | P0 | T01 | |
-| T06 | Program: Pool, Challenge, join, vaultovi | `program/core` | P0 | T02 | |
-| T07 | Program: report_day, settle, refund, payout s glasanjem | `program/settlement` | P0 | T06 | |
-| T08 | Odluka i prototip: kako dobivamo SOT | `feat/sot-source` | P0 | — | |
-| T09 | Oracle server funkcija (`report_day`) | `feat/oracle` | P0 | T07, T08 | |
-| T10 | Codama codegen i hookovi za program | `feat/program-client` | P0 | T05, T06 | |
-| T11 | Ekran: Start i onboarding | `feat/screen-start` | P0 | T03, T05 | |
-| T12 | Ekran: Novi SOT izazov | `feat/screen-new-challenge` | P0 | T03, T10 | |
-| T13 | Ekran: Početna | `feat/screen-home` | P0 | T03, T10 | |
-| T14 | Ekran: Pool s prijateljima | `feat/screen-pool` | P1 | T03, T10 | |
-| T15 | Pozivni link za ekipu (`/j/<kod>`) | `feat/invite-link` | P1 | T12 | |
-| T16 | Ekran: Statistika | `feat/screen-stats` | P1 | T13 | |
-| T17 | Ekran: Gamemodovi | `feat/screen-modes` | P1 | T03 | |
-| T18 | Ekran i mod: SOT dvoboj (izazovi prijatelja) | `feat/sot-duel` | P2 | T07, T12 | |
-| T19 | Desktop layout početne | `feat/desktop-home` | P2 | T13 | |
-| T20 | Devnet faucet korak (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
-| T21 | Deploy programa na devnet i weba (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
-| T22 | Demo skripta i seed podaci (4 igrača, Hvar) | `chore/demo-seed` | P1 | T21 | |
+| T01 | ~~Set up TanStack Start app and pnpm workspace~~ (done) | `chore/web-setup` | P0 | — | Pop |
+| T02 | Set up Anchor workspace and an empty program | `chore/anchor-setup` | P0 | — | |
+| T03 | ~~Design tokens, fonts, layout with bottom navigation~~ (done) | `feat/design-system` | P0 | T01 | Pop |
+| T04 | PWA: manifest, icons, service worker, "Add to Home Screen" | `feat/pwa` | P0 | T01 | |
+| T05 | Solana client and wallet connection | `feat/wallet` | P0 | T01 | |
+| T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
+| T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
+| T08 | Decision and prototype: how we get SOT | `feat/sot-source` | P0 | — | |
+| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T08 | |
+| T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
+| T11 | Start screen: real onboarding and wallet | `feat/screen-start` | P0 | T05 | |
+| T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
+| T13 | Home: real data | `feat/screen-home` | P0 | T10 | |
+| T14 | Pool: real data and payout voting | `feat/screen-pool` | P1 | T10 | |
+| T15 | Crew invite link (`/j/<code>`) | `feat/invite-link` | P1 | T12 | |
+| T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
+| T17 | Game modes: list from config | `feat/screen-modes` | P1 | — | |
+| T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
+| T19 | Desktop layout for the other screens | `feat/desktop-layout` | P2 | — | |
+| T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
+| T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
+| T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 
-## Detalji
+Every UI task: all new text through i18n in every language, checked in
+light and dark (AGENTS.md §5).
 
-### T01 · Postavi TanStack Start app i pnpm workspace
-- `apps/web` s TanStack Startom (React 19, TypeScript strict).
-- Root `pnpm-workspace.yaml` već postoji. Dodaj skripte `dev`, `build`,
-  `typecheck`, `lint`, `check`, `test` (Vitest) u root i `apps/web`.
-- ESLint + Prettier (ili Biome, ali jedno, dogovor u PR-u).
-- Gotovo kad: `pnpm dev` pokrene prazan app, `vfy` prolazi.
+## Details
 
-### T02 · Postavi Anchor workspace i prazan program
-- `Anchor.toml` u rootu, `programs/unplugd` (Anchor 1.1.x), cluster devnet.
-- Testovi u `tests/` (LiteSVM ili Anchor test).
-- `.gitignore` za `target/` i keypairove.
-- Gotovo kad: `anchor build` i `anchor test` prolaze s jednom `initialize` instrukcijom.
-
-### T03 · Dizajn tokeni, fontovi i layout
-- Tailwind v4 tema s bojama i fontovima iz AGENTS.md §5.
-- Komponente: donja navigacija (Početna, Modovi, +, Pool, Statistika),
-  kartica, avatar s inicijalom, "pill" za iznos (`42,86 USDC`), veliki broj.
-- Gotovo kad: prazne rute za sve tabove i screenshot na 390 px izgleda kao dizajn.
+### T02 · Set up Anchor workspace and an empty program
+- `Anchor.toml` in the root, `programs/unplugd` (Anchor 1.1.x), devnet cluster.
+- Tests in `tests/` (LiteSVM or Anchor test).
+- `.gitignore` for `target/` and keypairs.
+- Done when: `anchor build` and `anchor test` pass with one `initialize` instruction.
 
 ### T04 · PWA
-- `manifest.webmanifest` (ime, ikone, `display: standalone`, boje teme).
-- Service worker (offline ljuska aplikacije).
-- Upute za instalaciju na Androidu i iOS-u u aplikaciji.
-- Gotovo kad: Lighthouse PWA provjera prolazi i app se instalira na mobitel.
+- `manifest.webmanifest` (name, icons, `display: standalone`, theme colors for light and dark).
+- Service worker (offline app shell).
+- In-app install instructions for Android and iOS (translated).
+- Done when: the Lighthouse PWA check passes and the app installs on a phone.
 
-### T05 · Solana klijent i spajanje walleta
-- `src/lib/solana/client.ts`: `@solana/kit` klijent s `walletSigner` i `solanaRpc` (devnet).
-- `ClientProvider` u root routeu, samo na klijentu.
-- Gumb "Poveži novčanik", prikaz adrese i USDC balansa.
-- Android: Mobile Wallet Adapter. iOS: deep link u Phantom / Solflare.
-- `src/lib/solana/amount.ts`: `bigint` ↔ prikaz (`hr-HR`).
-- Gotovo kad: spajanje radi s Phantomom na desktopu i na Android mobitelu.
+### T05 · Solana client and wallet connection
+- `src/lib/solana/client.ts`: `@solana/kit` client with `walletSigner` and `solanaRpc` (devnet).
+- `ClientProvider` in the root route, client only.
+- "Connect wallet" button (Start and Settings), address and USDC balance.
+- Android: Mobile Wallet Adapter. iOS: deep link to Phantom / Solflare.
+- Done when: connecting works with Phantom on desktop and on an Android phone.
 
-### T06 · Program: Pool, Challenge, join, vaultovi
-- Računi i seedovi iz AGENTS.md §4.3.
-- Instrukcije: `create_pool`, `join_pool`, `create_challenge`, `join_challenge` (uplata uloga u `stake_vault`).
-- Testovi za svaku instrukciju, uključujući greške (dupli join, krivi mint).
+### T06 · Program: Pool, Challenge, join, vaults
+- Accounts and seeds from AGENTS.md §6.3.
+- Instructions: `create_pool`, `join_pool`, `create_challenge`, `join_challenge` (stake paid into `stake_vault`).
+- Tests for every instruction, including errors (double join, wrong mint).
 
 ### T07 · Program: report_day, settle, refund, payout
-- `report_day(day, minutes)`: samo oracle, jednom po danu po igraču. Ako je preko limita, prebaci `ulog / dani` u `pool_vault`.
-- `settle` / `claim_refund` nakon kraja izazova.
-- `propose_payout`, `approve_payout` (većina), `execute_payout`.
-- Testovi s pomicanjem vremena (LiteSVM clock).
+- `report_day(day, minutes)`: oracle only, once per day per player. If over the limit, move `stake / days` to `pool_vault`.
+- `settle` / `claim_refund` after the challenge ends.
+- `propose_payout`, `approve_payout` (majority), `execute_payout`.
+- Tests with time travel (LiteSVM clock).
 
-### T08 · Odluka i prototip: kako dobivamo SOT
-- Usporedi opcije iz README-a (screenshot + AI, automatizacija, companion APK, ekipa potvrđuje).
-- Napravi prototip odabrane opcije: npr. upload screenshota → AI izvuče minute → JSON.
-- Rezultat: kratki zapis odluke u README-u i radni prototip.
-- **Ovo je najveći rizik projekta, krenuti odmah.**
+### T08 · Decision and prototype: how we get SOT
+- Compare the options from the README (screenshot + AI, automation, companion APK, crew confirms).
+- Build a prototype of the chosen option: e.g. screenshot upload → AI reads the minutes → JSON.
+- Result: a short decision note in the README and a working prototype.
+- **This is the biggest risk of the project, start right away.**
 
-### T09 · Oracle server funkcija
-- Server funkcija prima dnevni SOT (iz T08), provjeri ga i pošalje `report_day` potpisan oracle ključem (`sec get unplugd-oracle`).
-- Zapis prijave (tko, dan, minute, dokaz) za osporavanje.
+### T09 · Oracle server function
+- A server function receives the daily SOT (from T08), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
+- Keep a record of each report (who, day, minutes, proof) for disputes.
 
-### T10 · Codama codegen i hookovi
+### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
-- Hookovi: `usePool`, `useChallenge`, `useParticipants`, `useCreateChallenge`, `useJoinChallenge`.
+- Hooks: `usePool`, `useChallenge`, `useParticipants`, `useCreateChallenge`, `useJoinChallenge`.
 
-### T11–T19 · Ekrani
-Svaki ekran prati odgovarajući okvir iz `design/`, s pravim podacima s lanca (preko T10), i stanjima: učitavanje, prazno, greška. Screenshot na 390 px u PR-u.
+### T11–T19 · Screens with real data
+The screens already exist on mock data (`src/lib/mock.ts`). Replace the
+mock data with on-chain data (through T10), and add the states:
+loading, empty, error. Screenshot at 390 px in the PR, light and dark.
 
-- **T12 Novi SOT izazov**: Solo / Ekipa, limit (h, min), ulog, trajanje, cilj. Pokazuje izračun "svaki dan preko 3h gubiš 3,57 USDC". Gumb "Zaključaj 50 USDC i kreni".
-- **T13 Početna**: dan X / Y, niz (🔥), balans, preostalo danas, ekipa danas (rang), kartica poola.
-- **T14 Pool**: cilj, prikupljeno, tko je koliko ubacio, glasanje za isplatu.
-- **T18 SOT dvoboj**: 1 na 1, isti limit, ulog, trajanje, "Pošalji izazov".
-
-### T20 · Devnet faucet korak
-- Ako korisnik nema SOL ili USDC na devnetu, pokaži kako ih dobiti (airdrop za SOL, Circle faucet za USDC).
+### T20 · Devnet faucet step
+- If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).
 
 ### T21 · Deploy
-- Program na devnet, ID u `Anchor.toml`, `declare_id!` i env.
-- Web na Vercel ili Cloudflare (HTTPS je obavezan za PWA).
+- Program on devnet, ID in `Anchor.toml`, `declare_id!` and env.
+- Web on Vercel or Cloudflare (HTTPS is required for a PWA).
 
 ### T22 · Demo
-- Skripta koja napravi pool "Vikend na Hvaru", 4 igrača, i nekoliko dana prijava.
-- Scenarij prezentacije od 3 minute.
+- A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
+- A 3-minute presentation script.

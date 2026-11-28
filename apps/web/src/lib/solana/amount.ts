@@ -1,19 +1,25 @@
-// Novac je uvijek bigint u baznim jedinicama (USDC ima 6 decimala).
+// Money is always a bigint in base units (USDC has 6 decimals).
 export const USDC_DECIMALS = 6
 const UNIT = 10n ** BigInt(USDC_DECIMALS)
 
+/** Whole USDC from a form field -> base units. Only for user input and mock data. */
 export function usdc(whole: number): bigint {
   return BigInt(Math.round(whole * 100)) * (UNIT / 100n)
 }
 
-/** 42_860_000n -> "42,86" (hr-HR, max 2 decimale, bez decimala ako su nule) */
-export function formatUsdc(amount: bigint): string {
+const separators: Record<string, { decimal: string; group: string }> = {
+  en: { decimal: '.', group: ',' },
+  hr: { decimal: ',', group: '.' },
+}
+
+/** 42_860_000n -> "42.86" (en) / "42,86" (hr). Max 2 decimals, none if they are zero. */
+export function formatUsdc(amount: bigint, locale = 'en'): string {
+  const { decimal, group } = separators[locale] ?? { decimal: '.', group: ',' }
   const negative = amount < 0n
   const abs = negative ? -amount : amount
   const cents = (abs + UNIT / 200n) / (UNIT / 100n)
-  const whole = cents / 100n
+  const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, group)
   const frac = cents % 100n
-  const wholeStr = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  const body = frac === 0n ? wholeStr : `${wholeStr},${frac.toString().padStart(2, '0')}`
+  const body = frac === 0n ? whole : `${whole}${decimal}${frac.toString().padStart(2, '0')}`
   return negative ? `-${body}` : body
 }

@@ -1,3 +1,3 @@
 # tests
 
-Testovi programa (LiteSVM / Anchor). Vidi zadatak **T02**.
+Program tests (LiteSVM / Anchor). See task **T02**.
