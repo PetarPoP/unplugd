@@ -73,6 +73,16 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
   talk to that person; to work on it together, `git switch <branch>`.
   An AI agent must run `pnpm task` first too, and must stop and ask
   if the task is taken.
+- **Update TASKS.md after every task, in the same PR.** TASKS.md must
+  always show the real state of the project:
+  - Mark the task done: strike the title and add `(done)`, like
+    `~~Set up Anchor workspace~~ (done)` (`pnpm task` reads this), and
+    put your name in **Who**.
+  - Update the "Already done" line at the top.
+  - If the work changed the plan, fix it: add new tasks as new rows
+    (next free `T` number, branch, priority, dependencies), and update
+    the details or dependencies of tasks it affects.
+  - A PR without its TASKS.md update is not done (§8).
 - Work **only on locally pulled branches**, in your own local clone.
   Before the PR: `git fetch origin && git rebase origin/main`.
 - Do not push from cloud sessions (Claude Code on the web, cloud agents,
@@ -261,5 +271,7 @@ screens are in `src/components/StatusScreens.tsx`.
 4. Real result checked (app running, screenshot at mobile width, in
    light and dark, in every language).
 5. `deslop`, then `pr-review` (loadout skills).
-6. PR to `main`, with what and why, and a link to the task in TASKS.md.
+6. TASKS.md updated in the same branch: task marked done, your name in
+   Who, "Already done" line updated, new or changed tasks added (§2).
+7. PR to `main`, with what and why, and a link to the task in TASKS.md.
    No AI attribution in it (read it back after creating it).
