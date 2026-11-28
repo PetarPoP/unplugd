@@ -19,8 +19,6 @@ import { getParticipantDecoder, PARTICIPANT_DISCRIMINATOR, type Participant } fr
 import { client } from './client'
 import { PROGRAM_ADDRESS } from './config'
 
-export { PROGRAM_ADDRESS }
-
 export const programConfig = { programAddress: PROGRAM_ADDRESS }
 
 /** The key the oracle signs `report_day` with (T09 / T29); public, so it can live in env. */

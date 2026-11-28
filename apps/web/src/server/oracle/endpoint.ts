@@ -38,6 +38,11 @@ export async function handleReportRequest(request: Request): Promise<Response> {
     console.info('[oracle] report_day rejected', sent.error)
     return Response.json({ error: sent.error }, { status: 400 })
   }
+  if (sent.retryAfter) {
+    // Not yet (e.g. the phone's clock is ahead of the chain's): expected, not an error.
+    console.info('[oracle] report_day later', sent.error, `${sent.retryAfter} s`)
+    return retryLater(sent.error, sent.retryAfter)
+  }
   console.error('[oracle] sending report_day failed', sent.error)
   return retryLater('report-day-unavailable', RETRY_SERVER_ERROR_S)
 }

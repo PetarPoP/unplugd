@@ -15,14 +15,13 @@ import {
 import { NotConnectedError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
-import { USDC_MINT } from './config'
+import { PROGRAM_ADDRESS, USDC_MINT } from './config'
 import { SECONDS_PER_DAY, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
   findParticipantsOfUser,
   oracleAddress,
-  PROGRAM_ADDRESS,
   programConfig,
   randomId,
   readableError,

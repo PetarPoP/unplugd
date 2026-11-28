@@ -52,6 +52,15 @@ describe('POST /api/sot/report', () => {
     expect(await res.json()).toEqual({ error: 'DayAlreadyReported' })
   })
 
+  it('tells the phone when to come back for a day that is not over yet', async () => {
+    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'DayNotOver', retryAfter: 120 })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const res = await post(body)
+    expect(res.status).toBe(503)
+    expect(res.headers.get('retry-after')).toBe('120')
+    expect(await res.json()).toEqual({ error: 'DayNotOver' })
+  })
+
   it('keeps the day queued with 503 and Retry-After when sending fails on our side', async () => {
     vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'rpc down' })
     vi.spyOn(console, 'info').mockImplementation(() => {})

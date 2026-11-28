@@ -1,7 +1,8 @@
 import { address, type Address, getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder } from '@solana/kit'
 import { describe, expect, it } from 'vitest'
 import { ChallengeState, Mode, type Challenge, type Participant } from '../../generated'
-import { findChallengePda, PROGRAM_ADDRESS } from './program'
+import { PROGRAM_ADDRESS } from './config'
+import { findChallengePda } from './program'
 import {
   SECONDS_PER_DAY,
   dayIndex,
