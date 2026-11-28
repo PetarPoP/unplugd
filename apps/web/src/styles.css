@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/barlow-semi-condensed/700.css';
+@import '@fontsource/barlow-semi-condensed/800.css';
+
+/* Tokeni iz design/unplugd — web3 app.html. Koristi ih umjesto hex vrijednosti. */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Barlow Semi Condensed', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', monospace;
+
+  --color-canvas: #f4f2fb;
+  --color-card: #ffffff;
+  --color-ink: #23213a;
+  --color-ink-soft: #4a4760;
+  --color-muted: #6b6880;
+
+  --color-lime: #c8f07a;
+  --color-lime-mid: #ddefaf;
+  --color-lime-soft: #eaf6cf;
+  --color-green: #4e7a0f;
+
+  --color-violet: #6a55d8;
+  --color-violet-mid: #8c7fe0;
+  --color-lavender: #b8a6ff;
+  --color-violet-soft: #e9e5f5;
+  --color-track: #e6e2f3;
+  --color-bar: #d9d4ec;
+  --color-dash: #a8a3be;
+
+  --color-danger: #b44d22;
+  --color-peach: #ffb38a;
+  --color-amber: #9a6500;
+  --color-teal: #7fc8b4;
+  --color-salmon: #e8a08a;
+
+  --shadow-nav: 0 8px 28px rgb(70 60 130 / 0.12);
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
