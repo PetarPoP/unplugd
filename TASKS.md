@@ -5,6 +5,10 @@ Start a task with `pnpm task T05`: it checks that nobody has the
 task's branch yet, then creates and pushes it, so two people never work
 on the same thing. `pnpm task` lists which tasks are free.
 
+When a task is finished, update this file **in the same PR**: strike
+the title and add `(done)`, put your name in Who, update the "Already
+done" line, and add any new tasks the work turned up (AGENTS.md §2).
+
 Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we have time.
 
 Already done: web app setup and all design screens on mock data
