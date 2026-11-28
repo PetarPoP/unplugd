@@ -73,7 +73,7 @@ function PoolScreen({ pool }: { pool: PoolData }) {
           </label>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-on-accent/12">
-          <div className="grow-x h-3 rounded-full bg-white/85 transition-[width] duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
+          <div className="grow-x h-3 rounded-full bg-white/85 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
         </div>
       </section>
 

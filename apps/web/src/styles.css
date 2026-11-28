@@ -132,13 +132,9 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* One element fades and rises in. */
-  .rise {
-    animation: rise 380ms var(--ease-out) backwards;
-  }
-
-  /* Children rise in one after another. Fixed bars (bottom nav, CTA) stay put. */
-  .stagger > :not(.fixed) {
+  /* Children rise in one after another. Fixed bars (bottom nav, CTA) stay
+     put, and status icons have their own animation below. */
+  .stagger > :not(.fixed, .status-icon) {
     animation: rise 380ms var(--ease-out) backwards;
     animation-delay: calc(var(--i, 0) * var(--stagger-step));
   }
@@ -159,9 +155,8 @@ body {
     animation-delay: calc(var(--i, 0) * 25ms);
   }
 
-  /* Status icons pop in, then pulse a halo three times (beats .stagger). */
-  .status-icon,
-  .stagger > .status-icon {
+  /* Status icons pop in, then pulse a halo three times. */
+  .status-icon {
     animation:
       pop 400ms var(--ease-out) backwards,
       halo 1.4s 400ms ease-out 3;
@@ -183,7 +178,7 @@ body {
 /* Browsers without sibling-index() rise all children together. */
 @supports (animation-delay: calc(sibling-index() * 0.1s)) {
   @media (prefers-reduced-motion: no-preference) {
-    .stagger > :not(.fixed) {
+    .stagger > :not(.fixed, .status-icon) {
       animation-delay: calc((sibling-index() - 1) * var(--stagger-step));
     }
   }
@@ -195,7 +190,8 @@ body {
   }
 }
 
-:where(a, button, input, [tabindex]):focus-visible {
+/* Inputs keep their own focus style: they match :focus-visible on a tap too. */
+:where(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--color-violet);
   outline-offset: 3px;
 }
@@ -218,7 +214,9 @@ body {
 
 /*
  * Route changes and theme switches run as view transitions. The old page
- * fades out quickly; the new page's content rises in with .stagger.
+ * fades out, then the new one fades in, so the two never overlap (a cross-
+ * fade with custom animations loses the plus-lighter blend and dims the
+ * page). The new page's content rises in with .stagger.
  * Navigation bars and the active-tab indicator morph between pages.
  */
 .nav-bar {
@@ -234,10 +232,10 @@ body {
   view-transition-name: nav-pill;
 }
 ::view-transition-old(root) {
-  animation: fade-out 160ms ease-out both;
+  animation: fade-out 120ms ease-in both;
 }
 ::view-transition-new(root) {
-  animation: fade-in 220ms ease-out both;
+  animation: fade-in 200ms ease-out 100ms both;
 }
 ::view-transition-group(nav-indicator),
 ::view-transition-group(nav-pill) {
