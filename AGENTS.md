@@ -226,8 +226,11 @@ screens are in `src/components/StatusScreens.tsx`.
   not run it during SSR (use `ClientOnly` or a lazy import).
 - The client for our program is **generated with Codama** from the
   Anchor IDL into `apps/web/src/generated/`. Do not edit it by hand.
-  After a program change: `anchor build`, then `pnpm codegen`, and
-  commit the generated files in the same PR.
+- **The IDL is committed** at `programs/unplugd/idl/unplugd.json`, so
+  web work does not need Rust. Every PR that changes the program runs
+  `anchor build`, copies `target/idl/unplugd.json` there and commits it.
+  Codegen reads that file: after it changes, `pnpm codegen` and commit
+  the generated files.
 
 ### 6.3 On-chain program (Anchor)
 - One program: `programs/unplugd`. Anchor **1.1.x**, `anchor-spl` with
@@ -238,11 +241,12 @@ screens are in `src/components/StatusScreens.tsx`.
 
 | Account | Seeds | Holds |
 | --- | --- | --- |
-| `Pool` | `["pool", creator, pool_id]` | name, goal (e.g. "Weekend on Hvar", 600 USDC), members, collected |
+| `Pool` | `["pool", creator, pool_id]` | name, goal (e.g. "Weekend on Hvar", 600 USDC), members, collected, paid out, payout count |
 | `pool_vault` | `["pool_vault", pool]` | token account with the pool money |
 | `Challenge` | `["challenge", pool, challenge_id]` | mode (`Sot`), daily limit (min), stake per player, number of days, start, oracle, state |
-| `Participant` | `["participant", challenge, user]` | staked, lost, reported days (bitmap) |
+| `Participant` | `["participant", challenge, user]` | staked, lost, reported days and lost days (bitmaps, bit d = day d), refunded |
 | `stake_vault` | `["stake_vault", challenge]` | token account with the stakes |
+| `Payout` | `["payout", pool, payout_id]` | recipient token account, amount, approvals, executed |
 
 - Limits (in `state.rs`): pool name up to 40 bytes, up to 16 members,
   challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days. Players
@@ -254,6 +258,13 @@ screens are in `src/components/StatusScreens.tsx`.
 - SOT mode rule: daily loss = `stake / number_of_days`. Every day over
   the limit, that amount moves from `stake_vault` to `pool_vault`. The
   player gets the rest back at the end.
+- `report_day` works only once a day is over (day `d` ends at
+  `start + (d + 1) days`). The oracle has one more day after the last
+  day; then anyone can `settle`. In `claim_refund`, **a day that was
+  never reported counts as over the limit**, so turning off tracking
+  does not pay.
+- A payout needs approvals from more than half of the current members;
+  the proposer's vote counts. Anyone can execute it once it has them.
 - No `unwrap()` on user data. Use `require!` and your own
   `#[error_code]` errors. Arithmetic only with `checked_*`.
 - Every new instruction gets a test (LiteSVM or Anchor test) in the same PR.

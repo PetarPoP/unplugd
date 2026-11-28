@@ -1,6 +1,7 @@
 pub mod error;
 pub mod instructions;
 pub mod state;
+mod transfer;
 
 use anchor_lang::prelude::*;
 
@@ -30,5 +31,33 @@ pub mod unplugd {
     /// Pays the stake into the challenge's `stake_vault`.
     pub fn join_challenge(ctx: Context<JoinChallenge>) -> Result<()> {
         instructions::join_challenge::handle_join_challenge(ctx)
+    }
+
+    /// Oracle only: one player's screen time for one finished day (0-based).
+    pub fn report_day(ctx: Context<ReportDay>, day: u16, minutes: u16) -> Result<()> {
+        instructions::report_day::handle_report_day(ctx, day, minutes)
+    }
+
+    /// Anyone, after the last day and the grace period.
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        instructions::settle::handle_settle(ctx)
+    }
+
+    /// The player takes back what is left of the stake, after `settle`.
+    pub fn claim_refund(ctx: Context<ClaimRefund>) -> Result<()> {
+        instructions::claim_refund::handle_claim_refund(ctx)
+    }
+
+    pub fn propose_payout(ctx: Context<ProposePayout>, recipient: Pubkey, amount: u64) -> Result<()> {
+        instructions::propose_payout::handle_propose_payout(ctx, recipient, amount)
+    }
+
+    pub fn approve_payout(ctx: Context<ApprovePayout>) -> Result<()> {
+        instructions::approve_payout::handle_approve_payout(ctx)
+    }
+
+    /// Anyone, once more than half of the members approved.
+    pub fn execute_payout(ctx: Context<ExecutePayout>) -> Result<()> {
+        instructions::execute_payout::handle_execute_payout(ctx)
     }
 }

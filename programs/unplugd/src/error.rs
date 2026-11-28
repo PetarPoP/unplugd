@@ -26,4 +26,32 @@ pub enum UnplugdError {
     WrongMint,
     #[msg("Arithmetic overflow")]
     Overflow,
+    #[msg("Only the challenge's oracle can report days")]
+    NotOracle,
+    #[msg("This day is not part of the challenge")]
+    DayOutOfRange,
+    #[msg("This day was already reported")]
+    DayAlreadyReported,
+    #[msg("This day is not over yet")]
+    DayNotOver,
+    #[msg("The challenge is not over yet")]
+    ChallengeNotOver,
+    #[msg("The challenge is already settled")]
+    ChallengeSettled,
+    #[msg("The challenge is not settled yet")]
+    ChallengeNotSettled,
+    #[msg("The payout amount must be more than zero")]
+    InvalidAmount,
+    #[msg("Already approved this payout")]
+    AlreadyApproved,
+    #[msg("A payout needs approval from more than half of the members")]
+    NotEnoughApprovals,
+    #[msg("This payout was already executed")]
+    PayoutExecuted,
+    #[msg("The pool does not hold enough for this payout")]
+    InsufficientPool,
+    #[msg("This is not the payout's recipient")]
+    WrongRecipient,
+    #[msg("The refund was already claimed")]
+    AlreadyRefunded,
 }
