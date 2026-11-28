@@ -262,7 +262,12 @@ screens are in `src/components/StatusScreens.tsx`.
 - `report_day` is signed by the backend **oracle keypair**. Its key
   (and the program deploy key) comes from `sec get NAME`, never from
   the repo. `*.json` keypairs are in `.gitignore`.
-- The oracle logic lives in `apps/web/src/server/` as a server function.
+- The oracle logic lives in `apps/web/src/server/oracle/`. The Android
+  app calls it through the server route `POST /api/sot/report`
+  (`src/routes/api.sot.report.ts`), because it needs a stable URL.
+- A report counts only if the wallet linked the phone's device key
+  (`deviceLinkMessage`) and the device key signed the report
+  (`dayReportMessage`, both in `src/lib/oracle/messages.ts`).
 - The oracle takes SOT only from the Android app (§6.5). Keep a record
   of every report (who, day, minutes).
 
