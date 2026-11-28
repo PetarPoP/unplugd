@@ -9,6 +9,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [tailwindcss(), tanstackStart(), viteReact()],
+  // .env lives in the repo root, next to .env.example.
+  envDir: '../..',
   // `pnpm preview` behind a tunnel, to test the PWA on a phone over HTTPS.
   preview: {
     allowedHosts: ['.trycloudflare.com', '.ngrok-free.app'],

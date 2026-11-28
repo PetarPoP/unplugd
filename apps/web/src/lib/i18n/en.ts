@@ -52,6 +52,7 @@ const en = {
     daysLeft: (n: number) => `${n} DAYS LEFT`,
     leftTodayShort: 'left today',
     overLimit: 'over the limit',
+    noMinutesYet: 'no minutes yet',
     poolSavingFor: 'Pool is saving for',
     newChallenge: '+ New challenge',
   },

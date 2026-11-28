@@ -1,0 +1,163 @@
+// Program accounts -> the shapes the screens read (src/lib/data/types.ts).
+// Pure functions of the decoded accounts and the current time, so they are
+// easy to test. Nothing here is made up: what the chain does not know (today's
+// minutes, names) is null or derived from the wallet address.
+import type { Challenge as ChallengeAccount, Participant, Pool as PoolAccount } from '../../generated'
+import type { Challenge, DayResult, Invite, Player, Pool, Tone, WeekStats } from '../data/types'
+import { shortAddress } from './wallet'
+
+export const SECONDS_PER_DAY = 86_400
+
+const tones: Tone[] = ['violet', 'lime', 'teal', 'salmon']
+
+/** The same address always gets the same colour. */
+export function toneFor(address: string): Tone {
+  let hash = 0
+  for (const char of address) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return tones[hash % tones.length] ?? 'violet'
+}
+
+const bit = (mask: bigint, day: number) => ((mask >> BigInt(day)) & 1n) === 1n
+
+function countBits(mask: bigint): number {
+  let count = 0
+  for (let m = mask; m > 0n; m >>= 1n) count += Number(m & 1n)
+  return count
+}
+
+/** Index of the day running at `nowSec` (0-based); negative before the start. */
+export function dayIndex(challenge: Pick<ChallengeAccount, 'start'>, nowSec: number): number {
+  return Math.floor((nowSec - Number(challenge.start)) / SECONDS_PER_DAY)
+}
+
+/**
+ * One entry per day. A finished day is 'lost' or 'won' once the oracle
+ * reported it; until then it stays 'future' (no result yet). An unreported day
+ * counts as lost only at `claim_refund` (T07), which sets its lost bit.
+ */
+export function history(challenge: ChallengeAccount, me: Participant, nowSec: number): DayResult[] {
+  const current = dayIndex(challenge, nowSec)
+  return Array.from({ length: challenge.days }, (_, d) => {
+    if (d === current) return 'today'
+    if (d > current) return 'future'
+    if (bit(me.lostDays, d)) return 'lost'
+    if (bit(me.reportedDays, d)) return 'won'
+    return 'future'
+  })
+}
+
+/** Won days in a row, counted back from the last day that has a result. */
+export function streak(days: DayResult[]): number {
+  let count = 0
+  let seenResult = false
+  for (let d = days.length - 1; d >= 0; d--) {
+    const result = days[d]
+    if (result === 'won') {
+      count++
+      seenResult = true
+    } else if (result === 'lost') {
+      break
+    } else if (seenResult) {
+      break
+    }
+  }
+  return count
+}
+
+export function longestStreak(days: DayResult[]): number {
+  let best = 0
+  let run = 0
+  for (const result of days) {
+    run = result === 'won' ? run + 1 : 0
+    best = Math.max(best, run)
+  }
+  return best
+}
+
+export function toPlayer(participant: Participant, me: string | null): Player {
+  const id = participant.user
+  const name = shortAddress(id)
+  return {
+    id,
+    name,
+    // No names on-chain yet, so there is no grammatical case to build.
+    accusative: name,
+    initial: id.charAt(0).toUpperCase(),
+    tone: toneFor(id),
+    isMe: id === me,
+    // Today's minutes come from the phone (T24), not from the chain.
+    leftTodayMin: null,
+    daysOver: countBits(participant.lostDays),
+    paidToPool: participant.lost,
+  }
+}
+
+export function toChallenge(address: string, challenge: ChallengeAccount, me: Participant, nowSec: number): Challenge {
+  const days = history(challenge, me, nowSec)
+  const current = dayIndex(challenge, nowSec)
+  return {
+    mode: 'SOT',
+    day: Math.min(Math.max(current + 1, 1), challenge.days),
+    days: challenge.days,
+    streak: streak(days),
+    dailyLimitMin: challenge.dailyLimitMin,
+    stake: challenge.stake,
+    // The program's rule: every day over the limit costs stake / days.
+    perDay: challenge.stake / BigInt(challenge.days),
+    lostByMe: me.lost,
+    myBalance: me.staked - me.lost,
+    leftTodayMin: null,
+    history: days,
+    inviteCode: address,
+  }
+}
+
+export function toPool(pool: PoolAccount): Pool {
+  // The program keeps one text per pool: what the crew saves for.
+  return { name: pool.name, goalLabel: pool.name, collected: pool.collected, goal: pool.goal }
+}
+
+/** Monday 00:00 local time of the week that contains `nowSec`. */
+export function weekStart(nowSec: number): number {
+  const date = new Date(nowSec * 1000)
+  const sinceMonday = (date.getDay() + 6) % 7
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() - sinceMonday)
+  return Math.floor(date.getTime() / 1000)
+}
+
+/**
+ * This week from the chain: which challenge days ended this week and how
+ * many stayed under the limit. Minutes per day are null until the oracle's
+ * reports can be read back (T29 / T16).
+ */
+export function toWeek(challenge: ChallengeAccount, me: Participant, nowSec: number): WeekStats {
+  const days = history(challenge, me, nowSec)
+  const from = weekStart(nowSec)
+  let daysTotal = 0
+  let daysWithinLimit = 0
+  days.forEach((result, d) => {
+    const dayStart = Number(challenge.start) + d * SECONDS_PER_DAY
+    if (dayStart < from || (result !== 'won' && result !== 'lost')) return
+    daysTotal++
+    if (result === 'won') daysWithinLimit++
+  })
+  return {
+    minutes: Array<number | null>(7).fill(null),
+    avgPerDayMin: null,
+    daysWithinLimit,
+    daysTotal,
+    longestStreak: longestStreak(days),
+  }
+}
+
+export function toInvite(pool: PoolAccount, challenge: ChallengeAccount, members: Participant[], me: string | null): Invite {
+  return {
+    poolName: pool.name,
+    goalLabel: pool.name,
+    dailyLimitMin: challenge.dailyLimitMin,
+    stake: challenge.stake,
+    days: challenge.days,
+    members: members.map((p) => toPlayer(p, me)),
+  }
+}

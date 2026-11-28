@@ -16,7 +16,7 @@ export const Route = createFileRoute('/home')({
   component: Home,
 })
 
-const percentLeft = (c: Challenge) => Math.round((c.leftTodayMin / c.dailyLimitMin) * 100)
+const percentLeft = (minutes: number, c: Challenge) => Math.round((minutes / c.dailyLimitMin) * 100)
 const daysLeft = (c: Challenge) => c.days - c.day
 
 function Home() {
@@ -54,7 +54,7 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
       <section aria-label={t.home.leftToday} className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
         <span className="font-mono text-xs font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
         <BigMinutes challenge={challenge} className="text-[136px] tracking-[-3px]" unitClass="text-4xl" />
-        <LimitBar percentLeft={percentLeft(challenge)} />
+        {challenge.leftTodayMin !== null && <LimitBar percentLeft={percentLeft(challenge.leftTodayMin, challenge)} />}
         <HistoryDots challenge={challenge} />
       </section>
 
@@ -77,7 +77,13 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
           </span>
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
           <BigMinutes challenge={challenge} className="text-[clamp(120px,14vw,200px)] tracking-[-4px]" unitClass="text-[0.26em]" />
-          <LimitBar percentLeft={percentLeft(challenge)} className="w-[min(380px,100%)] gap-1.5" segment="h-3.5" />
+          {challenge.leftTodayMin !== null && (
+            <LimitBar
+              percentLeft={percentLeft(challenge.leftTodayMin, challenge)}
+              className="w-[min(380px,100%)] gap-1.5"
+              segment="h-3.5"
+            />
+          )}
           <Link
             to="/challenge/new"
             className="mt-2 flex min-h-[58px] items-center justify-center rounded-full bg-lime px-[30px] font-display text-[22px] font-extrabold text-on-accent"
@@ -96,10 +102,11 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
 
 function BigMinutes({ challenge, className, unitClass }: { challenge: Challenge; className: string; unitClass: string }) {
   const { t } = useI18n()
-  const minutes = useCountUp(challenge.leftTodayMin)
+  // Null until the phone reports today's minutes (T24).
+  const minutes = useCountUp(challenge.leftTodayMin ?? 0)
   return (
     <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${className}`}>
-      {minutes}
+      {challenge.leftTodayMin === null ? '—' : minutes}
       <span className={`font-bold tracking-normal text-muted ${unitClass}`}> {t.common.min}</span>
     </span>
   )
@@ -125,6 +132,7 @@ function HistoryDots({ challenge }: { challenge: Challenge }) {
 }
 
 function minutesColor(p: Player) {
+  if (p.leftTodayMin === null) return 'text-muted'
   if (p.leftTodayMin < 0) return 'text-danger'
   if (p.leftTodayMin < 30) return 'text-amber'
   return 'text-green'
@@ -132,7 +140,8 @@ function minutesColor(p: Player) {
 
 function TeamToday({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
-  const ranked = [...useCrew()].sort((a, b) => b.leftTodayMin - a.leftTodayMin)
+  // Most minutes left first; players without minutes yet go last.
+  const ranked = [...useCrew()].sort((a, b) => (b.leftTodayMin ?? -Infinity) - (a.leftTodayMin ?? -Infinity) || 0)
   return (
     <section aria-label={t.home.teamToday} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2 lg:rounded-[28px] lg:px-[18px] lg:pt-[18px]">
       <div className="flex items-center justify-between px-1 pb-2">
@@ -148,8 +157,8 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
             <Avatar initial={p.initial} tone={p.tone} />
             <span className="flex flex-1 flex-col">
               <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
-              <span className={`text-xs ${p.leftTodayMin < 0 ? 'text-danger' : 'text-muted'}`}>
-                {p.leftTodayMin < 0 ? t.home.overLimit : t.home.leftTodayShort}
+              <span className={`text-xs ${p.leftTodayMin !== null && p.leftTodayMin < 0 ? 'text-danger' : 'text-muted'}`}>
+                {p.leftTodayMin === null ? t.home.noMinutesYet : p.leftTodayMin < 0 ? t.home.overLimit : t.home.leftTodayShort}
               </span>
             </span>
             <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe ? 'mr-14' : ''}`}>

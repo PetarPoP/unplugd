@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev --port 3000 --host",
     "build": "vite build",
+    "codegen": "node scripts/codegen.mjs",
     "preview": "vite preview --host --port 4173",
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
@@ -29,11 +30,14 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@codama/nodes-from-anchor": "1.5.6",
+    "@codama/renderers-js": "2.9.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "codama": "1.11.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^8.4.0",

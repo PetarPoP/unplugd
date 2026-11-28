@@ -51,6 +51,7 @@ const hr: Messages = {
     daysLeft: (n) => `JOŠ ${n} DANA`,
     leftTodayShort: 'ostalo danas',
     overLimit: 'preko limita',
+    noMinutesYet: 'još nema minuta',
     poolSavingFor: 'Pool skuplja za',
     newChallenge: '+ Novi izazov',
   },

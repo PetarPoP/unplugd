@@ -1,5 +1,5 @@
-// Shapes the screens read. The on-chain client (T10) maps program accounts
-// to these types. Money is always bigint in USDC base units (AGENTS.md §6.1).
+// Shapes the screens read. The on-chain client (T10, src/lib/solana/map.ts)
+// maps program accounts to these types. Money is always bigint in USDC base units (AGENTS.md §6.1).
 
 export type Tone = 'violet' | 'lime' | 'teal' | 'salmon'
 export type DayResult = 'lost' | 'won' | 'today' | 'future'
@@ -7,14 +7,15 @@ export type DayResult = 'lost' | 'won' | 'today' | 'future'
 export interface Player {
   /** Wallet address. */
   id: string
+  /** Short wallet address until players have names. */
   name: string
   /** Name in the accusative case, for languages that need it ("Izazovi Marka"). */
   accusative: string
   initial: string
   tone: Tone
   isMe?: boolean
-  /** Minutes left today; negative = over the limit. */
-  leftTodayMin: number
+  /** Minutes left today; negative = over the limit; null until the phone reports them (T24). */
+  leftTodayMin: number | null
   daysOver: number
   paidToPool: bigint
 }
@@ -30,8 +31,9 @@ export interface Challenge {
   perDay: bigint
   lostByMe: bigint
   myBalance: bigint
-  leftTodayMin: number
-  /** One entry per day of the challenge. */
+  /** Null until the phone reports today's minutes (T24). */
+  leftTodayMin: number | null
+  /** One entry per day of the challenge; a finished day without a report yet is 'future'. */
   history: DayResult[]
   /** Code of the crew invite link (`/j/<code>`, see inviteUrl). */
   inviteCode: string
@@ -45,9 +47,9 @@ export interface Pool {
 }
 
 export interface WeekStats {
-  /** Minutes per day this week, Monday to Sunday. */
-  minutes: number[]
-  avgPerDayMin: number
+  /** Minutes per day this week, Monday to Sunday; null until the oracle's reports can be read (T29). */
+  minutes: (number | null)[]
+  avgPerDayMin: number | null
   daysWithinLimit: number
   daysTotal: number
   longestStreak: number
@@ -59,6 +61,8 @@ export interface NewChallenge {
   stake: bigint
   days: number
   goalLabel: string
+  /** Pool target in base units; until the form asks for it (T12) the pool aims at one stake. */
+  goal?: bigint
 }
 
 export interface CreatedChallenge {
