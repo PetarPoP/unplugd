@@ -35,7 +35,9 @@ tests (T06), Start onboarding: intro, install step on Android, wallet
 connect, devnet test funds, then Home or the pending invite; returning
 users skip it (T11), oracle endpoint `POST /api/sot/report` that checks
 the wallet's device link and the device's signature on each day report,
-then logs it; sending `report_day` follows in T29 (T09).
+then logs it; sending `report_day` follows in T29 (T09), the rest of the
+program: `report_day`, `settle`, `claim_refund` and payout voting, with
+tests (T07).
 
 ## Overview
 
@@ -47,7 +49,7 @@ then logs it; sending `report_day` follows in T29 (T09).
 | T04 | ~~PWA: manifest, icons, service worker, "Add to Home Screen"~~ (done) | `feat/pwa` | P0 | T01 | Pop |
 | T05 | ~~Solana client and wallet connection~~ (done) | `feat/wallet` | P0 | T01 | Ivan |
 | T06 | ~~Program: Pool, Challenge, join, vaults~~ (done) | `program/core` | P0 | T02 | punff |
-| T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
+| T07 | ~~Program: report_day, settle, refund, payout with voting~~ (done) | `program/settlement` | P0 | T06 | punff |
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
 | T09 | ~~Oracle server function (`report_day`)~~ (done) | `feat/oracle` | P0 | — | TPeran |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
@@ -107,11 +109,14 @@ light and dark (AGENTS.md §5).
 - 10 LiteSVM tests in `programs/unplugd/tests/test_core.rs`, including double join, wrong mint, non-member, full pool and joining too late.
 - For T07: `Challenge.state` is `Active` until `settle`; `Pool.collected` and `Participant.lost` stay 0 until `report_day` moves money.
 
-### T07 · Program: report_day, settle, refund, payout
-- `report_day(day, minutes)`: oracle only, once per day per player. If over the limit, move `stake / days` to `pool_vault`.
-- `settle` / `claim_refund` after the challenge ends.
-- `propose_payout`, `approve_payout` (majority), `execute_payout`.
-- Tests with time travel (LiteSVM clock).
+### T07 · Program: report_day, settle, refund, payout (done)
+- `report_day(day, minutes)`: oracle only, once per finished day per player (day is 0-based). Over the limit, `stake / days` moves from `stake_vault` to `pool_vault` and adds to `Pool.collected`.
+- `settle`: anyone, one day after the last day ends (the oracle's grace period). `claim_refund`: the player gets what is left; **unreported days count as over the limit** and go to the pool. `Participant.refunded` blocks a second claim; the account stays so the history stays readable.
+- `Participant.lost_days` (bit d = day d over the limit; unreported days are added at `claim_refund`) gives the screens the per-day history and streak, next to `reported_days`.
+- The IDL is committed at `programs/unplugd/idl/unplugd.json` for T10 (AGENTS.md §6.2).
+- `propose_payout(recipient, amount)` creates `Payout` #`pool.payout_count`; `approve_payout`; `execute_payout` once more than half of the current members approved (anyone can run it). `Pool.paid_out` tracks what left the pool.
+- 9 LiteSVM tests with clock warps in `programs/unplugd/tests/test_settlement.rs`; the shared setup is in `tests/common/mod.rs`.
+- For T09: the oracle signs `report_day` for each player and finished day; report every day, because a missing one costs the player at the end.
 
 ### T08 · iOS SOT: screenshot check-in (dropped)
 Dropped with iOS: a screenshot is easy to cheat (a morning screenshot
@@ -173,7 +178,7 @@ and dark.
 - Kotlin: ask for "Usage access", compute SOT per local day from `UsageStatsManager.queryEvents()` as in AGENTS.md §6.5.
 - Send every finished day to the oracle and catch up on missed days; tell the page the minutes through TWA `postMessage` so Home can show them.
 - Oracle contract (T09): an Ed25519 device key in the app, linked once by the wallet signing `deviceLinkMessage` on the page; each report is `POST /api/sot/report` signed by the device key. Keep a day queued on 503, drop it on 400 / 401.
-- If Usage access is revoked, show it in the app (proposal: that day counts as over the limit).
+- If Usage access is revoked, show it in the app: days that are not reported count as over the limit (T07, `claim_refund`).
 - Signed, sideloaded APK, linked from the site and the install instructions.
 - Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.
 

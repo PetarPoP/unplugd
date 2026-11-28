@@ -24,6 +24,15 @@ anchor test     # builds, then runs `cargo test` (LiteSVM)
 The tests load `target/deploy/unplugd.so`, so run `anchor build` before
 a plain `cargo test`.
 
+## IDL
+
+`idl/unplugd.json` is committed so the web app can generate its client
+without Rust. After any program change:
+
+```sh
+anchor build && cp target/idl/unplugd.json programs/unplugd/idl/unplugd.json
+```
+
 ## Program ID
 
 `declare_id!` and `Anchor.toml` hold the ID. `anchor build` creates

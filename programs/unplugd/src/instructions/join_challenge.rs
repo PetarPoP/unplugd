@@ -71,6 +71,8 @@ pub fn handle_join_challenge(ctx: Context<JoinChallenge>) -> Result<()> {
         staked: stake,
         lost: 0,
         reported_days: 0,
+        lost_days: 0,
+        refunded: false,
         bump: ctx.bumps.participant,
     });
     Ok(())
