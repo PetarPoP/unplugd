@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { shortAddress, useBalances, useWallet, type WalletOption } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { formatSol } from '../lib/solana/amount'
+import { FundWallet } from './Faucet'
 
 // Wallet apps that can open a page in their own browser (iOS has no MWA).
 const browseLinks = [
@@ -132,6 +133,7 @@ export function WalletCard() {
       )}
       <Row label={t.settings.network}>Solana devnet</Row>
       <div className="flex flex-col gap-2 py-3">
+        {address && <FundWallet address={address} balances={balances} />}
         {address ? (
           <div className="flex gap-2">
             {balances.error && (
