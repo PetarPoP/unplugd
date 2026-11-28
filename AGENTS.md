@@ -109,6 +109,7 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
 | --- | --- |
 | Web app | **TanStack Start** (React 19, file-based routing, server functions), Vite |
 | Install | **PWA** (manifest + service worker), no Play Store or App Store |
+| Android app | the same PWA in a **TWA** wrapper (Bubblewrap) + Kotlin that reads SOT, sideloaded APK (§6.5) |
 | Styling | Tailwind CSS v4, tokens from the design (see §6) |
 | i18n | own small typed dictionaries, `src/lib/i18n` (no library) |
 | Blockchain | **Solana devnet**, USDC (SPL token) |
@@ -132,6 +133,7 @@ unplugd/
 │   ├── src/lib/solana/    # client setup, hooks, amount formatting
 │   ├── src/generated/     # Codama client (do NOT edit by hand)
 │   └── src/server/        # server functions (prefs, oracle, SOT reports)
+├── apps/android/          # TWA wrapper + Kotlin SOT reader (Gradle)
 ├── programs/unplugd/      # Anchor program
 ├── tests/                 # program tests
 ├── design/                # design (HTML export)
@@ -253,6 +255,36 @@ screens are in `src/components/StatusScreens.tsx`.
   (and the program deploy key) comes from `sec get NAME`, never from
   the repo. `*.json` keypairs are in `.gitignore`.
 - The oracle logic lives in `apps/web/src/server/` as a server function.
+- The oracle takes SOT from two sources (§6.5): minutes sent by the
+  Android app, or a screenshot from the iOS check-in. Keep the proof
+  of every report (who, day, minutes, source) for disputes.
+
+### 6.5 SOT sources
+No web API can read screen time, on Android or iOS (File System Access
+and Idle Detection do not help either), so a plain PWA cannot do it.
+Decided with Pop:
+
+- **Android: automatic, through the TWA wrapper** in `apps/android/`.
+  - The wrapper opens the deployed PWA in Chrome, so there is no
+    second frontend. The site must serve
+    `/.well-known/assetlinks.json` with the APK signing fingerprint.
+  - Kotlin reads `UsageStatsManager.queryEvents()`. The user grants
+    "Usage access" (`PACKAGE_USAGE_STATS`) once, in system settings.
+  - SOT = time apps are in the foreground (`ACTIVITY_RESUMED` /
+    `ACTIVITY_PAUSED`) between the player's local midnights, without
+    the launcher, System UI and unplugd itself, and without time behind
+    the lock screen (`KEYGUARD_SHOWN` / `KEYGUARD_HIDDEN`). Do not use
+    `queryUsageStats(INTERVAL_DAILY)`: its buckets do not follow
+    midnight.
+  - Android keeps the events only for a few days, so the app sends
+    every finished day and catches up on missed days.
+  - The page and the wrapper talk through TWA `postMessage`
+    (Chrome 115+).
+- **iOS: daily check-in, inside the PWA.** Apple does not give minutes
+  to web apps, and the native Screen Time API only reports thresholds.
+  The player uploads a screenshot of Screen Time, the server reads the
+  minutes with AI, and the crew can dispute the day. A push reminder
+  in the evening keeps it quick.
 
 ## 7. Design
 
