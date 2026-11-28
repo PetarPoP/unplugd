@@ -1,0 +1,15 @@
+// The exact texts that get signed for the SOT oracle (T09). The page, the
+// server and the Android app (T24) must build them byte for byte the same,
+// so change them only together, and bump the version line when you do.
+//
+// 1. Device link, signed once by the player's wallet (Wallet Standard
+//    `signMessage`): "this phone's device key reports for my wallet".
+// 2. Day report, signed by the device key for every finished day.
+
+export function deviceLinkMessage(wallet: string, device: string): string {
+  return `unplugd device link v1\nwallet: ${wallet}\ndevice: ${device}`
+}
+
+export function dayReportMessage(challenge: string, day: number, minutes: number): string {
+  return `unplugd day report v1\nchallenge: ${challenge}\nday: ${day}\nminutes: ${minutes}`
+}
