@@ -24,7 +24,9 @@ Solana client and wallet connection with SOL / USDC balance (T05),
 no mock data anywhere: the challenge data hooks throw
 `NotConnectedError` until T10 exists, and those screens show a
 translated error (T27), devnet test funds step in the Settings wallet
-card (T20).
+card (T20), motion: route transitions, staggered entrances, count-up
+numbers, sliding switches and nav indicator, all off under reduced
+motion (T28).
 
 ## Overview
 
@@ -57,6 +59,7 @@ card (T20).
 | T25 | ~~Crew can dispute a reported day~~ (dropped) | `feat/crew-dispute` | — | — | |
 | T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
+| T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).

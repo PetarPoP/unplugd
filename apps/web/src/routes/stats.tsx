@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
+import type { CSSProperties } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
-import { Screen } from '../components/ui'
+import { CountUsdc, Screen } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, useMyChallenge, useWeek } from '../lib/data'
@@ -22,15 +23,15 @@ function Stats() {
 }
 
 function StatsScreen({ challenge }: { challenge: Challenge }) {
-  const { t, usdc } = useI18n()
+  const { t } = useI18n()
   const stats = useWeek()
   const week = stats.minutes
   const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
   const tiles = [
-    { label: t.stats.staked, value: `${usdc(challenge.stake)} USDC` },
-    { label: t.stats.toPool, value: usdc(challenge.lostByMe), danger: true },
-    { label: t.stats.stillYours, value: usdc(challenge.myBalance) },
-    { label: t.stats.perDay, value: usdc(challenge.perDay) },
+    { label: t.stats.staked, amount: challenge.stake, unit: true },
+    { label: t.stats.toPool, amount: challenge.lostByMe, danger: true },
+    { label: t.stats.stillYours, amount: challenge.myBalance },
+    { label: t.stats.perDay, amount: challenge.perDay },
   ]
   const summary = [
     [t.stats.avgPerDay, formatMinutes(stats.avgPerDayMin)],
@@ -46,11 +47,14 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
         <p className="m-0 text-[15px] text-muted">{t.stats.subtitle(challenge.mode, challenge.day, challenge.days)}</p>
       </header>
 
-      <section aria-label={t.stats.stakeAria} className="grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4">
+      <section aria-label={t.stats.stakeAria} className="stagger grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4">
         {tiles.map((tile) => (
           <div key={tile.label} className="flex flex-col gap-1 rounded-[22px] bg-card p-4">
             <span className="text-xs text-muted">{tile.label}</span>
-            <span className={`font-display text-[28px] font-bold ${tile.danger ? 'text-danger' : ''}`}>{tile.value}</span>
+            <span className={`font-display text-[28px] font-bold ${tile.danger ? 'text-danger' : ''}`}>
+              <CountUsdc amount={tile.amount} />
+              {tile.unit && ' USDC'}
+            </span>
           </div>
         ))}
       </section>
@@ -66,10 +70,10 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
             <div
               key={i}
               title={`${t.stats.weekdays[i]}: ${formatMinutes(min)}`}
-              className={`rounded-[10px] ${
+              className={`grow-y rounded-[10px] ${
                 i === todayIdx ? 'bg-lime' : min > challenge.dailyLimitMin ? 'bg-peach' : 'bg-bar'
               }`}
-              style={{ height: Math.min(CHART_H, Math.round(min * pxPerMin)) }}
+              style={{ height: Math.min(CHART_H, Math.round(min * pxPerMin)), '--i': i } as CSSProperties}
             />
           ))}
         </div>

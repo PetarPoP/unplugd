@@ -54,6 +54,12 @@ commit sample data.
 - Shared components: `src/components/ui.tsx`, icons in
   `src/components/icons.tsx`, bottom navigation in `BottomNav.tsx`,
   switches in `PrefSwitches.tsx`.
+- **Motion**: CSS only, in `src/styles.css`. `Screen` staggers its
+  children in (`stagger`); use `rise`, `pop`, `grow-x` / `grow-y` (with
+  `--i` for a stagger) on single elements, `SlideThumb` for segmented
+  controls, and `useCountUp` / `CountUsdc` (`src/lib/motion.ts`) for big
+  numbers. Route changes and theme switches are view transitions.
+  Everything spatial is off under `prefers-reduced-motion: reduce`.
 - Amounts are `bigint` (`src/lib/solana/amount.ts`).
 - **Wallet**: one Kit client in `src/lib/solana/client.ts` (RPC URL and
   USDC mint from env, see `config.ts`), published by `ClientProvider` in

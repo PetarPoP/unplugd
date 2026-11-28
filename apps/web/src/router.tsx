@@ -8,6 +8,8 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     defaultPreload: 'intent',
+    // Route changes cross-fade and morph the nav indicator (styles.css).
+    defaultViewTransition: true,
     // Data hooks may suspend or throw (src/lib/data), so every route gets these.
     defaultPendingComponent: LoadingScreen,
     defaultErrorComponent: ErrorScreen,
