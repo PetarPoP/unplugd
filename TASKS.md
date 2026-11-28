@@ -163,7 +163,7 @@ and dark.
   players' wallets ahead of time.
 
 ### T21 · Deploy
-- Program on devnet, ID in `Anchor.toml`, `declare_id!` and env.
+- Program on devnet: already deployed early for T10 (the T07 version, ID in `Anchor.toml`, `declare_id!` and `.env.example`; keys in `sec`, steps in `programs/unplugd/README.md`). T21 redeploys the final version.
 - Web on Vercel or Cloudflare (HTTPS is required for a PWA).
 - The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site.
 
