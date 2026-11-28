@@ -8,7 +8,11 @@ import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
 
-export const Route = createFileRoute('/home')({ component: Home })
+export const Route = createFileRoute('/home')({
+  // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
+  ssr: false,
+  component: Home,
+})
 
 const percentLeft = (c: Challenge) => Math.round((c.leftTodayMin / c.dailyLimitMin) * 100)
 const daysLeft = (c: Challenge) => c.days - c.day

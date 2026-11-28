@@ -107,16 +107,21 @@ The decision is made (README, AGENTS.md §6.5). What is left is the iOS path.
 - Implement the hooks in `apps/web/src/lib/data/index.ts` with on-chain data and keep their signatures: `useMyChallenge`, `usePool`, `useCrew`, `useWeek`, `useCreateChallenge` (the contract is in the comment at the top of that file).
 - Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
 - Until then every hook throws `NotConnectedError` (T26). Never put sample data back, not even temporarily in a commit.
-- Bring back what T26 hid: the streak and balance pills in `DesktopHeader`.
 - Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
 
 ### T11–T19 · Screens with real data
 The screens already read their data through the hooks in
 `src/lib/data` (T23). Until T10 the hooks throw `NotConnectedError`
 (T26), so Home, Pool, Stats and Duel show the "Not connected to Solana
-yet" screen. The loading, empty and error states are in place. What is left per screen: the
-actions that need a transaction or a new hook, and a check on real
-devnet data. Screenshot at 390 px in the PR, light and dark.
+yet" screen. The loading, empty and error states are in place. What
+is left per screen: the actions that need a transaction or a new hook,
+and a check on real devnet data. Screenshot at 390 px in the PR, light
+and dark.
+- T13 brings back the streak and balance pills in `DesktopHeader`
+  (T26 removed them, because the header is shared with screens that
+  must work without data).
+- T15 brings back the invite row on New challenge, with the link of
+  the created challenge (T26 removed it).
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).

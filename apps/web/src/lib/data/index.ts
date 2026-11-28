@@ -22,9 +22,8 @@ export class NotConnectedError extends Error {
   }
 }
 
-/** The error can cross the SSR boundary as a plain Error, so check the name too. */
 export function isNotConnected(error: unknown): boolean {
-  return error instanceof NotConnectedError || (error instanceof Error && error.name === 'NotConnectedError')
+  return error instanceof NotConnectedError
 }
 
 /** The challenge the connected wallet is playing, or null. */
