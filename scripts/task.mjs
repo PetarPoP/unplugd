@@ -33,7 +33,8 @@ function readTasks() {
     const id = cells[1]
     if (!/^T\d+$/.test(id ?? '')) continue
     const branch = (cells[3] ?? '').replaceAll('`', '')
-    tasks.push({ id, title: cells[2] ?? '', branch, who: cells[6] ?? '', done: (cells[2] ?? '').includes('(done)') })
+    const closed = /\((done|dropped)\)/.exec(cells[2] ?? '')?.[1]
+    tasks.push({ id, title: cells[2] ?? '', branch, who: cells[6] ?? '', closed })
   }
   return tasks
 }
@@ -59,7 +60,7 @@ function lastAuthor(branch) {
 function list(tasks, remote) {
   for (const t of tasks) {
     let status = 'free'
-    if (t.done) status = 'done'
+    if (t.closed) status = t.closed
     else if (remote.has(t.branch)) status = `taken (branch on origin, last commit: ${lastAuthor(t.branch)})`
     else if (t.who) status = `taken by ${t.who} (TASKS.md)`
     console.log(`${t.id.padEnd(4)} ${status.padEnd(16)} ${t.branch.padEnd(28)} ${t.title}`)
@@ -67,7 +68,7 @@ function list(tasks, remote) {
 }
 
 function start(task, remote, force) {
-  if (task.done) fail(`${task.id} is already done.`)
+  if (task.closed) fail(`${task.id} is already ${task.closed}.`)
   if (!force && remote.has(task.branch)) {
     fail(
       `${task.id} is already taken: origin/${task.branch} exists (last commit: ${lastAuthor(task.branch)}).\n` +
