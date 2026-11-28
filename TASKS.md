@@ -38,7 +38,9 @@ the wallet's device link and the device's signature on each day report,
 then logs it; sending `report_day` follows in T29 (T09), the rest of the
 program: `report_day`, `settle`, `claim_refund` and payout voting, with
 tests (T07), `DayReported` event (user, day, minutes, loss) on every
-report (T30).
+report (T30), Android app in `apps/android/`: opens the PWA (TWA), reads
+screen time from `UsageStatsManager` and sends each finished day to the
+oracle, checked on a real phone (T24).
 
 ## Overview
 
@@ -67,13 +69,15 @@ report (T30).
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13, T29 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
-| T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
+| T24 | ~~Android SOT: TWA wrapper that reads `UsageStatsManager`~~ (done) | `feat/android-twa` | P0 | T04 | punff |
 | T25 | ~~Crew can dispute a reported day~~ (dropped) | `feat/crew-dispute` | — | — | |
 | T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 | T29 | Oracle: sign and send `report_day` | `feat/oracle-send` | P0 | T07, T09, T10 | |
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
+| T31 | Link the phone from the web app (`/link-device`, deep links) | `feat/link-device` | P0 | T24 | |
+| T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -143,7 +147,7 @@ unplugd is Android only (AGENTS.md §6.5).
 - Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
 - Until then these hooks throw `NotConnectedError` (T27). Never put sample data back, not even temporarily in a commit.
 - Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
-- Done: `pnpm codegen` (`apps/web/scripts/codegen.mjs`, Codama) writes `src/generated/`. Hooks read through `src/lib/solana/game.ts` (Participant lookup by user, Suspense cache in `resource.ts`, mapping in `map.ts` with tests). The invite code is the challenge address; players are named by short address; `leftTodayMin` and weekly minutes are `null` until T24 / T29 (Home and Stats show "—"). Creating a challenge is one transaction (`create_pool` + `create_challenge` + `join_challenge`, day 1 = next local midnight) and needs `VITE_ORACLE_ADDRESS`; `NewChallenge.goal` is optional until T12 adds a pool target to the form. Simulated on devnet: create_pool and create_challenge succeed. `.env` is read from the repo root (`envDir`). The public devnet RPC rate-limits heavy calls (429), so the demo needs its own RPC URL.
+- Done: `pnpm codegen` (`apps/web/scripts/codegen.mjs`, Codama) writes `src/generated/`. Hooks read through `src/lib/solana/game.ts` (Participant lookup by user, Suspense cache in `resource.ts`, mapping in `map.ts` with tests). The invite code is the challenge address; players are named by short address; `leftTodayMin` and weekly minutes are `null` until T32 (today, from the phone) and T29 (finished days, from `DayReported`); Home and Stats show "—". Creating a challenge is one transaction (`create_pool` + `create_challenge` + `join_challenge`, day 1 = next local midnight) and needs `VITE_ORACLE_ADDRESS`; `NewChallenge.goal` is optional until T12 adds a pool target to the form. Simulated on devnet: create_pool and create_challenge succeed. `.env` is read from the repo root (`envDir`). The public devnet RPC rate-limits heavy calls (429), so the demo needs its own RPC URL.
 
 ### T11–T19 · Screens with real data
 The screens already read their data through the hooks in
@@ -171,7 +175,7 @@ and dark.
 ### T21 · Deploy
 - Program on devnet: already deployed early for T10 (the T07 version, ID in `Anchor.toml`, `declare_id!` and `.env.example`; keys in `sec`, steps in `programs/unplugd/README.md`). T21 redeploys the final version.
 - Web on Vercel or Cloudflare (HTTPS is required for a PWA).
-- The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site.
+- The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site. Make one release signing key (in `sec`), sign the APK with it, add its SHA-256 fingerprint to `apps/web/public/.well-known/assetlinks.json`, and build with `-Punplugd.siteUrl=https://<domain>`; only then does the app open full screen without a URL bar. Also pass `-Punplugd.rpcUrl=<demo RPC>`: the app reads every tracked challenge account each hour, and the public devnet RPC rate-limits.
 
 ### T22 · Demo
 - A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
@@ -179,14 +183,23 @@ and dark.
 - Before the demo, connect the wallet on that phone (Mobile Wallet Adapter inside the TWA) and fund it (T20).
 - A 3-minute presentation script.
 
-### T24 · Android SOT: TWA wrapper
-- `apps/android/`: TWA generated with Bubblewrap, pointing at the deployed PWA; `/.well-known/assetlinks.json` served by the web app.
-- Kotlin: ask for "Usage access", compute SOT per local day from `UsageStatsManager.queryEvents()` as in AGENTS.md §6.5.
-- Send every finished day to the oracle and catch up on missed days; tell the page the minutes through TWA `postMessage` so Home can show them.
-- Oracle contract (T09): an Ed25519 device key in the app, linked once by the wallet signing `deviceLinkMessage` on the page; each report is `POST /api/sot/report` with `dayReportMessage` (wallet, challenge, day, minutes) signed by the device key. Keep a day queued on 503 and wait at least `Retry-After` seconds; drop it on 400 / 401.
-- If Usage access is revoked, show it in the app: days that are not reported count as over the limit (T07, `claim_refund`).
-- Signed, sideloaded APK, linked from the site and the install instructions.
-- Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.
+### T24 · Android SOT: TWA wrapper (done)
+- `apps/android/` (Gradle, AGP 9, Kotlin, no Compose): opens the PWA through `androidbrowserhelper`'s `TwaLauncher` (Chrome when installed), the same library Bubblewrap uses. The only native screen asks for Usage access. Setup and testing in `apps/android/README.md`.
+- Screen time per challenge day from `UsageStatsManager.queryEvents()` (AGENTS.md §6.5); an hourly WorkManager job signs each finished day with the Ed25519 device key and sends it to `POST /api/sot/report`, queued on 503 + `Retry-After`, dropped on 400 / 401, caught up for up to 6 days.
+- The page talks to the app through deep links (`unplugd://link`, `unplugd://challenge`) instead of TWA `postMessage`: simpler, and they work in any browser. The page side is T31.
+- `apps/web/public/.well-known/assetlinks.json` lists the debug key of one machine; the release key comes with T21.
+- Checked on a Galaxy A54: the app opens the web app in Chrome, counts today's screen time (190 min against Digital Wellbeing's 193), and a linked test wallet's report for day 0 reached the oracle (`[oracle] verified report`, then 503 until T29). The full-screen view (no URL bar) needs the HTTPS site from T21.
+- Deep links are not trusted as is: a link is kept only if the wallet's signature verifies on the phone, and a challenge's `start` and `days` are read from its account over RPC. A `bad-link-signature` answer drops the link but keeps the days; a day Android no longer has events for is not sent.
+- 23 JVM tests: screen time (including screen on without a lock screen), day schedule, challenge account parsing (field by field, as in the IDL) and when a challenge is over, response handling, the device key against the RFC 8032 vector, the link check, and the signed messages against `messages.ts`.
+
+### T31 · Link the phone from the web app
+- Page `/link-device?device=<address>` (the Android app opens it until linked): connect the wallet, sign `deviceLinkMessage(wallet, device)` with Wallet Standard `signMessage`, then open `unplugd://link?wallet=…&signature=…` (signature base64, URL-encoded).
+- After joining a challenge (T12, T15), open `unplugd://challenge?address=…` so the phone reports it (the app reads `start` and `days` from the chain).
+- All text through i18n; outside the Android app, explain that playing needs the APK.
+
+### T32 · Today's minutes on Home
+- Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).
+- One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
 
 ### T25 · Crew dispute (dropped)
 It was for screenshot check-ins, which are dropped with iOS.

@@ -1,0 +1,67 @@
+# apps/android
+
+The Android app (T24): the PWA in a Trusted Web Activity, plus Kotlin
+that reads screen time and reports every finished challenge day to the
+oracle (AGENTS.md §6.5). It opens straight into the web app; its only
+native screen asks for "Usage access" once.
+
+## Setup (once)
+
+- JDK 17 (e.g. Temurin) in `JAVA_HOME`.
+- Android SDK in `ANDROID_HOME` with `platforms/android-36` and
+  `build-tools/36.0.0`. With the Android command-line tools:
+  `android sdk install platforms/android-36 build-tools/36.0.0 platform-tools`.
+
+## Build and test
+
+```sh
+./gradlew testDebugUnitTest   # JVM tests: screen time, schedule, device key, messages
+./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`unplugd.siteUrl` in `gradle.properties` is the web app it opens and
+reports to (`/api/sot/report`). For a phone on USB:
+`adb reverse tcp:3000 tcp:3000`, then `pnpm dev` is reachable at the
+default `http://localhost:3000`. For another site:
+`./gradlew assembleDebug -Punplugd.siteUrl=https://…`.
+
+Logs: `adb logcat -s unplugd` shows each day the app reports (minutes and
+the oracle's answer) and failed reads of challenge accounts.
+
+## Full screen (no URL bar)
+
+Chrome opens the site without a URL bar only when it verifies it: the
+site is HTTPS and serves `/.well-known/assetlinks.json`
+(`apps/web/public/.well-known/`) with the SHA-256 fingerprint of the key
+that signed the APK. On `http://localhost` it falls back to a tab with a
+URL bar. The file lists one developer's debug key for now; T21 adds the
+release key the sideloaded APK is signed with. Your debug key:
+`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
+
+## How the page talks to the app
+
+Deep links, opened by the page (`unplugd://…`):
+
+| Link | Sent when |
+| --- | --- |
+| `unplugd://link?wallet=…&signature=…` | the wallet signed `deviceLinkMessage(wallet, device)`; `signature` is base64, URL-encoded |
+| `unplugd://challenge?address=…` | the player is in a challenge |
+
+Any page can open these links, so the app checks them: it keeps a link only
+if the signature verifies (and asks before switching to another wallet), and
+it reads a challenge's `start` and `days` from its on-chain account
+(`unplugd.rpcUrl`, `unplugd.programId` in `gradle.properties`).
+
+The app opens the page at `/link-device?device=<address>` until it is
+linked, then at `/home`.
+
+## Reporting
+
+An hourly WorkManager job sends every finished day it still has events
+for (6 days) as `POST /api/sot/report`, signed by the phone's Ed25519
+device key. 200 or 400 / 401: the day is done. 401 `bad-link-signature`:
+the link is dropped and the days wait for a new link. 503: it waits for
+`Retry-After`. A day that is never sent counts as over the limit on-chain.
+
+Android 10+ (`minSdk` 29).

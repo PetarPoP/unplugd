@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="usage_access_needed">unplugd broji vrijeme zaslona iz Androidovih podataka o korištenju. Na sljedećem zaslonu dopusti \"Pristup korištenju\" za unplugd. Dani koje ne može prijaviti računaju se kao preko limita.</string>
+  <string name="usage_access_button">Dopusti pristup korištenju</string>
+  <string name="relink_title">Prebaciti na drugi novčanik?</string>
+  <string name="relink_body">Ovaj mobitel prijavljuje za %1$s. Prijavljivati za %2$s? Izazovi starog novčanika više neće dobivati dane.</string>
+  <string name="relink_confirm">Prebaci</string>
+  <string name="relink_cancel">Zadrži trenutni</string>
+</resources>

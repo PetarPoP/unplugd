@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.unplugd",
+      "sha256_cert_fingerprints": [
+        "F2:E0:AF:20:8B:DE:7A:5E:83:5C:B5:8C:2E:AC:BA:40:1B:3F:AA:6C:E4:1C:43:8A:3D:5D:FA:E0:34:56:B6:EB"
+      ]
+    }
+  }
+]
