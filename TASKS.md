@@ -31,7 +31,9 @@ joins on its own, and the invite link after creating a crew challenge
 (T15; it shows the error until T10 brings the program client), Anchor
 1.1 workspace with LiteSVM tests (T02), program accounts and
 `create_pool`, `join_pool`, `create_challenge`, `join_challenge` with
-tests (T06).
+tests (T06), Start onboarding: intro, install step on Android, wallet
+connect, devnet test funds, then Home or the pending invite; returning
+users skip it (T11).
 
 ## Overview
 
@@ -47,7 +49,7 @@ tests (T06).
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
 | T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T24 | |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
-| T11 | Start screen: real onboarding and wallet | `feat/screen-start` | P0 | T05 | |
+| T11 | ~~Start screen: real onboarding and wallet~~ (done) | `feat/screen-start` | P0 | T05 | Pop |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
 | T13 | Home: real data | `feat/screen-home` | P0 | T10 | |
 | T14 | Pool: real data and payout voting | `feat/screen-pool` | P1 | T10 | |

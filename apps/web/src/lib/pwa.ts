@@ -31,6 +31,11 @@ function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
+/** unplugd runs as an installed app on Android only (AGENTS.md §6.5). Client only. */
+export function isAndroid() {
+  return /android/i.test(navigator.userAgent)
+}
+
 /** Call once on the client: registers the service worker and listens for install events. */
 let started = false
 
