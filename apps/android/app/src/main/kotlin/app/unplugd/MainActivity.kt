@@ -1,6 +1,7 @@
 package app.unplugd
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -8,26 +9,26 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 import com.google.androidbrowserhelper.trusted.TwaLauncher
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Opens the web app full screen (Trusted Web Activity). The only native
- * screen asks for Usage access, once. The page talks back through deep links:
- *   unplugd://link?wallet=…&signature=…              the wallet signed deviceLinkMessage
- *   unplugd://challenge?address=…&start=…&days=…    a challenge to report
+ * screen asks for Usage access, once. The page talks back through deep links,
+ * which any page can open, so neither is trusted as is:
+ *   unplugd://link?wallet=…&signature=…   kept only if the signature checks out
+ *   unplugd://challenge?address=…         its schedule is read from the chain
  */
 class MainActivity : Activity() {
   private lateinit var store: Store
   private lateinit var usage: UsageSource
   private var launcher: TwaLauncher? = null
+  /** A valid link to another wallet, waiting for the player to confirm it. */
+  private var pendingLink: Pair<String, String>? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -43,7 +44,11 @@ class MainActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
-    if (usage.hasAccess()) openWebApp() else showUsageAccessScreen()
+    when {
+      pendingLink != null -> Unit // the confirmation dialog is open
+      usage.hasAccess() -> openWebApp()
+      else -> showUsageAccessScreen()
+    }
   }
 
   override fun onDestroy() {
@@ -55,30 +60,42 @@ class MainActivity : Activity() {
     val uri = intent?.data ?: return
     if (uri.scheme != "unplugd") return
     when (uri.host) {
-      "link" -> linkFrom(uri)?.let { store.link = it }
-      "challenge" -> challengeFrom(uri)?.let { store.track(it) }
+      "link" -> linkFrom(uri)?.let(::acceptLink)
+      "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
     }
   }
 
+  /** The link if the wallet really signed this phone's device key; anything else is ignored. */
   private fun linkFrom(uri: Uri): Pair<String, String>? {
     val wallet = uri.getQueryParameter("wallet") ?: return null
     val signature = uri.getQueryParameter("signature") ?: return null
-    return wallet to signature
+    return (wallet to signature).takeIf { DeviceKey.isLinkSignedBy(wallet, store.deviceKey.address, signature) }
   }
 
-  private fun challengeFrom(uri: Uri): TrackedChallenge? {
-    val address = uri.getQueryParameter("address") ?: return null
-    val start = uri.getQueryParameter("start")?.toLongOrNull() ?: return null
-    val days = uri.getQueryParameter("days")?.toIntOrNull()?.takeIf { it in 1..64 } ?: return null
-    return TrackedChallenge(address, start, days)
+  private fun acceptLink(link: Pair<String, String>) {
+    val current = store.link?.first
+    if (current == null || current == link.first) {
+      store.link = link
+      return
+    }
+    pendingLink = link
+    AlertDialog.Builder(this)
+      .setTitle(R.string.relink_title)
+      .setMessage(getString(R.string.relink_body, shortAddress(current), shortAddress(link.first)))
+      .setPositiveButton(R.string.relink_confirm) { _, _ -> store.link = link }
+      .setNegativeButton(R.string.relink_cancel, null)
+      .setOnDismissListener {
+        pendingLink = null
+        if (usage.hasAccess()) openWebApp()
+      }
+      .show()
   }
+
+  private fun shortAddress(address: String) = "${address.take(4)}…${address.takeLast(4)}"
 
   private fun openWebApp() {
     if (launcher != null) return
     ReportWorker.schedule(this)
-    val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    Log.i(TAG, "screen time today: ${usage.minutes(midnight, System.currentTimeMillis())} min")
-
     val path = if (store.link != null) "/home" else "/link-device?device=${store.deviceKey.address}"
     // Chrome verifies the site most reliably and opens it without a URL bar.
     val twa = TwaLauncher(this, CHROME.takeIf { isInstalled(it) })
@@ -133,7 +150,6 @@ class MainActivity : Activity() {
   }
 
   private companion object {
-    const val TAG = "unplugd"
     const val CHROME = "com.android.chrome"
   }
 }

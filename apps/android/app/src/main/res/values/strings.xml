@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">unplugd</string>
+  <string name="app_name" translatable="false">unplugd</string>
   <string name="usage_access_needed">unplugd counts your screen time from Android\'s usage data. Allow \"Usage access\" for unplugd on the next screen. Days it cannot report count as over the limit.</string>
   <string name="usage_access_button">Allow usage access</string>
-  <string name="today">Screen time today: %1$dh %2$02dm</string>
-  <string name="linked">This phone reports for your wallet.</string>
-  <string name="not_linked">Link this phone to your wallet in the app.</string>
-  <string name="challenges">Challenges tracked: %1$d</string>
-  <string name="open_app">Open unplugd</string>
+  <string name="relink_title">Switch to another wallet?</string>
+  <string name="relink_body">This phone reports for %1$s. Report for %2$s instead? Challenges of the old wallet stop getting their days.</string>
+  <string name="relink_confirm">Switch</string>
+  <string name="relink_cancel">Keep the current one</string>
 </resources>

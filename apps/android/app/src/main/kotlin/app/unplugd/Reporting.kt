@@ -1,5 +1,7 @@
 package app.unplugd
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Base64
 
 const val DAY_MILLIS = 24L * 60 * 60 * 1000
@@ -11,22 +13,39 @@ const val DAY_MILLIS = 24L * 60 * 60 * 1000
  */
 const val EVENT_RETENTION_MILLIS = 6 * DAY_MILLIS
 
-/** A challenge the player is in. `start` is Unix seconds, like `Challenge.start` on-chain. */
-data class TrackedChallenge(val address: String, val start: Long, val days: Int, val reported: Set<Int> = emptySet())
+/** A challenge the player is in, and the days already sent for it. */
+data class TrackedChallenge(val address: String, val reported: Set<Int> = emptySet())
+
+/** `start` (Unix seconds) and `days` of a challenge, read from its on-chain account. */
+data class ChallengeSchedule(val start: Long, val days: Int)
 
 /** Day `day` (0-based) runs from `start + day` days to `start + day + 1` days, as in the program. */
-fun dayWindowMillis(challenge: TrackedChallenge, day: Int): LongRange {
-  val from = challenge.start * 1000 + day * DAY_MILLIS
+fun dayWindowMillis(schedule: ChallengeSchedule, day: Int): LongRange {
+  val from = schedule.start * 1000 + day * DAY_MILLIS
   return from until from + DAY_MILLIS
 }
 
 /** Finished days that still need a report and whose events Android still has. */
-fun daysToReport(challenge: TrackedChallenge, now: Long): List<Int> =
-  (0 until challenge.days).filter { day ->
-    val window = dayWindowMillis(challenge, day)
-    val end = window.last + 1
-    day !in challenge.reported && end <= now && now - end < EVENT_RETENTION_MILLIS
+fun daysToReport(schedule: ChallengeSchedule, reported: Set<Int>, now: Long): List<Int> =
+  (0 until schedule.days).filter { day ->
+    val end = dayWindowMillis(schedule, day).last + 1
+    day !in reported && end <= now && now - end < EVENT_RETENTION_MILLIS
   }
+
+private val CHALLENGE_DISCRIMINATOR = byteArrayOf(119, -6, -95, 121, 119, 81, 22, -48)
+private const val DAYS_OFFSET = 59
+private const val START_OFFSET = 61
+
+/**
+ * The schedule from a `Challenge` account's data, or null if the data is not a
+ * Challenge. Offsets follow the field order in programs/unplugd/idl/unplugd.json:
+ * discriminator, pool, challenge_id, mode, daily_limit_min, stake, days, start.
+ */
+fun parseChallengeSchedule(data: ByteArray): ChallengeSchedule? {
+  if (data.size < START_OFFSET + 8 || !data.copyOfRange(0, 8).contentEquals(CHALLENGE_DISCRIMINATOR)) return null
+  val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+  return ChallengeSchedule(start = buffer.getLong(START_OFFSET), days = buffer.getShort(DAYS_OFFSET).toInt() and 0xffff)
+}
 
 /** The JSON body of `POST /api/sot/report` (apps/web/src/server/oracle/report.ts). */
 fun reportBody(
@@ -46,8 +65,10 @@ fun reportBody(
 sealed interface ReportOutcome {
   /** 200: on-chain, the day is done. */
   data object Sent : ReportOutcome
-  /** 400 / 401: rejected for good, drop the day. */
+  /** 400 / 401 about this report: rejected for good, drop the day. */
   data object Rejected : ReportOutcome
+  /** 401 `bad-link-signature`: the stored link is wrong, not the day. Drop the link, keep the days. */
+  data object LinkInvalid : ReportOutcome
   /** 503 or a network error: keep the day and try again after `seconds`. */
   data class RetryLater(val seconds: Long) : ReportOutcome
 }
@@ -55,8 +76,11 @@ sealed interface ReportOutcome {
 private const val DEFAULT_RETRY_SECONDS = 15L * 60
 
 /** The response contract in apps/web/src/server/oracle/endpoint.ts. */
-fun reportOutcome(status: Int?, retryAfter: String?): ReportOutcome = when (status) {
-  200 -> ReportOutcome.Sent
-  400, 401 -> ReportOutcome.Rejected
-  else -> ReportOutcome.RetryLater(retryAfter?.trim()?.toLongOrNull()?.coerceAtLeast(1) ?: DEFAULT_RETRY_SECONDS)
+fun reportOutcome(status: Int?, retryAfter: String?, body: String? = null): ReportOutcome = when {
+  status == 200 -> ReportOutcome.Sent
+  status == 401 && body?.contains("\"bad-link-signature\"") == true -> ReportOutcome.LinkInvalid
+  status == 400 || status == 401 -> ReportOutcome.Rejected
+  else -> ReportOutcome.RetryLater(retrySeconds(retryAfter))
 }
+
+private fun retrySeconds(header: String?): Long = header?.trim()?.toLongOrNull()?.coerceAtLeast(1) ?: DEFAULT_RETRY_SECONDS

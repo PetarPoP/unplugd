@@ -112,7 +112,7 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
 | --- | --- |
 | Web app | **TanStack Start** (React 19, file-based routing, server functions), Vite |
 | Install | **PWA** (manifest + service worker), no Play Store or App Store |
-| Android app | the same PWA in a **TWA** wrapper (Bubblewrap) + Kotlin that reads SOT, sideloaded APK (§6.5) |
+| Android app | the same PWA in a **TWA** wrapper (`androidbrowserhelper`, the library Bubblewrap uses) + Kotlin that reads SOT, sideloaded APK, Android 10+ (§6.5) |
 | Styling | Tailwind CSS v4, tokens from the design (see §6) |
 | i18n | own small typed dictionaries, `src/lib/i18n` (no library) |
 | Blockchain | **Solana devnet**, USDC (SPL token) |
@@ -297,16 +297,21 @@ check-in (see README, "Where SOT comes from").
   - SOT = time apps are in the foreground (`ACTIVITY_RESUMED` /
     `ACTIVITY_PAUSED`) within a challenge day (day `d` runs from
     `start + d days` to `start + (d + 1) days`, as in the program), without
-    the launcher, System UI and unplugd itself, and without time behind
-    the lock screen (`KEYGUARD_SHOWN` / `KEYGUARD_HIDDEN`). Do not use
-    `queryUsageStats(INTERVAL_DAILY)`: its buckets do not follow
-    midnight.
+    the launcher, System UI and unplugd itself, and without time with
+    the screen off or behind the lock screen (`SCREEN_NON_INTERACTIVE` /
+    `SCREEN_INTERACTIVE`, `KEYGUARD_SHOWN` / `KEYGUARD_HIDDEN`). Checked
+    against Digital Wellbeing on a real phone (T24). Do not use
+    `queryUsageStats(INTERVAL_DAILY)`: its buckets are fixed calendar
+    days, not challenge days.
   - Android keeps the events only for a few days, so the app sends
-    every finished day and catches up on missed days.
-  - The page talks to the wrapper through deep links:
-    `unplugd://link` (the wallet's device-link signature) and
-    `unplugd://challenge` (a challenge to report). The wrapper opens the
-    page at `/link-device?device=…` until it is linked. Details in
+    every finished day and catches up on missed days. A day it no longer
+    has events for is not sent, so it counts as over the limit.
+  - The page talks to the wrapper through deep links, which any page can
+    open, so the app trusts neither as is: `unplugd://link` (kept only if
+    the wallet's signature of `deviceLinkMessage` checks out) and
+    `unplugd://challenge?address=…` (the app reads `start` and `days`
+    from the challenge account). The wrapper opens the page at
+    `/link-device?device=…` until it is linked. Details in
     `apps/android/README.md`.
   - The app opens straight into the web app (Chrome when installed); its
     only native screen asks for Usage access.

@@ -3,17 +3,22 @@ plugins {
 }
 
 val siteUrl = providers.gradleProperty("unplugd.siteUrl").get().trimEnd('/')
+val rpcUrl = providers.gradleProperty("unplugd.rpcUrl").get()
+val programId = providers.gradleProperty("unplugd.programId").get()
 
 android {
   namespace = "app.unplugd"
   compileSdk = 36
   defaultConfig {
     applicationId = "app.unplugd"
-    minSdk = 28
+    // 29: AppOpsManager.unsafeCheckOpNoThrow, used to check Usage access.
+    minSdk = 29
     targetSdk = 36
     versionCode = 1
     versionName = "0.1.0"
     buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
+    buildConfigField("String", "RPC_URL", "\"$rpcUrl\"")
+    buildConfigField("String", "PROGRAM_ID", "\"$programId\"")
     manifestPlaceholders["siteUrl"] = siteUrl
     // The site this app may open full screen; the site's assetlinks.json must list this app back (T21).
     resValue(

@@ -3,6 +3,8 @@ package app.unplugd
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
@@ -51,6 +53,29 @@ class DeviceKeyTest {
   @Test
   fun `Base58 keeps leading zero bytes`() {
     assertEquals("11111111111111111111111111111111", Base58.encode(ByteArray(32)))
+  }
+
+  @Test
+  fun `Base58 decodes what it encodes and rejects other text`() {
+    assertEquals(publicKey.toList(), Base58.decodeAddress("FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z")!!.toList())
+    assertEquals(ByteArray(32).toList(), Base58.decodeAddress("11111111111111111111111111111111")!!.toList())
+    assertNull(Base58.decodeAddress("not base58: 0OIl"))
+    assertNull(Base58.decodeAddress("FVen3X669x"))
+  }
+
+  @Test
+  fun `a device link is accepted only with the wallet's signature`() {
+    val wallet = DeviceKey(seed)
+    val device = DeviceKey(ByteArray(32) { 7 }).address
+    val signature = Base64.getEncoder().encodeToString(wallet.sign(deviceLinkMessage(wallet.address, device)))
+
+    assertTrue(DeviceKey.isLinkSignedBy(wallet.address, device, signature))
+    assertFalse(DeviceKey.isLinkSignedBy(wallet.address, "11111111111111111111111111111111", signature))
+    assertFalse(DeviceKey.isLinkSignedBy(device, device, signature))
+    assertFalse(DeviceKey.isLinkSignedBy(wallet.address, device, "not base64!"))
+    // E.g. a badly encoded URL that changed one character.
+    val tampered = signature.replaceFirstChar { if (it == 'A') 'B' else 'A' }
+    assertFalse(DeviceKey.isLinkSignedBy(wallet.address, device, tampered))
   }
 
   private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

@@ -118,7 +118,7 @@ The program needs the Solana CLI (Agave 3.1.x) and Anchor 1.1.2, see
 A PWA **cannot** read screen time. No browser gives a web page access
 to Screen Time or Digital Wellbeing data, on Android or iOS. What we
 do instead, agreed with Pop: **Android only**, through the PWA in a
-**TWA wrapper** (Bubblewrap), with Kotlin that reads `UsageStatsManager`
+**TWA wrapper** (`androidbrowserhelper`), with Kotlin that reads `UsageStatsManager`
 after the user grants "Usage access" once. Exact minutes, sent to the
 oracle automatically.
 

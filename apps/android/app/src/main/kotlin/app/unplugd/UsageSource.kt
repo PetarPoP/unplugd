@@ -18,10 +18,15 @@ class UsageSource(private val context: Context) {
     return mode == AppOpsManager.MODE_ALLOWED
   }
 
-  /** Whole minutes of screen time between `from` and `to` (Unix millis). */
-  fun minutes(from: Long, to: Long): Int {
-    // Start a bit early so an app already open at `from` is counted from `from`.
+  /**
+   * Whole minutes of screen time between `from` and `to` (Unix millis), or null
+   * when Android no longer keeps events from before `from`: 0 would then be a
+   * guess in the player's favour, so the day is better left unreported.
+   */
+  fun minutes(from: Long, to: Long): Int? {
+    // Starting early also counts an app that was already open at `from`.
     val events = events(from - LOOKBACK_MILLIS, to)
+    if (events.none { it.time < from }) return null
     return (screenTimeMillis(events, from, to, excluded()) / 60_000).toInt()
   }
 
@@ -48,6 +53,6 @@ class UsageSource(private val context: Context) {
   }
 
   private companion object {
-    const val LOOKBACK_MILLIS = 6L * 60 * 60 * 1000
+    const val LOOKBACK_MILLIS = DAY_MILLIS
   }
 }

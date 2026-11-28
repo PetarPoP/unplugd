@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -29,27 +30,44 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val (wallet, linkSignature) = store.link ?: return@withContext Result.success()
     if (!usage.hasAccess() || System.currentTimeMillis() < store.retryAt) return@withContext Result.success()
 
-    val key = store.deviceKey
-    val now = System.currentTimeMillis()
+    val reporter = Reporter(store, usage, wallet, linkSignature)
     for (challenge in store.challenges) {
-      for (day in daysToReport(challenge, now)) {
-        val window = dayWindowMillis(challenge, day)
-        val minutes = usage.minutes(window.first, window.last + 1)
-        val body = reportBody(wallet, key, linkSignature, challenge.address, day, minutes)
-        when (val outcome = post(body)) {
-          ReportOutcome.Sent, ReportOutcome.Rejected -> {
-            Log.i(TAG, "day $day of ${challenge.address}: $minutes min, $outcome")
-            store.markReported(challenge.address, day)
+      val schedule = ChainReader.challengeSchedule(challenge.address) ?: continue
+      if (!reporter.report(challenge, schedule)) break
+    }
+    Result.success()
+  }
+
+  private inner class Reporter(
+    private val store: Store,
+    private val usage: UsageSource,
+    private val wallet: String,
+    private val linkSignature: String,
+  ) {
+    private val key = store.deviceKey
+    private val now = System.currentTimeMillis()
+
+    /** Sends the challenge's pending days; false when this run must stop. */
+    fun report(challenge: TrackedChallenge, schedule: ChallengeSchedule): Boolean {
+      for (day in daysToReport(schedule, challenge.reported, now)) {
+        val window = dayWindowMillis(schedule, day)
+        val minutes = usage.minutes(window.first, window.last + 1) ?: continue
+        val outcome = post(reportBody(wallet, key, linkSignature, challenge.address, day, minutes))
+        Log.i(TAG, "day $day of ${challenge.address}: $minutes min, $outcome")
+        when (outcome) {
+          ReportOutcome.Sent, ReportOutcome.Rejected -> store.markReported(challenge.address, day)
+          ReportOutcome.LinkInvalid -> {
+            store.link = null
+            return false
           }
           is ReportOutcome.RetryLater -> {
-            Log.i(TAG, "day $day of ${challenge.address}: $minutes min, retry in ${outcome.seconds} s")
             store.retryAt = now + outcome.seconds * 1000
-            return@withContext Result.success()
+            return false
           }
         }
       }
+      return true
     }
-    Result.success()
   }
 
   private fun post(body: String): ReportOutcome {
@@ -61,7 +79,9 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       connection.readTimeout = 30_000
       connection.setRequestProperty("content-type", "application/json")
       connection.outputStream.use { it.write(body.toByteArray()) }
-      reportOutcome(connection.responseCode, connection.getHeaderField("retry-after"))
+      val status = connection.responseCode
+      val errorBody = if (status >= 400) connection.errorStream?.bufferedReader()?.use { it.readText() } else null
+      reportOutcome(status, connection.getHeaderField("retry-after"), errorBody)
     } catch (e: IOException) {
       Log.w(TAG, "report failed", e)
       reportOutcome(null, null)
@@ -80,7 +100,9 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       val work = WorkManager.getInstance(context)
       val hourly = PeriodicWorkRequestBuilder<ReportWorker>(1, TimeUnit.HOURS).setConstraints(online).build()
       work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, hourly)
-      work.enqueue(OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build())
+      // Unique, so app opens while offline do not queue up parallel runs.
+      val now = OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build()
+      work.enqueueUniqueWork("$NAME-now", ExistingWorkPolicy.KEEP, now)
     }
   }
 }

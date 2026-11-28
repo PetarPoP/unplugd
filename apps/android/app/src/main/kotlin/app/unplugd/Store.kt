@@ -36,8 +36,6 @@ class Store(context: Context) {
         val reported = o.getJSONArray("reported")
         TrackedChallenge(
           address = o.getString("address"),
-          start = o.getLong("start"),
-          days = o.getInt("days"),
           reported = (0 until reported.length()).map { reported.getInt(it) }.toSet(),
         )
       }
@@ -48,19 +46,15 @@ class Store(context: Context) {
         array.put(
           JSONObject()
             .put("address", c.address)
-            .put("start", c.start)
-            .put("days", c.days)
             .put("reported", JSONArray(c.reported.sorted())),
         )
       }
       prefs.edit().putString(CHALLENGES, array.toString()).apply()
     }
 
-  /** Adds a challenge, or updates its schedule while keeping the days already reported. */
-  fun track(challenge: TrackedChallenge) {
-    val existing = challenges.find { it.address == challenge.address }
-    challenges = challenges.filter { it.address != challenge.address } +
-      challenge.copy(reported = existing?.reported ?: emptySet())
+  /** Starts reporting a challenge; a challenge already tracked keeps its reported days. */
+  fun track(address: String) {
+    if (challenges.none { it.address == address }) challenges = challenges + TrackedChallenge(address)
   }
 
   fun markReported(address: String, day: Int) {
