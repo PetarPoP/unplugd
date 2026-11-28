@@ -1,25 +1,12 @@
-import { generateKeyPair, getAddressFromPublicKey, signBytes, type Address } from '@solana/kit'
+import { getProgramDerivedAddress, type Address } from '@solana/kit'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { dayReportMessage, deviceLinkMessage } from '../../lib/oracle/messages'
-import { verifyDayReport, type DayReportBody } from './report'
+import { verifyDayReport } from './report'
+import { newSigner, signedReport, type TestSigner } from './test-helpers'
 
-interface Signer {
-  address: Address
-  sign: (message: string) => Promise<string>
-}
-
-async function newSigner(): Promise<Signer> {
-  const { privateKey, publicKey } = await generateKeyPair()
-  return {
-    address: await getAddressFromPublicKey(publicKey),
-    sign: async (message) =>
-      Buffer.from(await signBytes(privateKey, new TextEncoder().encode(message))).toString('base64'),
-  }
-}
-
-let wallet: Signer
-let device: Signer
-let other: Signer
+let wallet: TestSigner
+let device: TestSigner
+let other: TestSigner
 let challenge: Address
 
 beforeAll(async () => {
@@ -27,17 +14,7 @@ beforeAll(async () => {
   challenge = (await newSigner()).address
 })
 
-async function report(day = 3, minutes = 187): Promise<DayReportBody> {
-  return {
-    wallet: wallet.address,
-    device: device.address,
-    linkSignature: await wallet.sign(deviceLinkMessage(wallet.address, device.address)),
-    challenge,
-    day,
-    minutes,
-    signature: await device.sign(dayReportMessage(challenge, day, minutes)),
-  }
-}
+const report = (day?: number, minutes?: number) => signedReport(wallet, device, challenge, day, minutes)
 
 describe('verifyDayReport', () => {
   it('accepts a report from a linked device and attributes it to the wallet', async () => {
@@ -59,7 +36,23 @@ describe('verifyDayReport', () => {
   })
 
   it('rejects a report signed by a key that is not the linked device', async () => {
-    const body = { ...(await report()), signature: await other.sign(dayReportMessage(challenge, 3, 187)) }
+    const signature = await other.sign(dayReportMessage(wallet.address, challenge, 3, 187))
+    expect(await verifyDayReport({ ...(await report()), signature })).toEqual({
+      ok: false,
+      error: 'bad-report-signature',
+    })
+  })
+
+  it("rejects another player's report under a wallet that linked the same device key", async () => {
+    // Eve links Bob's device public key (no proof of the device key needed)
+    // and sends Bob's signed report as hers.
+    const [bob, eve] = [wallet, other]
+    const bobsReport = await signedReport(bob, device, challenge)
+    const body = {
+      ...bobsReport,
+      wallet: eve.address,
+      linkSignature: await eve.sign(deviceLinkMessage(eve.address, device.address)),
+    }
     expect(await verifyDayReport(body)).toEqual({ ok: false, error: 'bad-report-signature' })
   })
 
@@ -68,11 +61,23 @@ describe('verifyDayReport', () => {
     expect(await verifyDayReport(body)).toEqual({ ok: false, error: 'bad-link-signature' })
   })
 
+  it('rejects a device the wallet did not link, even with a valid device signature', async () => {
+    const own = await signedReport(wallet, other, challenge)
+    const body = { ...own, linkSignature: (await report()).linkSignature }
+    expect(await verifyDayReport(body)).toEqual({ ok: false, error: 'bad-link-signature' })
+  })
+
   it('rejects a device link the wallet did not sign', async () => {
     const body = {
       ...(await report()),
       linkSignature: await other.sign(deviceLinkMessage(wallet.address, device.address)),
     }
+    expect(await verifyDayReport(body)).toEqual({ ok: false, error: 'bad-link-signature' })
+  })
+
+  it('treats a wallet that cannot sign (a PDA) as a bad link, not an error', async () => {
+    const [pda] = await getProgramDerivedAddress({ programAddress: challenge, seeds: ['unplugd'] })
+    const body = { ...(await report()), wallet: pda }
     expect(await verifyDayReport(body)).toEqual({ ok: false, error: 'bad-link-signature' })
   })
 

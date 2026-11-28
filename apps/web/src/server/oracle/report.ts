@@ -26,7 +26,7 @@ export interface DayReportBody {
   /** 0-based day of the challenge. */
   day: number
   minutes: number
-  /** The device key's signature of `dayReportMessage(challenge, day, minutes)`. */
+  /** The device key's signature of `dayReportMessage(wallet, challenge, day, minutes)`. */
   signature: string
 }
 
@@ -58,24 +58,21 @@ function isAddressString(value: unknown): value is Address {
   return typeof value === 'string' && isAddress(value)
 }
 
+// Throws only when the runtime cannot verify Ed25519 at all; callers turn
+// that into a retry, never into "bad signature".
 async function isSignedBy(signer: Address, signature: SignatureBytes, message: string) {
-  // An address that is not a valid Ed25519 public key (e.g. a PDA) fails
-  // to import; it cannot have signed anything.
-  try {
-    const key = await getPublicKeyFromAddress(signer)
-    return await verifySignature(key, signature, encoder.encode(message))
-  } catch {
-    return false
-  }
+  const key = await getPublicKeyFromAddress(signer)
+  return verifySignature(key, signature, encoder.encode(message))
 }
 
 type ParsedBody = DayReport & { linkSignature: SignatureBytes; signature: SignatureBytes }
 
 function parseBody(body: unknown): ParsedBody | null {
   if (typeof body !== 'object' || body === null) return null
-  const { wallet, device, challenge, day, minutes, ...rest } = body as Record<keyof DayReportBody, unknown>
-  const linkSignature = decodeSignature(rest.linkSignature)
-  const signature = decodeSignature(rest.signature)
+  const fields = body as Record<keyof DayReportBody, unknown>
+  const { wallet, device, challenge, day, minutes } = fields
+  const linkSignature = decodeSignature(fields.linkSignature)
+  const signature = decodeSignature(fields.signature)
   const valid =
     isAddressString(wallet) &&
     isAddressString(device) &&
@@ -94,7 +91,8 @@ export async function verifyDayReport(body: unknown): Promise<VerifyResult> {
   if (!(await isSignedBy(report.user, linkSignature, deviceLinkMessage(report.user, report.device)))) {
     return { ok: false, error: 'bad-link-signature' }
   }
-  if (!(await isSignedBy(report.device, signature, dayReportMessage(report.challenge, report.day, report.minutes)))) {
+  const reportMessage = dayReportMessage(report.user, report.challenge, report.day, report.minutes)
+  if (!(await isSignedBy(report.device, signature, reportMessage))) {
     return { ok: false, error: 'bad-report-signature' }
   }
   return { ok: true, report }
