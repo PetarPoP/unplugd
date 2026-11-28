@@ -15,7 +15,8 @@ Already done: web app setup and all design screens on mock data
 (T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
 light / dark / system theme, settings, 404 and error screens, game
 modes list from config (T17), PWA install and offline start (T04),
-desktop layout for every screen (T19).
+desktop layout for every screen (T19), screens read data through
+hooks in `src/lib/data` with loading, empty and error states (T23).
 
 ## Overview
 
@@ -43,6 +44,7 @@ desktop layout for every screen (T19).
 | T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
+| T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -91,12 +93,16 @@ light and dark (AGENTS.md §5).
 
 ### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
-- Hooks: `usePool`, `useChallenge`, `useParticipants`, `useCreateChallenge`, `useJoinChallenge`.
+- Implement the hooks in `apps/web/src/lib/data/index.ts` with on-chain data and keep their signatures: `useMyChallenge`, `usePool`, `useCrew`, `useWeek`, `useCreateChallenge` (the contract is in the comment at the top of that file).
+- Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
+- Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
 
 ### T11–T19 · Screens with real data
-The screens already exist on mock data (`src/lib/mock.ts`). Replace the
-mock data with on-chain data (through T10), and add the states:
-loading, empty, error. Screenshot at 390 px in the PR, light and dark.
+The screens already read their data through the hooks in
+`src/lib/data` (T23), which return mock data until T10. The loading,
+empty and error states are in place. What is left per screen: the
+actions that need a transaction or a new hook, and a check on real
+devnet data. Screenshot at 390 px in the PR, light and dark.
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).

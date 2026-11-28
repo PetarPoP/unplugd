@@ -67,6 +67,8 @@ const hr: Messages = {
       after: goal ? ` i to ide u pool za: ${goal}.` : '.',
     }),
     lock: (amount) => `Zaključaj ${amount} USDC i kreni`,
+    confirming: 'Potvrdi u novčaniku…',
+    failed: (reason) => `Izazov nije pokrenut: ${reason}`,
   },
   pool: {
     players: (n) => `POOL · ${n} IGRAČA`,
@@ -140,6 +142,14 @@ const hr: Messages = {
     ios: 'U Safariju dodirni Podijeli, pa Dodaj na početni zaslon.',
     manual: 'Otvori izbornik preglednika i odaberi Instaliraj aplikaciju ili Dodaj na početni zaslon.',
   },
+  empty: {
+    challenge: 'Još nema izazova',
+    challengeBody: 'Postavi dnevni limit i ulog za početak.',
+    pool: 'Još nema poola',
+    poolBody: 'Pool počinje s tvojim prvim izazovom s ekipom.',
+    start: 'Pokreni izazov',
+  },
+  loading: 'Učitavanje…',
   notFound: {
     title: 'Stranica ne postoji',
     body: 'Ova stranica ne postoji ili je premještena.',

@@ -128,6 +128,7 @@ unplugd/
 │   ├── src/routes/        # pages (file-based routing)
 │   ├── src/components/
 │   ├── src/lib/i18n/      # en.ts (source) + one file per language
+│   ├── src/lib/data/      # data hooks the screens use (mock until T10)
 │   ├── src/lib/solana/    # client setup, hooks, amount formatting
 │   ├── src/generated/     # Codama client (do NOT edit by hand)
 │   └── src/server/        # server functions (prefs, oracle, SOT reports)

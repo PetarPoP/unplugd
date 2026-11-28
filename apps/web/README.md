@@ -1,7 +1,8 @@
 # apps/web
 
-TanStack Start + Tailwind v4. For now, only the design on mock data
-(`src/lib/mock.ts`), no Solana yet.
+TanStack Start + Tailwind v4. Screens read data through the hooks in
+`src/lib/data` (the contract with the Solana client is at the top of
+`index.ts`). Until T10 they return the mock data in `src/lib/data/mock.ts`.
 
 ```sh
 pnpm install

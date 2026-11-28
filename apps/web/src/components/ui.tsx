@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
-import type { Player, Tone } from '../lib/mock'
+import type { Player, Tone } from '../lib/data'
 import { DesktopHeader } from './DesktopHeader'
 import { BackIcon, BoltIcon, FlameIcon } from './icons'
 
@@ -183,17 +183,38 @@ export function NumberField({
   )
 }
 
-export function PrimaryCta({ to, children, tone = 'lime' }: { to: string; children: ReactNode; tone?: 'lime' | 'lavender' }) {
+/** Bottom call to action: a link with `to`, or a button with `onClick`. */
+export function PrimaryCta({
+  to,
+  onClick,
+  disabled,
+  note,
+  children,
+  tone = 'lime',
+}: {
+  to?: string
+  onClick?: () => void
+  disabled?: boolean
+  /** Short status or error line above the button. */
+  note?: ReactNode
+  children: ReactNode
+  tone?: 'lime' | 'lavender'
+}) {
+  const className = `flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-full font-display text-[22px] font-extrabold text-on-accent disabled:opacity-60 ${
+    tone === 'lime' ? 'bg-lime' : 'bg-lavender'
+  }`
   return (
-    <div className="fixed bottom-0 left-1/2 w-full max-w-[430px] -translate-x-1/2 bg-canvas px-5 pt-3 pb-[26px] lg:static lg:max-w-none lg:translate-x-0 lg:px-0 lg:pb-0">
-      <Link
-        to={to}
-        className={`flex min-h-[60px] items-center justify-center gap-2.5 rounded-full font-display text-[22px] font-extrabold text-on-accent ${
-          tone === 'lime' ? 'bg-lime' : 'bg-lavender'
-        }`}
-      >
-        {children}
-      </Link>
+    <div className="fixed bottom-0 left-1/2 flex w-full max-w-[430px] -translate-x-1/2 flex-col gap-2 bg-canvas px-5 pt-3 pb-[26px] lg:static lg:max-w-none lg:translate-x-0 lg:px-0 lg:pb-0">
+      {note && <p className="m-0 text-center text-sm text-ink-soft" role="status">{note}</p>}
+      {onClick ? (
+        <button type="button" onClick={onClick} disabled={disabled} className={className}>
+          {children}
+        </button>
+      ) : (
+        <Link to={to} className={className}>
+          {children}
+        </Link>
+      )}
     </div>
   )
 }

@@ -1,16 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
+import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
 import { PencilIcon, UserPlusIcon } from '../components/icons'
 import { Avatar, DuelButton, IconLink, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
-import { players, pool } from '../lib/mock'
+import { type Pool as PoolData, useCrew, usePool } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
 
 export const Route = createFileRoute('/pool')({ component: Pool })
 
 function Pool() {
+  const pool = usePool()
+  if (!pool) return <EmptyState kind="pool" />
+  return <PoolScreen pool={pool} />
+}
+
+function PoolScreen({ pool }: { pool: PoolData }) {
   const { t, usdc } = useI18n()
+  const players = useCrew()
   const [goalLabel, setGoalLabel] = useState(pool.goalLabel)
   const [goal, setGoal] = useState(Number(pool.goal / 1_000_000n))
   const goalUnits = toUnits(goal)
