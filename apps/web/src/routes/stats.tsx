@@ -27,13 +27,13 @@ function Stats() {
   const todayIdx = week.length - 1
 
   return (
-    <Screen className="gap-3.5 px-5 pt-5 pb-[104px]">
-      <header className="flex flex-col gap-1">
+    <Screen desktop="wide" className="gap-3.5 px-5 pt-5 pb-[104px] lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:gap-5">
+      <header className="flex flex-col gap-1 lg:col-span-2">
         <h1 className="m-0 font-display text-[34px] font-extrabold">{t.stats.title}</h1>
         <p className="m-0 text-[15px] text-muted">{t.stats.subtitle(challenge.mode, challenge.day, challenge.days)}</p>
       </header>
 
-      <section aria-label={t.stats.stakeAria} className="grid grid-cols-2 gap-2.5">
+      <section aria-label={t.stats.stakeAria} className="grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4">
         {tiles.map((tile) => (
           <div key={tile.label} className="flex flex-col gap-1 rounded-[22px] bg-card p-4">
             <span className="text-xs text-muted">{tile.label}</span>

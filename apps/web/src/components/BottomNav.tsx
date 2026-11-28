@@ -33,7 +33,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t.nav.label}
-      className="fixed bottom-3.5 left-1/2 z-10 flex h-[72px] w-[calc(min(100vw,430px)-24px)] -translate-x-1/2 items-center justify-around rounded-[26px] bg-card px-1.5 shadow-nav"
+      className="fixed bottom-3.5 left-1/2 z-10 flex h-[72px] lg:hidden w-[calc(min(100vw,430px)-24px)] -translate-x-1/2 items-center justify-around rounded-[26px] bg-card px-1.5 shadow-nav"
     >
       {mainTabs.slice(0, 2).map((tab) => (
         <TabLink {...tab} key={tab.to} />

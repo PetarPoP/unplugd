@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { BottomNav, mainTabs } from '../components/BottomNav'
-import { LanguageSwitch, ThemeSwitch } from '../components/PrefSwitches'
-import { GiftIcon, PowerIcon, SettingsIcon } from '../components/icons'
+import { BottomNav } from '../components/BottomNav'
+import { DesktopHeader } from '../components/DesktopHeader'
+import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
@@ -60,32 +60,7 @@ function HomeDesktop() {
   const { t } = useI18n()
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
-      <header className="flex flex-wrap items-center justify-between gap-4 px-[clamp(16px,4vw,48px)] py-[18px]">
-        <span className="flex items-center gap-2.5 font-display text-[28px] font-extrabold">
-          <span className="flex size-9 items-center justify-center rounded-full bg-lime text-on-accent">
-            <PowerIcon size={18} />
-          </span>
-          unplugd
-        </span>
-        <nav aria-label={t.nav.label} className="flex gap-1 rounded-3xl bg-card p-1.5">
-          {mainTabs.map((tab) => (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className="flex min-h-11 items-center rounded-[18px] px-[18px] text-sm font-medium text-ink-soft"
-              activeProps={{ className: 'bg-lime !text-on-accent font-semibold', 'aria-current': 'page' }}
-            >
-              {t.nav[tab.label]}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          <LanguageSwitch compact />
-          <ThemeSwitch compact />
-          <StreakPill days={challenge.streak} className="h-10" />
-          <BalancePill amount={challenge.myBalance} className="h-10" />
-        </div>
-      </header>
+      <DesktopHeader />
       <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-wrap items-center gap-10 px-[clamp(16px,4vw,48px)] pt-8 pb-14">
         <section aria-label={t.home.leftToday} className="flex min-w-0 flex-[1_1_420px] flex-col items-center gap-[18px] text-center">
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-muted">
