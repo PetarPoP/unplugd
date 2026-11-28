@@ -33,6 +33,23 @@ without Rust. After any program change:
 anchor build && cp target/idl/unplugd.json programs/unplugd/idl/unplugd.json
 ```
 
+## Devnet
+
+Deployed on devnet at `9ihAc5TyXGFkX4jSXwJ5uCMjxR9MNBJa4TodzrL1Reze`
+(the T07 version, with the IDL on-chain). The upgrade authority is the
+deployer wallet `ECZWxbx8pJXWWC3GcVfAn8UZFVicsH7KscrpoHqBDczs`; its key
+is `sec get unplugd-deployer`, the program key `sec get unplugd-program`.
+To upgrade after a program change:
+
+```sh
+(umask 077; sec get unplugd-deployer > /tmp/deployer.json)
+anchor deploy --provider.cluster devnet --provider.wallet /tmp/deployer.json
+rm /tmp/deployer.json
+```
+
+The deployer needs devnet SOL (https://faucet.solana.com) for a full
+redeploy, about 2 SOL.
+
 ## Program ID
 
 `declare_id!` and `Anchor.toml` hold the ID. `anchor build` creates
