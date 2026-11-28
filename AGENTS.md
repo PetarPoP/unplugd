@@ -155,7 +155,8 @@ unplugd/
 
 ### 5.1 Routes
 English paths: `/` (start), `/home`, `/challenge/new`, `/pool`,
-`/modes`, `/stats`, `/duel/$friendId`, `/settings`. The 404 and error
+`/modes`, `/stats`, `/duel/$friendId`, `/settings`, `/j/$code` (crew
+invite link). The 404 and error
 screens are in `src/components/StatusScreens.tsx`.
 
 ### 5.2 Theme (light / dark / system)

@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import type { ComponentType } from 'react'
+import { type ComponentType, useEffect } from 'react'
 import { InstallButton } from '../components/InstallApp'
 import { ConnectWallet } from '../components/Wallet'
 import { LanguageSwitch } from '../components/PrefSwitches'
@@ -7,6 +7,7 @@ import { LockIcon, PhoneOffIcon, PowerIcon, UsersIcon } from '../components/icon
 import { Screen } from '../components/ui'
 import { shortAddress, useWallet } from '../lib/data'
 import { useI18n } from '../lib/i18n'
+import { pendingInvite } from '../lib/invite'
 
 export const Route = createFileRoute('/')({ component: Start })
 
@@ -20,6 +21,13 @@ function Start() {
   const { t } = useI18n()
   const { address } = useWallet()
   const navigate = useNavigate()
+
+  // An invite opened before installing the app or connecting continues here.
+  useEffect(() => {
+    const code = pendingInvite()
+    if (code) void navigate({ to: '/j/$code', params: { code }, replace: true })
+  }, [navigate])
+
   return (
     <Screen className="items-center px-6 pt-6 pb-8 text-center">
       <div className="self-end">

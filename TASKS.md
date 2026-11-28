@@ -26,7 +26,10 @@ no mock data anywhere: the challenge data hooks throw
 translated error (T27), devnet test funds step in the Settings wallet
 card (T20), motion: route transitions, staggered entrances, count-up
 numbers, sliding switches and nav indicator, all off under reduced
-motion (T28), Anchor 1.1 workspace with LiteSVM tests (T02).
+motion (T28), crew invite link `/j/<code>` that connects the wallet and
+joins on its own, and the invite link after creating a crew challenge
+(T15; it shows the error until T10 brings the program client), Anchor
+1.1 workspace with LiteSVM tests (T02).
 
 ## Overview
 
@@ -46,7 +49,7 @@ motion (T28), Anchor 1.1 workspace with LiteSVM tests (T02).
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
 | T13 | Home: real data | `feat/screen-home` | P0 | T10 | |
 | T14 | Pool: real data and payout voting | `feat/screen-pool` | P1 | T10 | |
-| T15 | Crew invite link (`/j/<code>`) | `feat/invite-link` | P1 | T12 | |
+| T15 | ~~Crew invite link (`/j/<code>`)~~ (done) | `feat/invite-link` | P1 | T12 | Pop |
 | T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
@@ -112,7 +115,7 @@ unplugd is Android only (AGENTS.md §6.5).
 
 ### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
-- Implement the hooks in `apps/web/src/lib/data/index.ts` with on-chain data and keep their signatures: `useMyChallenge`, `usePool`, `useCrew`, `useWeek`, `useCreateChallenge` (the contract is in the comment at the top of that file).
+- Implement the hooks in `apps/web/src/lib/data/index.ts` with on-chain data and keep their signatures: `useMyChallenge`, `usePool`, `useCrew`, `useWeek`, `useCreateChallenge` (resolves with the invite code), `useInvite(code)` and `useJoinChallenge()` (the contract is in the comment at the top of that file).
 - Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
 - Until then these hooks throw `NotConnectedError` (T27). Never put sample data back, not even temporarily in a commit.
 - Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
@@ -121,15 +124,13 @@ unplugd is Android only (AGENTS.md §6.5).
 The screens already read their data through the hooks in
 `src/lib/data` (T23). Until T10 the challenge hooks throw
 `NotConnectedError` (T27), so Home, Pool, Stats and Duel show the "Not
-connected to the unplugd program yet" screen. The loading, empty and error states are in place. What
-is left per screen: the actions that need a transaction or a new hook,
+connected to the unplugd program yet" screen. The loading, empty and
+error states are in place. What is left per screen: the actions that need a transaction or a new hook,
 and a check on real devnet data. Screenshot at 390 px in the PR, light
 and dark.
 - T13 brings back the streak and balance pills in `DesktopHeader`
   (T27 removed them, because the header is shared with screens that
   must work without data).
-- T15 brings back the invite row on New challenge, with the link of
-  the created challenge (T27 removed it).
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).

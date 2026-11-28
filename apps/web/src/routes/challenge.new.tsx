@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { UserIcon, UsersIcon } from '../components/icons'
+import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { isNotConnected, useCreateChallenge } from '../lib/data'
+import { inviteLabel, inviteUrl } from '../lib/invite'
 import { usdc as toUnits } from '../lib/solana/amount'
 
 export const Route = createFileRoute('/challenge/new')({ component: NewChallenge })
@@ -20,6 +21,7 @@ function NewChallenge() {
   const createChallenge = useCreateChallenge()
   const [goal, setGoal] = useState('')
   const [status, setStatus] = useState<{ pending: true } | { error: string } | null>(null)
+  const [inviteCode, setInviteCode] = useState<string | null>(null)
   const navigate = useNavigate()
 
   const stakeUnits = toUnits(stake)
@@ -30,12 +32,15 @@ function NewChallenge() {
   async function start() {
     setStatus({ pending: true })
     try {
-      await createChallenge({ team: mode === 'team', dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, days, goalLabel: goal })
-      await navigate({ to: '/home' })
+      const created = await createChallenge({ team: mode === 'team', dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, days, goalLabel: goal })
+      if (mode === 'team') setInviteCode(created.inviteCode)
+      else await navigate({ to: '/home' })
     } catch (e) {
       setStatus({ error: isNotConnected(e) ? t.error.notConnected : e instanceof Error ? e.message : String(e) })
     }
   }
+
+  if (inviteCode) return <InviteCrew code={inviteCode} />
 
   return (
     <Screen desktop="narrow">
@@ -103,7 +108,6 @@ function NewChallenge() {
             onChange={(e) => setGoal(e.target.value)}
             className="h-[52px] w-full rounded-2xl bg-canvas px-4 font-display text-[22px] font-bold text-ink outline-none"
           />
-          {/* T15: the invite link of the created challenge goes here. */}
         </section>
 
         <p className="m-0 text-center text-[15px] leading-normal text-ink-soft">
@@ -122,6 +126,48 @@ function NewChallenge() {
       >
         {t.newChallenge.lock(usdc(stakeUnits))}
       </PrimaryCta>
+    </Screen>
+  )
+}
+
+/** After a crew challenge is created: the invite link to send around. */
+function InviteCrew({ code }: { code: string }) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
+  const url = inviteUrl(code)
+
+  async function copy() {
+    await navigator.clipboard?.writeText(url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <Screen desktop="narrow" className="items-center justify-center gap-5 px-6 pb-[110px] text-center lg:pb-6">
+      <span className="status-icon flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
+        <UsersIcon size={30} />
+      </span>
+      <h1 className="m-0 font-display text-[34px] font-extrabold">{t.newChallenge.inviteTitle}</h1>
+      <p className="m-0 max-w-[300px] text-[15px] text-ink-soft">{t.newChallenge.inviteBody}</p>
+      <div className="flex w-full items-center gap-2">
+        <span className="flex h-12 min-w-0 flex-1 items-center truncate rounded-2xl bg-card px-4 text-sm font-semibold text-green">
+          {inviteLabel(code)}
+        </span>
+        <button type="button" onClick={() => void copy()} className="h-12 rounded-2xl bg-violet-soft px-4 text-sm font-semibold text-ink">
+          {copied ? t.newChallenge.copied : t.newChallenge.copy}
+        </button>
+        {'share' in navigator && (
+          <button
+            type="button"
+            aria-label={t.newChallenge.share}
+            onClick={() => void navigator.share({ title: 'unplugd', url }).catch(() => {})}
+            className="flex size-12 items-center justify-center rounded-2xl bg-lavender text-on-accent"
+          >
+            <ShareIcon size={20} />
+          </button>
+        )}
+      </div>
+      <PrimaryCta to="/home">{t.newChallenge.done}</PrimaryCta>
     </Screen>
   )
 }
