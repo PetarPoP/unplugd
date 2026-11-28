@@ -22,7 +22,9 @@ check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24),
 Solana client and wallet connection with SOL / USDC balance (T05),
 no mock data anywhere: the challenge data hooks throw
 `NotConnectedError` until T10 exists, and those screens show a
-translated error (T27).
+translated error (T27), motion: route transitions, staggered entrances,
+count-up numbers, sliding switches and nav indicator, all off under
+reduced motion (T28).
 
 ## Overview
 
@@ -55,6 +57,7 @@ translated error (T27).
 | T25 | Crew can dispute a reported day | `feat/crew-dispute` | P1 | T08, T09 | |
 | T26 | Check wallet connection on real devices | `chore/wallet-devices` | P0 | T05 | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
+| T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).

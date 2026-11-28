@@ -9,7 +9,7 @@ export function EmptyState({ kind }: { kind: 'challenge' | 'pool' }) {
   const { t } = useI18n()
   return (
     <Screen desktop="narrow" className="items-center justify-center gap-4 px-6 pb-[104px] text-center lg:pt-24">
-      <span className="flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
+      <span className="status-icon flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
         <PowerIcon size={30} />
       </span>
       <h1 className="m-0 font-display text-[30px] font-extrabold">{t.empty[kind]}</h1>

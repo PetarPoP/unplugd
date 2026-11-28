@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { UserIcon, UsersIcon } from '../components/icons'
-import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen } from '../components/ui'
+import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { isNotConnected, useCreateChallenge } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
@@ -45,7 +45,8 @@ function NewChallenge() {
           <h1 className="m-0 font-display text-[28px] font-bold">{t.newChallenge.title}</h1>
         </header>
 
-        <div role="group" aria-label={t.newChallenge.playMode} className="grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
+        <div role="group" aria-label={t.newChallenge.playMode} className="relative grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
+          <SlideThumb count={2} index={mode === 'solo' ? 0 : 1} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />
           {(
             [
               ['solo', t.newChallenge.solo, UserIcon],
@@ -57,8 +58,8 @@ function NewChallenge() {
               type="button"
               aria-pressed={mode === value}
               onClick={() => setMode(value)}
-              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-[17px] font-display text-xl font-bold ${
-                mode === value ? 'bg-lime text-on-accent' : 'text-muted'
+              className={`relative flex min-h-[52px] items-center justify-center gap-2 rounded-[17px] font-display text-xl font-bold ${
+                mode === value ? 'text-on-accent' : 'text-muted'
               }`}
             >
               <Icon size={20} />

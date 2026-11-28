@@ -4,9 +4,11 @@ import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
+import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
+import { type Challenge, type Player, type Pool, useCrew, useMyChallenge, usePool } from '../lib/data'
+import { useCountUp, useCountUpUnits } from '../lib/motion'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -68,7 +70,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
       <DesktopHeader />
-      <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-wrap items-center gap-10 px-[clamp(16px,4vw,48px)] pt-8 pb-14">
+      <main className="stagger mx-auto flex w-full max-w-[1120px] flex-1 flex-wrap items-center gap-10 px-[clamp(16px,4vw,48px)] pt-8 pb-14">
         <section aria-label={t.home.leftToday} className="flex min-w-0 flex-[1_1_420px] flex-col items-center gap-[18px] text-center">
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-muted">
             {t.home.dayOf(challenge.day, challenge.days)} · {challenge.mode}
@@ -94,9 +96,10 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
 
 function BigMinutes({ challenge, className, unitClass }: { challenge: Challenge; className: string; unitClass: string }) {
   const { t } = useI18n()
+  const minutes = useCountUp(challenge.leftTodayMin)
   return (
-    <span className={`font-display leading-[0.85] font-extrabold ${className}`}>
-      {challenge.leftTodayMin}
+    <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${className}`}>
+      {minutes}
       <span className={`font-bold tracking-normal text-muted ${unitClass}`}> {t.common.min}</span>
     </span>
   )
@@ -111,7 +114,8 @@ function HistoryDots({ challenge }: { challenge: Challenge }) {
       {challenge.history.map((d, i) => (
         <span
           key={i}
-          className={`size-3 rounded-full ${
+          style={{ '--i': i } as CSSProperties}
+          className={`pop size-3 rounded-full ${
             d === 'lost' ? 'bg-peach' : d === 'won' ? 'bg-lime' : d === 'today' ? 'border-2 border-green' : 'bg-track'
           }`}
         />
@@ -135,7 +139,7 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
         <h2 className="m-0 font-display text-[22px] font-bold lg:text-2xl">{t.home.teamToday}</h2>
         <MonoLabel className="tracking-[1px]">{t.home.daysLeft(daysLeft(challenge))}</MonoLabel>
       </div>
-      <ol className="m-0 flex list-none flex-col p-0">
+      <ol className="stagger m-0 flex list-none flex-col p-0">
         {ranked.map((p, i) => (
           <li key={p.id} className={`flex items-center gap-3 px-1 py-2 ${p.isMe ? 'rounded-2xl bg-track' : ''}`}>
             <span className={`w-[18px] font-display text-lg font-bold ${i === 0 ? 'text-amber' : 'text-muted'}`}>
@@ -160,9 +164,14 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
 }
 
 function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
-  const { t, usdc } = useI18n()
   const pool = usePool()
   if (!pool) return null
+  return <PoolLink pool={pool} showIcon={showIcon} />
+}
+
+function PoolLink({ pool, showIcon }: { pool: Pool; showIcon: boolean }) {
+  const { t, usdc } = useI18n()
+  const collected = useCountUpUnits(pool.collected)
   return (
     <Link to="/pool" className="flex min-h-16 items-center gap-3.5 rounded-[22px] bg-lime-soft px-[18px] text-ink">
       {showIcon && (
@@ -175,7 +184,7 @@ function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
         <span className="font-display text-xl font-bold">{pool.goalLabel}</span>
       </span>
       <span className="font-display text-xl font-bold">
-        {usdc(pool.collected)}
+        {usdc(collected)}
         <span className="text-[15px] text-muted">
           {' '}
           / {usdc(pool.goal)}

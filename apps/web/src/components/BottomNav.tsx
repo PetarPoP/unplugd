@@ -19,11 +19,16 @@ function TabLink({ to, label, Icon }: Tab) {
   return (
     <Link
       to={to}
-      className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-[3px] text-[11px] font-medium text-muted"
+      className="relative flex min-h-12 min-w-14 flex-col items-center justify-center gap-[3px] text-[11px] font-medium text-muted"
       activeProps={{ className: 'text-green font-semibold', 'aria-current': 'page' }}
     >
-      <Icon size={24} />
-      {t.nav[label]}
+      {({ isActive }) => (
+        <>
+          {isActive && <span aria-hidden className="nav-indicator absolute -top-1.5 h-1 w-6 rounded-full bg-green" />}
+          <Icon size={24} />
+          {t.nav[label]}
+        </>
+      )}
     </Link>
   )
 }
@@ -33,7 +38,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t.nav.label}
-      className="fixed bottom-3.5 left-1/2 z-10 flex h-[72px] lg:hidden w-[calc(min(100vw,430px)-24px)] -translate-x-1/2 items-center justify-around rounded-[26px] bg-card px-1.5 shadow-nav"
+      className="nav-bar fixed bottom-3.5 left-1/2 z-10 flex h-[72px] lg:hidden w-[calc(min(100vw,430px)-24px)] -translate-x-1/2 items-center justify-around rounded-[26px] bg-card px-1.5 shadow-nav"
     >
       {mainTabs.slice(0, 2).map((tab) => (
         <TabLink {...tab} key={tab.to} />

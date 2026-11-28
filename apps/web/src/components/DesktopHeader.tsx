@@ -9,7 +9,7 @@ import { IconLink } from './ui'
 export function DesktopHeader() {
   const { t } = useI18n()
   return (
-    <header className="hidden flex-wrap items-center justify-between gap-4 px-[clamp(16px,4vw,48px)] py-[18px] lg:flex">
+    <header className="top-bar hidden flex-wrap items-center justify-between gap-4 px-[clamp(16px,4vw,48px)] py-[18px] lg:flex">
       <Link to="/home" className="flex items-center gap-2.5 font-display text-[28px] font-extrabold text-ink">
         <span className="flex size-9 items-center justify-center rounded-full bg-lime text-on-accent">
           <PowerIcon size={18} />
@@ -21,10 +21,15 @@ export function DesktopHeader() {
           <Link
             key={tab.to}
             to={tab.to}
-            className="flex min-h-11 items-center rounded-[18px] px-[18px] text-sm font-medium text-ink-soft"
-            activeProps={{ className: 'bg-lime !text-on-accent font-semibold', 'aria-current': 'page' }}
+            className="relative isolate flex min-h-11 items-center rounded-[18px] px-[18px] text-sm font-medium text-ink-soft"
+            activeProps={{ className: '!text-on-accent font-semibold', 'aria-current': 'page' }}
           >
-            {t.nav[tab.label]}
+            {({ isActive }) => (
+              <>
+                {isActive && <span aria-hidden className="nav-pill absolute inset-0 -z-10 rounded-[18px] bg-lime" />}
+                {t.nav[tab.label]}
+              </>
+            )}
           </Link>
         ))}
       </nav>
