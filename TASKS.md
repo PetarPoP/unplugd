@@ -175,7 +175,7 @@ and dark.
 ### T21 · Deploy
 - Program on devnet: already deployed early for T10 (the T07 version, ID in `Anchor.toml`, `declare_id!` and `.env.example`; keys in `sec`, steps in `programs/unplugd/README.md`). T21 redeploys the final version.
 - Web on Vercel or Cloudflare (HTTPS is required for a PWA).
-- The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site. Make one release signing key (in `sec`), sign the APK with it, add its SHA-256 fingerprint to `apps/web/public/.well-known/assetlinks.json`, and build with `-Punplugd.siteUrl=https://<domain>`; only then does the app open full screen without a URL bar.
+- The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site. Make one release signing key (in `sec`), sign the APK with it, add its SHA-256 fingerprint to `apps/web/public/.well-known/assetlinks.json`, and build with `-Punplugd.siteUrl=https://<domain>`; only then does the app open full screen without a URL bar. Also pass `-Punplugd.rpcUrl=<demo RPC>`: the app reads every tracked challenge account each hour, and the public devnet RPC rate-limits.
 
 ### T22 · Demo
 - A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
@@ -190,7 +190,7 @@ and dark.
 - `apps/web/public/.well-known/assetlinks.json` lists the debug key of one machine; the release key comes with T21.
 - Checked on a Galaxy A54: the app opens the web app in Chrome, counts today's screen time (190 min against Digital Wellbeing's 193), and a linked test wallet's report for day 0 reached the oracle (`[oracle] verified report`, then 503 until T29). The full-screen view (no URL bar) needs the HTTPS site from T21.
 - Deep links are not trusted as is: a link is kept only if the wallet's signature verifies on the phone, and a challenge's `start` and `days` are read from its account over RPC. A `bad-link-signature` answer drops the link but keeps the days; a day Android no longer has events for is not sent.
-- 22 JVM tests: screen time (including screen on without a lock screen), day schedule, challenge account parsing, response handling, the device key against the RFC 8032 vector, the link check, and the signed messages against `messages.ts`.
+- 23 JVM tests: screen time (including screen on without a lock screen), day schedule, challenge account parsing (field by field, as in the IDL) and when a challenge is over, response handling, the device key against the RFC 8032 vector, the link check, and the signed messages against `messages.ts`.
 
 ### T31 · Link the phone from the web app
 - Page `/link-device?device=<address>` (the Android app opens it until linked): connect the wallet, sign `deviceLinkMessage(wallet, device)` with Wallet Standard `signMessage`, then open `unplugd://link?wallet=…&signature=…` (signature base64, URL-encoded).

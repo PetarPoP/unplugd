@@ -26,7 +26,8 @@ reports to (`/api/sot/report`). For a phone on USB:
 default `http://localhost:3000`. For another site:
 `./gradlew assembleDebug -Punplugd.siteUrl=https://…`.
 
-Logs: `adb logcat -s unplugd` shows today's minutes and each report.
+Logs: `adb logcat -s unplugd` shows each day the app reports (minutes and
+the oracle's answer) and failed reads of challenge accounts.
 
 ## Full screen (no URL bar)
 

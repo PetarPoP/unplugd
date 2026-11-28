@@ -1,7 +1,9 @@
 package app.unplugd
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -36,16 +38,32 @@ class ReportingTest {
     assertEquals((10..13).toList(), daysToReport(schedule, emptySet(), at(16.0)))
   }
 
-  @Test
-  fun `reads start and days from a Challenge account`() {
-    // Layout from programs/unplugd/idl/unplugd.json; discriminator from its `accounts`.
-    val data = ByteBuffer.allocate(120).order(ByteOrder.LITTLE_ENDIAN).apply {
-      put(byteArrayOf(119, -6, -95, 121, 119, 81, 22, -48))
-      position(59)
-      putShort(14)
+  /** A Challenge account written field by field in the order of programs/unplugd/idl/unplugd.json. */
+  private fun challengeAccount(days: Short, start: Long, state: Byte): ByteArray =
+    ByteBuffer.allocate(120).order(ByteOrder.LITTLE_ENDIAN).apply {
+      put(byteArrayOf(119, -6, -95, 121, 119, 81, 22, -48)) // discriminator (IDL `accounts`)
+      put(ByteArray(32)) // pool
+      putLong(7) // challenge_id
+      put(0) // mode: Sot
+      putShort(180) // daily_limit_min
+      putLong(50_000_000) // stake
+      putShort(days)
       putLong(start)
+      put(ByteArray(32)) // oracle
+      put(state) // state: Active = 0, Settled = 1
     }.array()
-    assertEquals(ChallengeSchedule(start, 14), parseChallengeSchedule(data))
+
+  @Test
+  fun `reads start, days and state from a Challenge account`() {
+    assertEquals(ChallengeSchedule(start, 14), parseChallengeSchedule(challengeAccount(14, start, 0)))
+    assertEquals(ChallengeSchedule(start, 14, settled = true), parseChallengeSchedule(challengeAccount(14, start, 1)))
+  }
+
+  @Test
+  fun `a challenge is over once settled or once every day is too old`() {
+    assertFalse(isOver(schedule, at(16.0)))
+    assertTrue(isOver(schedule.copy(settled = true), at(3.0)))
+    assertTrue(isOver(schedule, at(14.0 + 6.0)))
   }
 
   @Test

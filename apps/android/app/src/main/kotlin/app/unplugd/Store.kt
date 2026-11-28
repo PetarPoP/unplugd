@@ -57,6 +57,11 @@ class Store(context: Context) {
     if (challenges.none { it.address == address }) challenges = challenges + TrackedChallenge(address)
   }
 
+  /** Stops reporting a challenge that is settled or past its last reportable day. */
+  fun untrack(address: String) {
+    challenges = challenges.filter { it.address != address }
+  }
+
   fun markReported(address: String, day: Int) {
     challenges = challenges.map { if (it.address == address) it.copy(reported = it.reported + day) else it }
   }

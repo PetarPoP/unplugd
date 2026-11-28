@@ -16,8 +16,12 @@ const val EVENT_RETENTION_MILLIS = 6 * DAY_MILLIS
 /** A challenge the player is in, and the days already sent for it. */
 data class TrackedChallenge(val address: String, val reported: Set<Int> = emptySet())
 
-/** `start` (Unix seconds) and `days` of a challenge, read from its on-chain account. */
-data class ChallengeSchedule(val start: Long, val days: Int)
+/** `start` (Unix seconds), `days` and whether it is settled, read from the challenge's on-chain account. */
+data class ChallengeSchedule(val start: Long, val days: Int, val settled: Boolean = false)
+
+/** True once nothing of the challenge can be reported anymore: settled, or every day too old. */
+fun isOver(schedule: ChallengeSchedule, now: Long): Boolean =
+  schedule.settled || now - (dayWindowMillis(schedule, schedule.days - 1).last + 1) >= EVENT_RETENTION_MILLIS
 
 /** Day `day` (0-based) runs from `start + day` days to `start + day + 1` days, as in the program. */
 fun dayWindowMillis(schedule: ChallengeSchedule, day: Int): LongRange {
@@ -35,16 +39,23 @@ fun daysToReport(schedule: ChallengeSchedule, reported: Set<Int>, now: Long): Li
 private val CHALLENGE_DISCRIMINATOR = byteArrayOf(119, -6, -95, 121, 119, 81, 22, -48)
 private const val DAYS_OFFSET = 59
 private const val START_OFFSET = 61
+private const val STATE_OFFSET = 101
+private const val STATE_SETTLED: Byte = 1
 
 /**
  * The schedule from a `Challenge` account's data, or null if the data is not a
  * Challenge. Offsets follow the field order in programs/unplugd/idl/unplugd.json:
- * discriminator, pool, challenge_id, mode, daily_limit_min, stake, days, start.
+ * discriminator, pool, challenge_id, mode, daily_limit_min, stake, days, start,
+ * oracle, state.
  */
 fun parseChallengeSchedule(data: ByteArray): ChallengeSchedule? {
-  if (data.size < START_OFFSET + 8 || !data.copyOfRange(0, 8).contentEquals(CHALLENGE_DISCRIMINATOR)) return null
+  if (data.size <= STATE_OFFSET || !data.copyOfRange(0, 8).contentEquals(CHALLENGE_DISCRIMINATOR)) return null
   val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-  return ChallengeSchedule(start = buffer.getLong(START_OFFSET), days = buffer.getShort(DAYS_OFFSET).toInt() and 0xffff)
+  return ChallengeSchedule(
+    start = buffer.getLong(START_OFFSET),
+    days = buffer.getShort(DAYS_OFFSET).toInt() and 0xffff,
+    settled = data[STATE_OFFSET] == STATE_SETTLED,
+  )
 }
 
 /** The JSON body of `POST /api/sot/report` (apps/web/src/server/oracle/report.ts). */

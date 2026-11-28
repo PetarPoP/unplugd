@@ -26,9 +26,12 @@ class UsageSource(private val context: Context) {
   fun minutes(from: Long, to: Long): Int? {
     // Starting early also counts an app that was already open at `from`.
     val events = events(from - LOOKBACK_MILLIS, to)
-    if (events.none { it.time < from }) return null
+    if (events.none { it.time < from } && !hasHistoryBefore(from - LOOKBACK_MILLIS)) return null
     return (screenTimeMillis(events, from, to, excluded()) / 60_000).toInt()
   }
+
+  /** Whether Android still has any event older than `time` (a phone can be off for a day or more). */
+  private fun hasHistoryBefore(time: Long): Boolean = events(time - EVENT_RETENTION_MILLIS, time).isNotEmpty()
 
   private fun events(from: Long, to: Long): List<UsageEvent> {
     val query = usage.queryEvents(from, to)

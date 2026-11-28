@@ -1,5 +1,6 @@
 package app.unplugd
 
+import android.util.Log
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -29,9 +30,11 @@ object ChainReader {
         .optJSONObject("value") ?: return null
       if (account.getString("owner") != BuildConfig.PROGRAM_ID) return null
       parseChallengeSchedule(Base64.getDecoder().decode(account.getJSONArray("data").getString(0)))
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+      Log.w("unplugd", "reading challenge $address failed", e)
       null
-    } catch (_: JSONException) {
+    } catch (e: JSONException) {
+      Log.w("unplugd", "unexpected RPC answer for challenge $address", e)
       null
     } finally {
       connection.disconnect()

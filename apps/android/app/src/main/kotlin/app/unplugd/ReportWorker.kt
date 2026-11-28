@@ -33,6 +33,10 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val reporter = Reporter(store, usage, wallet, linkSignature)
     for (challenge in store.challenges) {
       val schedule = ChainReader.challengeSchedule(challenge.address) ?: continue
+      if (isOver(schedule, System.currentTimeMillis())) {
+        store.untrack(challenge.address)
+        continue
+      }
       if (!reporter.report(challenge, schedule)) break
     }
     Result.success()
@@ -98,7 +102,11 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     /** Hourly reports, plus one run now (after a link or a new challenge). */
     fun schedule(context: Context) {
       val work = WorkManager.getInstance(context)
-      val hourly = PeriodicWorkRequestBuilder<ReportWorker>(1, TimeUnit.HOURS).setConstraints(online).build()
+      // The first hourly run waits an hour; the one-off job below covers right now.
+      val hourly = PeriodicWorkRequestBuilder<ReportWorker>(1, TimeUnit.HOURS)
+        .setInitialDelay(1, TimeUnit.HOURS)
+        .setConstraints(online)
+        .build()
       work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, hourly)
       // Unique, so app opens while offline do not queue up parallel runs.
       val now = OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build()
