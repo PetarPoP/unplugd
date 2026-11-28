@@ -187,7 +187,7 @@ and dark.
 - Screen time per challenge day from `UsageStatsManager.queryEvents()` (AGENTS.md §6.5); an hourly WorkManager job signs each finished day with the Ed25519 device key and sends it to `POST /api/sot/report`, queued on 503 + `Retry-After`, dropped on 400 / 401, caught up for up to 6 days.
 - The page talks to the app through deep links (`unplugd://link`, `unplugd://challenge`) instead of TWA `postMessage`: simpler, and they work in any browser. The page side is T31.
 - `apps/web/public/.well-known/assetlinks.json` lists the debug key of one machine; the release key comes with T21.
-- Checked on a Galaxy A54: the app opens the web app in Chrome, counts today's screen time, and a linked test wallet's report for day 0 reached the oracle (`[oracle] verified report`, then 503 until T29). The full-screen view (no URL bar) needs the HTTPS site from T21.
+- Checked on a Galaxy A54: the app opens the web app in Chrome, counts today's screen time (190 min against Digital Wellbeing's 193), and a linked test wallet's report for day 0 reached the oracle (`[oracle] verified report`, then 503 until T29). The full-screen view (no URL bar) needs the HTTPS site from T21.
 - 16 JVM tests: screen time, day schedule, retries, the device key against the RFC 8032 vector, and the signed messages against `messages.ts`.
 
 ### T31 · Link the phone from the web app
