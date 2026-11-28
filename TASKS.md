@@ -55,7 +55,7 @@ card (T20).
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
 | T25 | ~~Crew can dispute a reported day~~ (dropped) | `feat/crew-dispute` | — | — | |
-| T26 | Check wallet connection on real devices | `chore/wallet-devices` | P0 | T05 | |
+| T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
@@ -85,7 +85,7 @@ light and dark (AGENTS.md §5).
   in `__root.tsx`, MWA registered on the client, `useWallet` / `useBalances` in
   `src/lib/solana/wallet.ts` (exported from `src/lib/data`), connect on Start,
   wallet card in Settings. Checked in the browser with a test Wallet Standard
-  wallet against devnet; the real-device check is T26.
+  wallet against devnet. The real device is checked in the demo (T22).
 
 ### T06 · Program: Pool, Challenge, join, vaults
 - Accounts and seeds from AGENTS.md §6.3.
@@ -147,6 +147,7 @@ and dark.
 ### T22 · Demo
 - A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
 - Show the automatic Android path live on a phone.
+- Before the demo, connect the wallet on that phone (Mobile Wallet Adapter inside the TWA) and fund it (T20).
 - A 3-minute presentation script.
 
 ### T24 · Android SOT: TWA wrapper
@@ -160,8 +161,6 @@ and dark.
 ### T25 · Crew dispute (dropped)
 It was for screenshot check-ins, which are dropped with iOS.
 
-### T26 · Check wallet connection on real devices
-- Phantom extension on desktop Chrome: connect, balances, disconnect, reconnect after reload.
-- Android Chrome over HTTPS (`pnpm preview` + tunnel, see `apps/web/README.md`): Mobile Wallet Adapter with Phantom or Solflare.
-- Android inside the TWA wrapper (T24): MWA must open the wallet app and return to unplugd.
-- Fix what breaks, or write it down in the README risks.
+### T26 · Check wallet connection on real devices (dropped)
+Not a task of its own: the wallet is checked on the phone as part of
+the demo (T22), including Mobile Wallet Adapter inside the TWA (T24).
