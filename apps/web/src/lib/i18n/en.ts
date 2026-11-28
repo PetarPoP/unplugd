@@ -86,10 +86,18 @@ const en = {
     subtitle: 'Pick how you want to challenge yourself.',
     active: 'ACTIVE',
     soon: 'COMING SOON',
-    sotDescription: 'A daily phone limit and a stake. Every day over the limit, part of the stake goes to the pool. Solo or with your crew.',
-    playSot: 'Play SOT',
-    placeholderName: (n: number) => `[MODE NAME ${n}]`,
-    placeholderRules: '[Short rules description]',
+    items: {
+      sot: {
+        name: 'SOT',
+        description: 'A daily phone limit and a stake. Every day over the limit, part of the stake goes to the pool. Solo or with your crew.',
+        play: 'Play SOT',
+      },
+      sotDuel: {
+        name: 'SOT duel',
+        description: 'Same limit for both, 1 on 1. The loser pays into the crew pool.',
+        play: 'Challenge a friend',
+      },
+    },
   },
   stats: {
     title: 'Stats',

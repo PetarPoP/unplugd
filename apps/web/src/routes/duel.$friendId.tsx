@@ -54,16 +54,6 @@ function Duel() {
               <CheckIcon size={14} />
             </span>
           </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked="false"
-            aria-disabled="true"
-            className="flex min-h-[60px] items-center gap-3 rounded-[20px] border-2 border-dashed border-violet-soft px-4 text-left text-muted"
-          >
-            <span className="flex-1 font-display text-[22px] font-bold">{t.modes.placeholderName(2)}</span>
-            <span className="font-mono text-[11px] font-bold tracking-[1px]">{t.modes.soon}</span>
-          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">

@@ -13,7 +13,8 @@ Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we
 
 Already done: web app setup and all design screens on mock data
 (T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
-light / dark / system theme, settings, 404 and error screens.
+light / dark / system theme, settings, 404 and error screens, game
+modes list from config (T17).
 
 ## Overview
 
@@ -35,7 +36,7 @@ light / dark / system theme, settings, 404 and error screens.
 | T14 | Pool: real data and payout voting | `feat/screen-pool` | P1 | T10 | |
 | T15 | Crew invite link (`/j/<code>`) | `feat/invite-link` | P1 | T12 | |
 | T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
-| T17 | Game modes: list from config | `feat/screen-modes` | P1 | — | |
+| T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
 | T19 | Desktop layout for the other screens | `feat/desktop-layout` | P2 | — | |
 | T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |

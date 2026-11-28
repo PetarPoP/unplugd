@@ -85,10 +85,18 @@ const hr: Messages = {
     subtitle: 'Odaberi kako ćeš se izazvati.',
     active: 'AKTIVAN',
     soon: 'USKORO',
-    sotDescription: 'Dnevni limit na mobitelu i ulog. Svaki dan preko limita, dio uloga ide u pool. Solo ili s ekipom.',
-    playSot: 'Igraj SOT',
-    placeholderName: (n) => `[NAZIV MODA ${n}]`,
-    placeholderRules: '[Kratki opis pravila]',
+    items: {
+      sot: {
+        name: 'SOT',
+        description: 'Dnevni limit na mobitelu i ulog. Svaki dan preko limita, dio uloga ide u pool. Solo ili s ekipom.',
+        play: 'Igraj SOT',
+      },
+      sotDuel: {
+        name: 'SOT dvoboj',
+        description: 'Isti limit za oboje, 1 na 1. Tko izgubi, plaća u pool ekipe.',
+        play: 'Izazovi prijatelja',
+      },
+    },
   },
   stats: {
     title: 'Statistika',
