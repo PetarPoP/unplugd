@@ -1,24 +1,24 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BoltIcon, CheckIcon } from '../components/icons'
 import { Avatar, BackButton, MonoLabel, NumberField, PrimaryCta, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
-import { players } from '../lib/mock'
+import { NotFoundScreen } from '../components/StatusScreens'
+import { type Player, useCrew } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
 
-export const Route = createFileRoute('/duel/$friendId')({
-  loader: ({ params }) => {
-    const friend = players.find((p) => p.id === params.friendId && !p.isMe)
-    if (!friend) throw notFound()
-    return { friend }
-  },
-  component: Duel,
-})
+export const Route = createFileRoute('/duel/$friendId')({ component: Duel })
 
 function Duel() {
+  const { friendId } = Route.useParams()
+  const crew = useCrew()
+  const friend = crew.find((p) => p.id === friendId && !p.isMe)
+  if (!friend) return <NotFoundScreen />
+  return <DuelScreen friend={friend} me={crew.find((p) => p.isMe)} />
+}
+
+function DuelScreen({ friend, me }: { friend: Player; me?: Player }) {
   const { t, usdc } = useI18n()
-  const { friend } = Route.useLoaderData()
-  const me = players.find((p) => p.isMe)
   const [stake, setStake] = useState(20)
   const [days, setDays] = useState(3)
 

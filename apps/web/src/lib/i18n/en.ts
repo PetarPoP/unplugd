@@ -68,6 +68,8 @@ const en = {
       after: goal ? ` and it goes to the pool for: ${goal}.` : '.',
     }),
     lock: (amount: string) => `Lock ${amount} USDC and start`,
+    confirming: 'Confirm in your wallet…',
+    failed: (reason: string) => `Could not start the challenge: ${reason}`,
   },
   pool: {
     players: (n: number) => `POOL · ${n} PLAYERS`,
@@ -142,6 +144,14 @@ const en = {
     ios: 'In Safari, tap Share, then Add to Home Screen.',
     manual: 'Open the browser menu and choose Install app or Add to Home screen.',
   },
+  empty: {
+    challenge: 'No challenge yet',
+    challengeBody: 'Set a daily limit and a stake to start.',
+    pool: 'No pool yet',
+    poolBody: 'A pool starts with your first crew challenge.',
+    start: 'Start a challenge',
+  },
+  loading: 'Loading…',
   notFound: {
     title: 'Page not found',
     body: 'This page does not exist, or it moved.',

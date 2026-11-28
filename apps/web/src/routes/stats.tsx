@@ -1,18 +1,27 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
 import { Screen } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { challenge, stats, week } from '../lib/mock'
+import { type Challenge, useMyChallenge, useWeek } from '../lib/data'
 
 export const Route = createFileRoute('/stats')({ component: Stats })
 
 const CHART_H = 120
 const LIMIT_Y = 90 // px from the bottom for the limit line
-const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
 
 function Stats() {
+  const challenge = useMyChallenge()
+  if (!challenge) return <EmptyState kind="challenge" />
+  return <StatsScreen challenge={challenge} />
+}
+
+function StatsScreen({ challenge }: { challenge: Challenge }) {
   const { t, usdc } = useI18n()
+  const stats = useWeek()
+  const week = stats.minutes
+  const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
   const tiles = [
     { label: t.stats.staked, value: `${usdc(challenge.stake)} USDC` },
     { label: t.stats.toPool, value: usdc(challenge.lostByMe), danger: true },

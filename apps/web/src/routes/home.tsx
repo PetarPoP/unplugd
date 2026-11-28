@@ -1,31 +1,34 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { BottomNav } from '../components/BottomNav'
 import { DesktopHeader } from '../components/DesktopHeader'
+import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { challenge, players, pool, type Player } from '../lib/mock'
+import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
 
 export const Route = createFileRoute('/home')({ component: Home })
 
-const percentLeft = Math.round((challenge.leftTodayMin / challenge.dailyLimitMin) * 100)
-const daysLeft = challenge.days - challenge.day
+const percentLeft = (c: Challenge) => Math.round((c.leftTodayMin / c.dailyLimitMin) * 100)
+const daysLeft = (c: Challenge) => c.days - c.day
 
 function Home() {
+  const challenge = useMyChallenge()
+  if (!challenge) return <EmptyState kind="challenge" />
   return (
     <>
       <div className="lg:hidden">
-        <HomeMobile />
+        <HomeMobile challenge={challenge} />
       </div>
       <div className="hidden lg:block">
-        <HomeDesktop />
+        <HomeDesktop challenge={challenge} />
       </div>
     </>
   )
 }
 
-function HomeMobile() {
+function HomeMobile({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
   return (
     <Screen className="gap-[18px] px-5 pt-[18px] pb-[104px]">
@@ -44,19 +47,19 @@ function HomeMobile() {
 
       <section aria-label={t.home.leftToday} className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
         <span className="font-mono text-xs font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-        <BigMinutes className="text-[136px] tracking-[-3px]" unitClass="text-4xl" />
-        <LimitBar percentLeft={percentLeft} />
-        <HistoryDots />
+        <BigMinutes challenge={challenge} className="text-[136px] tracking-[-3px]" unitClass="text-4xl" />
+        <LimitBar percentLeft={percentLeft(challenge)} />
+        <HistoryDots challenge={challenge} />
       </section>
 
-      <TeamToday />
+      <TeamToday challenge={challenge} />
       <PoolCard />
       <BottomNav />
     </Screen>
   )
 }
 
-function HomeDesktop() {
+function HomeDesktop({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
@@ -67,8 +70,8 @@ function HomeDesktop() {
             {t.home.dayOf(challenge.day, challenge.days)} · {challenge.mode}
           </span>
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-          <BigMinutes className="text-[clamp(120px,14vw,200px)] tracking-[-4px]" unitClass="text-[0.26em]" />
-          <LimitBar percentLeft={percentLeft} className="w-[min(380px,100%)] gap-1.5" segment="h-3.5" />
+          <BigMinutes challenge={challenge} className="text-[clamp(120px,14vw,200px)] tracking-[-4px]" unitClass="text-[0.26em]" />
+          <LimitBar percentLeft={percentLeft(challenge)} className="w-[min(380px,100%)] gap-1.5" segment="h-3.5" />
           <Link
             to="/challenge/new"
             className="mt-2 flex min-h-[58px] items-center justify-center rounded-full bg-lime px-[30px] font-display text-[22px] font-extrabold text-on-accent"
@@ -77,7 +80,7 @@ function HomeDesktop() {
           </Link>
         </section>
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
-          <TeamToday />
+          <TeamToday challenge={challenge} />
           <PoolCard showIcon={false} />
         </div>
       </main>
@@ -85,7 +88,7 @@ function HomeDesktop() {
   )
 }
 
-function BigMinutes({ className, unitClass }: { className: string; unitClass: string }) {
+function BigMinutes({ challenge, className, unitClass }: { challenge: Challenge; className: string; unitClass: string }) {
   const { t } = useI18n()
   return (
     <span className={`font-display leading-[0.85] font-extrabold ${className}`}>
@@ -95,12 +98,12 @@ function BigMinutes({ className, unitClass }: { className: string; unitClass: st
   )
 }
 
-function HistoryDots() {
+function HistoryDots({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
   const lost = challenge.history.filter((d) => d === 'lost').length
   const won = challenge.history.filter((d) => d === 'won').length
   return (
-    <div role="img" aria-label={t.home.history(lost, won, challenge.day, daysLeft)} className="mt-1 flex gap-[5px]">
+    <div role="img" aria-label={t.home.history(lost, won, challenge.day, daysLeft(challenge))} className="mt-1 flex gap-[5px]">
       {challenge.history.map((d, i) => (
         <span
           key={i}
@@ -119,14 +122,14 @@ function minutesColor(p: Player) {
   return 'text-green'
 }
 
-function TeamToday() {
+function TeamToday({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
-  const ranked = [...players].sort((a, b) => b.leftTodayMin - a.leftTodayMin)
+  const ranked = [...useCrew()].sort((a, b) => b.leftTodayMin - a.leftTodayMin)
   return (
     <section aria-label={t.home.teamToday} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2 lg:rounded-[28px] lg:px-[18px] lg:pt-[18px]">
       <div className="flex items-center justify-between px-1 pb-2">
         <h2 className="m-0 font-display text-[22px] font-bold lg:text-2xl">{t.home.teamToday}</h2>
-        <MonoLabel className="tracking-[1px]">{t.home.daysLeft(daysLeft)}</MonoLabel>
+        <MonoLabel className="tracking-[1px]">{t.home.daysLeft(daysLeft(challenge))}</MonoLabel>
       </div>
       <ol className="m-0 flex list-none flex-col p-0">
         {ranked.map((p, i) => (
@@ -154,6 +157,8 @@ function TeamToday() {
 
 function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
   const { t, usdc } = useI18n()
+  const pool = usePool()
+  if (!pool) return null
   return (
     <Link to="/pool" className="flex min-h-16 items-center gap-3.5 rounded-[22px] bg-lime-soft px-[18px] text-ink">
       {showIcon && (

@@ -1,24 +1,9 @@
-// Fake data for the design. Replaced with on-chain data in T10.
-import { usdc } from './solana/amount'
+// Fake data for the design. Only ./index.ts reads it; T10 replaces it with
+// on-chain data.
+import { usdc } from '../solana/amount'
+import type { Challenge, DayResult, Player, Pool, WeekStats } from './types'
 
-export type Tone = 'violet' | 'lime' | 'teal' | 'salmon'
-export type DayResult = 'lost' | 'won' | 'today' | 'future'
-
-export interface Player {
-  id: string
-  name: string
-  /** name in the accusative case, for languages that need it ("Izazovi Marka") */
-  accusative: string
-  initial: string
-  tone: Tone
-  isMe?: boolean
-  /** minutes left today; negative = over the limit */
-  leftTodayMin: number
-  daysOver: number
-  paidToPool: bigint
-}
-
-export const challenge = {
+export const challenge: Challenge = {
   mode: 'SOT',
   day: 6,
   days: 14,
@@ -29,11 +14,11 @@ export const challenge = {
   lostByMe: usdc(7.14),
   myBalance: usdc(42.86),
   leftTodayMin: 46,
-  history: ['lost', 'lost', 'won', 'won', 'won', 'today', ...Array<DayResult>(8).fill('future')] as DayResult[],
+  history: ['lost', 'lost', 'won', 'won', 'won', 'today', ...Array<DayResult>(8).fill('future')],
   invite: 'unplugd.app/j/7KQ2-HVR',
 }
 
-export const pool = {
+export const pool: Pool = {
   name: 'Hvar crew',
   goalLabel: 'Weekend on Hvar',
   collected: usdc(185),
@@ -47,10 +32,8 @@ export const players: Player[] = [
   { id: 'marko', name: 'Marko', accusative: 'Marka', initial: 'M', tone: 'salmon', leftTodayMin: -25, daysOver: 6, paidToPool: usdc(64.3) },
 ]
 
-/** minutes per day this week (Mon..Sun) */
-export const week = [204, 216, 150, 126, 168, 114, 134]
-
-export const stats = {
+export const week: WeekStats = {
+  minutes: [204, 216, 150, 126, 168, 114, 134],
   avgPerDayMin: 159,
   daysWithinLimit: 5,
   daysTotal: 7,
