@@ -33,8 +33,11 @@ joins on its own, and the invite link after creating a crew challenge
 `create_pool`, `join_pool`, `create_challenge`, `join_challenge` with
 tests (T06), Start onboarding: intro, install step on Android, wallet
 connect, devnet test funds, then Home or the pending invite; returning
-users skip it (T11), the rest of the program: `report_day`, `settle`,
-`claim_refund` and payout voting, with tests (T07).
+users skip it (T11), oracle endpoint `POST /api/sot/report` that checks
+the wallet's device link and the device's signature on each day report,
+then logs it; sending `report_day` follows in T29 (T09), the rest of the
+program: `report_day`, `settle`, `claim_refund` and payout voting, with
+tests (T07).
 
 ## Overview
 
@@ -48,7 +51,7 @@ users skip it (T11), the rest of the program: `report_day`, `settle`,
 | T06 | ~~Program: Pool, Challenge, join, vaults~~ (done) | `program/core` | P0 | T02 | punff |
 | T07 | ~~Program: report_day, settle, refund, payout with voting~~ (done) | `program/settlement` | P0 | T06 | punff |
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
-| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T24 | |
+| T09 | ~~Oracle server function (`report_day`)~~ (done) | `feat/oracle` | P0 | — | TPeran |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
 | T11 | ~~Start screen: real onboarding and wallet~~ (done) | `feat/screen-start` | P0 | T05 | Pop |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
@@ -60,7 +63,7 @@ users skip it (T11), the rest of the program: `report_day`, `settle`,
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
 | T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
-| T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
+| T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13, T29 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
@@ -68,6 +71,7 @@ users skip it (T11), the rest of the program: `report_day`, `settle`,
 | T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
+| T29 | Oracle: sign and send `report_day` | `feat/oracle-send` | P0 | T07, T09, T10 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -119,10 +123,15 @@ Dropped with iOS: a screenshot is easy to cheat (a morning screenshot
 passes as the whole day, and screenshots can be edited or reused).
 unplugd is Android only (AGENTS.md §6.5).
 
-### T09 · Oracle server function
-- A server function receives the daily SOT from the Android app (T24), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
-- Reports need to be tied to the player (e.g. a key the wrapper registers once with a wallet signature), so nobody can send minutes for someone else.
-- Keep a record of each report (who, day, minutes).
+### T09 · Oracle endpoint (done)
+- `POST /api/sot/report` (`apps/web/src/routes/api.sot.report.ts`): a server route, not a server function, so the Android app has a stable URL. The comment at the top of the file is the response contract for T24.
+- Tied to the player without a database: the phone makes its own Ed25519 device key, the wallet signs `deviceLinkMessage` once, and every report carries that link and the device's signature of `dayReportMessage` (`apps/web/src/lib/oracle/messages.ts`). Checks in `apps/web/src/server/oracle/report.ts`, tests next to it.
+- Each verified report is logged (who, day, minutes). For now it answers 503, so the app keeps the day until T29.
+
+### T29 · Oracle: sign and send `report_day`
+- In `api.sot.report.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
+- The program (T07) must reject what the server does not check: a signer that is not `challenge.oracle`, a user who is not a participant, a day that is not over yet, a day already reported. Map those errors to 400, RPC errors to 503.
+- The transaction is the record of the report from then on (an event with user, day, minutes helps T16).
 
 ### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
@@ -168,6 +177,7 @@ and dark.
 - `apps/android/`: TWA generated with Bubblewrap, pointing at the deployed PWA; `/.well-known/assetlinks.json` served by the web app.
 - Kotlin: ask for "Usage access", compute SOT per local day from `UsageStatsManager.queryEvents()` as in AGENTS.md §6.5.
 - Send every finished day to the oracle and catch up on missed days; tell the page the minutes through TWA `postMessage` so Home can show them.
+- Oracle contract (T09): an Ed25519 device key in the app, linked once by the wallet signing `deviceLinkMessage` on the page; each report is `POST /api/sot/report` signed by the device key. Keep a day queued on 503, drop it on 400 / 401.
 - If Usage access is revoked, show it in the app: days that are not reported count as over the limit (T07, `claim_refund`).
 - Signed, sideloaded APK, linked from the site and the install instructions.
 - Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.
