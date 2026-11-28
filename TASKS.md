@@ -23,7 +23,8 @@ decision on where SOT comes from: Android only, through the TWA wrapper
 Solana client and wallet connection with SOL / USDC balance (T05),
 no mock data anywhere: the challenge data hooks throw
 `NotConnectedError` until T10 exists, and those screens show a
-translated error (T27).
+translated error (T27), devnet test funds step in the Settings wallet
+card (T20).
 
 ## Overview
 
@@ -48,7 +49,7 @@ translated error (T27).
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
-| T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
+| T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
@@ -130,6 +131,13 @@ and dark.
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).
+- Done: `FundWallet` (`src/components/Faucet.tsx`) in the Settings wallet card shows when the
+  wallet has under 0.05 SOL or no USDC (`missingFunds` in `src/lib/solana/faucet.ts`): links to
+  faucet.solana.com and faucet.circle.com, copy address (with a select-and-copy fallback when the
+  clipboard is blocked) and refresh balance.
+- No in-app airdrop: the public devnet RPC answers `requestAirdrop` with HTTP 410 "The RPC faucet
+  is closed on this cluster", and the Circle faucet has a captcha. For the demo (T22), fund the
+  players' wallets ahead of time.
 
 ### T21 · Deploy
 - Program on devnet, ID in `Anchor.toml`, `declare_id!` and env.

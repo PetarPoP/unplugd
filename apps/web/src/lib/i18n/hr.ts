@@ -152,6 +152,18 @@ const hr: Messages = {
     balanceFailed: 'Stanje se nije učitalo.',
     retry: 'Pokušaj ponovno',
   },
+  faucet: {
+    title: 'Testni novac (devnet)',
+    intro: 'Novac na devnetu je besplatan i služi samo za testiranje. Kopiraj adresu, zalijepi je na faucetu, pa osvježi.',
+    solNeeded: 'Treba ti malo SOL-a za mrežne naknade. Na Solana faucetu odaberi Devnet.',
+    getSol: 'Uzmi testni SOL',
+    usdcNeeded: 'Za ulog ti treba testni USDC. Na Circle faucetu odaberi Solana Devnet.',
+    getUsdc: 'Uzmi testni USDC',
+    copyAddress: 'Kopiraj adresu',
+    copied: 'Kopirano',
+    copyManual: 'Označi i kopiraj svoju adresu:',
+    refresh: 'Osvježi',
+  },
   install: {
     button: 'Instaliraj aplikaciju',
     installed: 'Instalirana na ovom uređaju',

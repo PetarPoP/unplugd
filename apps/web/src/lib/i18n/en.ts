@@ -154,6 +154,18 @@ const en = {
     balanceFailed: 'Could not load the balance.',
     retry: 'Retry',
   },
+  faucet: {
+    title: 'Test funds (devnet)',
+    intro: 'Devnet money is free and only for testing. Copy your address, paste it on the faucet, then refresh.',
+    solNeeded: 'You need a little SOL to pay network fees. On the Solana faucet, pick Devnet.',
+    getSol: 'Get test SOL',
+    usdcNeeded: 'To stake you need test USDC. On the Circle faucet, pick Solana Devnet.',
+    getUsdc: 'Get test USDC',
+    copyAddress: 'Copy address',
+    copied: 'Copied',
+    copyManual: 'Select and copy your address:',
+    refresh: 'Refresh',
+  },
   install: {
     button: 'Install the app',
     installed: 'Installed on this device',
