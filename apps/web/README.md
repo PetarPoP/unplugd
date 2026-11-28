@@ -2,7 +2,9 @@
 
 TanStack Start + Tailwind v4. Screens read data through the hooks in
 `src/lib/data` (the contract with the Solana client is at the top of
-`index.ts`). Until T10 they return the mock data in `src/lib/data/mock.ts`.
+`index.ts`). There is no mock data: until T10 exists, the challenge
+hooks throw `NotConnectedError`, and the screens that need them show
+the "Not connected to the unplugd program yet" error screen.
 
 ```sh
 pnpm install
@@ -26,8 +28,9 @@ Settings → App); on iOS use Safari → Share → Add to Home Screen. ngrok
 works too (`ngrok http 4173`). On a computer, Chrome shows the install
 icon in the address bar at http://localhost:4173.
 
-To see the loading, empty and error states, temporarily change a hook
-in `src/lib/data/index.ts` (e.g. `useMyChallenge` returns `null`).
+To see the empty state, temporarily make a hook in
+`src/lib/data/index.ts` return `null` (e.g. `useMyChallenge`). Do not
+commit sample data.
 
 | Route | Screen |
 | --- | --- |
@@ -37,7 +40,7 @@ in `src/lib/data/index.ts` (e.g. `useMyChallenge` returns `null`).
 | `/pool` | Pool with friends |
 | `/modes` | Game modes |
 | `/stats` | Stats |
-| `/duel/$friendId` | Challenge a friend (e.g. `/duel/marko`) |
+| `/duel/$friendId` | Challenge a friend (`$friendId` is the friend's wallet address) |
 | `/settings` | Language, theme, wallet, version |
 
 - **i18n**: all UI text is in `src/lib/i18n/en.ts` and `hr.ts`. Use
@@ -51,7 +54,7 @@ in `src/lib/data/index.ts` (e.g. `useMyChallenge` returns `null`).
 - Shared components: `src/components/ui.tsx`, icons in
   `src/components/icons.tsx`, bottom navigation in `BottomNav.tsx`,
   switches in `PrefSwitches.tsx`.
-- Amounts are `bigint` (`src/lib/solana/amount.ts`), also in the mock data.
+- Amounts are `bigint` (`src/lib/solana/amount.ts`).
 - **Wallet**: one Kit client in `src/lib/solana/client.ts` (RPC URL and
   USDC mint from env, see `config.ts`), published by `ClientProvider` in
   `__root.tsx`. Screens use `useWallet()` (status, address, wallet list,

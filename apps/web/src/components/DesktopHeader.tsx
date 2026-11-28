@@ -1,15 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../lib/i18n'
-import { useMyChallenge } from '../lib/data'
 import { mainTabs } from './BottomNav'
 import { LanguageSwitch, ThemeSwitch } from './PrefSwitches'
 import { PowerIcon, SettingsIcon } from './icons'
-import { BalancePill, IconLink, StreakPill } from './ui'
+import { IconLink } from './ui'
 
 /** Top bar on wide screens (lg and up). Replaces the bottom navigation there. */
 export function DesktopHeader() {
   const { t } = useI18n()
-  const challenge = useMyChallenge()
   return (
     <header className="hidden flex-wrap items-center justify-between gap-4 px-[clamp(16px,4vw,48px)] py-[18px] lg:flex">
       <Link to="/home" className="flex items-center gap-2.5 font-display text-[28px] font-extrabold text-ink">
@@ -36,8 +34,9 @@ export function DesktopHeader() {
           <LanguageSwitch compact />
           <ThemeSwitch compact />
         </div>
-        {challenge && <StreakPill days={challenge.streak} className="h-10" />}
-        {challenge && <BalancePill amount={challenge.myBalance} className="h-10" />}
+        {/* T13: streak and balance pills come back here with real data. The data
+            hooks throw until then, and the header is shared by screens that must
+            keep working (Modes, Settings). */}
         <IconLink to="/settings" label={t.nav.settings}>
           <SettingsIcon size={20} />
         </IconLink>

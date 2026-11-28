@@ -8,7 +8,11 @@ import { useI18n } from '../lib/i18n'
 import { type Pool as PoolData, useCrew, usePool } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
 
-export const Route = createFileRoute('/pool')({ component: Pool })
+export const Route = createFileRoute('/pool')({
+  // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
+  ssr: false,
+  component: Pool,
+})
 
 function Pool() {
   const pool = usePool()

@@ -174,6 +174,8 @@ const hr: Messages = {
   error: {
     title: 'Nešto je pošlo po krivu',
     retry: 'Pokušaj ponovno',
+    notConnected: 'Još nije povezano s unplugd programom',
+    notConnectedBody: 'Ovaj ekran čita tvoj izazov iz unplugd programa na devnetu, a aplikacija ga još ne može dohvatiti.',
   },
 }
 

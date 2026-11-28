@@ -7,7 +7,11 @@ import { NotFoundScreen } from '../components/StatusScreens'
 import { type Player, useCrew } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
 
-export const Route = createFileRoute('/duel/$friendId')({ component: Duel })
+export const Route = createFileRoute('/duel/$friendId')({
+  // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
+  ssr: false,
+  component: Duel,
+})
 
 function Duel() {
   const { friendId } = Route.useParams()

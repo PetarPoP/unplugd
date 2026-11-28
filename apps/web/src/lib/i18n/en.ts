@@ -176,6 +176,8 @@ const en = {
   error: {
     title: 'Something went wrong',
     retry: 'Try again',
+    notConnected: 'Not connected to the unplugd program yet',
+    notConnectedBody: 'This screen reads your challenge from the unplugd program on devnet, and the app cannot reach it yet.',
   },
 }
 

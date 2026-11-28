@@ -6,7 +6,11 @@ import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, useMyChallenge, useWeek } from '../lib/data'
 
-export const Route = createFileRoute('/stats')({ component: Stats })
+export const Route = createFileRoute('/stats')({
+  // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
+  ssr: false,
+  component: Stats,
+})
 
 const CHART_H = 120
 const LIMIT_Y = 90 // px from the bottom for the limit line

@@ -5,7 +5,7 @@ export type Tone = 'violet' | 'lime' | 'teal' | 'salmon'
 export type DayResult = 'lost' | 'won' | 'today' | 'future'
 
 export interface Player {
-  /** Wallet address on-chain; a short id in the mock data. */
+  /** Wallet address. */
   id: string
   name: string
   /** Name in the accusative case, for languages that need it ("Izazovi Marka"). */

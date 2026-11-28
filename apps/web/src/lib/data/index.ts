@@ -7,36 +7,50 @@
 // - Write hooks return an async function that resolves when the transaction
 //   is confirmed and rejects with a readable Error.
 //
-// For now every hook returns the mock data in ./mock.ts. T10 replaces the
-// bodies below and keeps the signatures, so the screens do not change.
-import { challenge, players, pool, week } from './mock'
+// There is no program client (T10) yet, so the challenge hooks below throw
+// NotConnectedError. The app never shows made-up data. T10 replaces their
+// bodies and keeps the signatures, so the screens do not change.
 import type { Challenge, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
 export { shortAddress, useBalances, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
+/** Thrown while the app cannot read from or write to the unplugd program. */
+export class NotConnectedError extends Error {
+  override name = 'NotConnectedError'
+  constructor() {
+    super('Not connected to the unplugd program yet')
+  }
+}
+
+export function isNotConnected(error: unknown): boolean {
+  return error instanceof NotConnectedError
+}
+
 /** The challenge the connected wallet is playing, or null. */
 export function useMyChallenge(): Challenge | null {
-  return challenge
+  throw new NotConnectedError()
 }
 
 /** The crew pool of the current challenge, or null. */
 export function usePool(): Pool | null {
-  return pool
+  throw new NotConnectedError()
 }
 
 /** Everyone in the current challenge, including the connected wallet (`isMe`). */
 export function useCrew(): Player[] {
-  return players
+  throw new NotConnectedError()
 }
 
 /** Screen time of the connected wallet this week. */
 export function useWeek(): WeekStats {
-  return week
+  throw new NotConnectedError()
 }
 
 /** Creates a challenge and pays the stake (`create_challenge` + `join_challenge`). */
 export function useCreateChallenge(): (input: NewChallenge) => Promise<void> {
-  return async () => {}
+  return async () => {
+    throw new NotConnectedError()
+  }
 }
