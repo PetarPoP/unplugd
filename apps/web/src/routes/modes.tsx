@@ -11,8 +11,8 @@ function Modes() {
   const active = gameModes.filter((m) => m.status === 'active')
   const soon = gameModes.filter((m) => m.status === 'soon')
   return (
-    <Screen className="gap-4 px-5 pt-5 pb-[104px]">
-      <header className="flex flex-col gap-1">
+    <Screen desktop="wide" className="gap-4 px-5 pt-5 pb-[104px] lg:grid lg:grid-cols-2 lg:content-start lg:items-start">
+      <header className="flex flex-col gap-1 lg:col-span-2">
         <h1 className="m-0 font-display text-[34px] font-extrabold">{t.modes.title}</h1>
         <p className="m-0 text-[15px] text-muted">{t.modes.subtitle}</p>
       </header>
@@ -21,7 +21,7 @@ function Modes() {
         <ActiveMode key={m.id} mode={m} />
       ))}
 
-      {soon.length > 0 && <MonoLabel className="mt-1.5">{t.modes.soon}</MonoLabel>}
+      {soon.length > 0 && <MonoLabel className="mt-1.5 lg:col-span-2">{t.modes.soon}</MonoLabel>}
       {soon.map((m) => (
         <SoonMode key={m.id} mode={m} />
       ))}

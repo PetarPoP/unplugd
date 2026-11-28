@@ -19,7 +19,7 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
 function Settings() {
   const { t } = useI18n()
   return (
-    <Screen className="gap-5 px-5 pt-4 pb-10">
+    <Screen desktop="narrow" className="gap-5 px-5 pt-4 pb-10">
       <header className="flex items-center gap-3">
         <BackButton />
         <h1 className="m-0 font-display text-[28px] font-bold">{t.settings.title}</h1>

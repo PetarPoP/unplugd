@@ -18,8 +18,8 @@ function Pool() {
   const byPaid = [...players].sort((a, b) => Number(b.paidToPool - a.paidToPool))
 
   return (
-    <Screen className="gap-3.5 px-5 pt-[18px] pb-[104px]">
-      <header className="flex items-center justify-between">
+    <Screen desktop="wide" className="gap-3.5 px-5 pt-[18px] pb-[104px] lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:gap-5">
+      <header className="flex items-center justify-between lg:col-span-2">
         <div className="flex flex-col gap-0.5">
           <MonoLabel>{t.pool.players(players.length)}</MonoLabel>
           <h1 className="m-0 font-display text-[30px] font-bold">{pool.name}</h1>

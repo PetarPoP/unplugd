@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
 import type { Player, Tone } from '../lib/mock'
+import { DesktopHeader } from './DesktopHeader'
 import { BackIcon, BoltIcon, FlameIcon } from './icons'
 
 const toneBg: Record<Tone, string> = {
@@ -22,11 +23,36 @@ export function Avatar({ initial, tone, size = 38, className = '' }: { initial: 
   )
 }
 
-/** Mobile screen: 390–430 px wide, centered on larger screens */
-export function Screen({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-canvas ${className}`}>
+const desktopWidth = { narrow: 'lg:max-w-[560px]', wide: 'lg:max-w-[1120px]' }
+
+/**
+ * Mobile screen: 390–430 px wide, centered on larger screens.
+ * With `desktop`, wide screens (lg) get the top bar and a wider column:
+ * `narrow` for forms, `wide` for screens that lay out in two columns.
+ */
+export function Screen({
+  children,
+  className = '',
+  desktop,
+}: {
+  children: ReactNode
+  className?: string
+  desktop?: keyof typeof desktopWidth
+}) {
+  const screen = (
+    <div
+      className={`relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-canvas ${
+        desktop ? `${desktopWidth[desktop]} lg:min-h-0 lg:px-[clamp(16px,4vw,48px)] lg:pb-14` : ''
+      } ${className}`}
+    >
       {children}
+    </div>
+  )
+  if (!desktop) return screen
+  return (
+    <div className="min-h-dvh bg-canvas">
+      <DesktopHeader />
+      {screen}
     </div>
   )
 }
@@ -159,7 +185,7 @@ export function NumberField({
 
 export function PrimaryCta({ to, children, tone = 'lime' }: { to: string; children: ReactNode; tone?: 'lime' | 'lavender' }) {
   return (
-    <div className="fixed bottom-0 left-1/2 w-full max-w-[430px] -translate-x-1/2 bg-canvas px-5 pt-3 pb-[26px]">
+    <div className="fixed bottom-0 left-1/2 w-full max-w-[430px] -translate-x-1/2 bg-canvas px-5 pt-3 pb-[26px] lg:static lg:max-w-none lg:translate-x-0 lg:px-0 lg:pb-0">
       <Link
         to={to}
         className={`flex min-h-[60px] items-center justify-center gap-2.5 rounded-full font-display text-[22px] font-extrabold text-on-accent ${

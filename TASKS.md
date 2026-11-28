@@ -14,7 +14,8 @@ Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we
 Already done: web app setup and all design screens on mock data
 (T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
 light / dark / system theme, settings, 404 and error screens, game
-modes list from config (T17), PWA install and offline start (T04).
+modes list from config (T17), PWA install and offline start (T04),
+desktop layout for every screen (T19).
 
 ## Overview
 
@@ -38,7 +39,7 @@ modes list from config (T17), PWA install and offline start (T04).
 | T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
-| T19 | Desktop layout for the other screens | `feat/desktop-layout` | P2 | — | |
+| T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
 | T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |

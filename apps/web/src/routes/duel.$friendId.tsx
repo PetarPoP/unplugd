@@ -23,8 +23,8 @@ function Duel() {
   const [days, setDays] = useState(3)
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-[18px] px-5 pt-4 pb-[110px]">
+    <Screen desktop="narrow">
+      <div className="flex flex-col gap-[18px] px-5 pt-4 pb-[110px] lg:px-0 lg:pb-6">
         <BackButton />
         <header className="flex flex-col items-center gap-2.5 text-center">
           <div className="flex items-center">

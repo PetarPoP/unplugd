@@ -33,8 +33,8 @@ function NewChallenge() {
   }
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-4 px-5 pt-4 pb-[110px]">
+    <Screen desktop="narrow">
+      <div className="flex flex-col gap-4 px-5 pt-4 pb-[110px] lg:px-0 lg:pb-6">
         <header className="flex items-center gap-3">
           <BackButton />
           <h1 className="m-0 font-display text-[28px] font-bold">{t.newChallenge.title}</h1>
