@@ -7,6 +7,7 @@ data class UsageEvent(val time: Long, val type: Int, val packageName: String)
 object EventType {
   const val ACTIVITY_RESUMED = 1
   const val ACTIVITY_PAUSED = 2
+  const val SCREEN_INTERACTIVE = 15
   const val SCREEN_NON_INTERACTIVE = 16
   const val KEYGUARD_SHOWN = 17
   const val KEYGUARD_HIDDEN = 18
@@ -23,7 +24,11 @@ fun screenTimeMillis(events: List<UsageEvent>, from: Long, to: Long, excluded: S
   var total = 0L
   var foreground: String? = null
   var since: Long? = null
-  var locked = false
+  // Two separate states: the screen can come back on without the lock
+  // screen (within the lock delay, Smart Lock), and then only
+  // SCREEN_INTERACTIVE says counting resumes.
+  var screenOff = false
+  var keyguard = false
 
   fun close(at: Long) {
     val start = since ?: return
@@ -35,7 +40,7 @@ fun screenTimeMillis(events: List<UsageEvent>, from: Long, to: Long, excluded: S
 
   fun openIfCounted(at: Long) {
     val app = foreground
-    if (app != null && !locked && app !in excluded) since = at
+    if (since == null && app != null && !screenOff && !keyguard && app !in excluded) since = at
   }
 
   for (event in events.sortedBy { it.time }) {
@@ -50,13 +55,22 @@ fun screenTimeMillis(events: List<UsageEvent>, from: Long, to: Long, excluded: S
         close(event.time)
         foreground = null
       }
-      EventType.KEYGUARD_SHOWN, EventType.SCREEN_NON_INTERACTIVE -> {
+      EventType.SCREEN_NON_INTERACTIVE -> {
         close(event.time)
-        locked = true
+        screenOff = true
+      }
+      EventType.KEYGUARD_SHOWN -> {
+        close(event.time)
+        keyguard = true
+      }
+      EventType.SCREEN_INTERACTIVE -> {
+        screenOff = false
+        openIfCounted(event.time)
       }
       EventType.KEYGUARD_HIDDEN -> {
-        locked = false
-        if (since == null) openIfCounted(event.time)
+        keyguard = false
+        screenOff = false
+        openIfCounted(event.time)
       }
     }
   }

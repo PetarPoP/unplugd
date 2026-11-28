@@ -4,6 +4,7 @@ import app.unplugd.EventType.ACTIVITY_PAUSED
 import app.unplugd.EventType.ACTIVITY_RESUMED
 import app.unplugd.EventType.KEYGUARD_HIDDEN
 import app.unplugd.EventType.KEYGUARD_SHOWN
+import app.unplugd.EventType.SCREEN_INTERACTIVE
 import app.unplugd.EventType.SCREEN_NON_INTERACTIVE
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -45,6 +46,27 @@ class ScreenTimeTest {
       ev(100, ACTIVITY_PAUSED, "video"),
     )
     assertEquals(20 + 10 + 10, minutes(events))
+  }
+
+  @Test
+  fun `counting resumes when the screen comes back on without the lock screen`() {
+    val events = listOf(
+      ev(0, ACTIVITY_RESUMED, "video"),
+      ev(10, SCREEN_NON_INTERACTIVE), ev(15, SCREEN_INTERACTIVE),
+      ev(40, ACTIVITY_PAUSED, "video"),
+    )
+    assertEquals(10 + 25, minutes(events))
+  }
+
+  @Test
+  fun `the screen on behind the lock screen does not count`() {
+    val events = listOf(
+      ev(0, ACTIVITY_RESUMED, "video"),
+      ev(10, SCREEN_NON_INTERACTIVE), ev(12, KEYGUARD_SHOWN),
+      ev(30, SCREEN_INTERACTIVE), ev(35, KEYGUARD_HIDDEN),
+      ev(45, ACTIVITY_PAUSED, "video"),
+    )
+    assertEquals(10 + 10, minutes(events))
   }
 
   @Test

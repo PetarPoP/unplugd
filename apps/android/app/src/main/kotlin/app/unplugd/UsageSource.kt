@@ -38,8 +38,11 @@ class UsageSource(private val context: Context) {
   /** The launcher(s), System UI and unplugd itself (AGENTS.md §6.5). */
   private fun excluded(): Set<String> {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    // Settings registers FallbackHome (shown only while booting) at a negative
+    // priority; excluding it would drop all time spent in Settings.
     val launchers = context.packageManager
       .queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
+      .filter { it.priority >= 0 }
       .map { it.activityInfo.packageName }
     return launchers.toSet() + "com.android.systemui" + context.packageName
   }
