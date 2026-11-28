@@ -160,6 +160,8 @@ const en = {
   error: {
     title: 'Something went wrong',
     retry: 'Try again',
+    notConnected: 'Not connected to Solana yet',
+    notConnectedBody: 'This screen needs your wallet and the unplugd program on devnet. Neither is connected yet.',
   },
 }
 

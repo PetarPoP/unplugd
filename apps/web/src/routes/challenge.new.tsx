@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
+import { UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
-import { useCreateChallenge, useMyChallenge, usePool } from '../lib/data'
+import { isNotConnected, useCreateChallenge } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
 
 export const Route = createFileRoute('/challenge/new')({ component: NewChallenge })
@@ -17,11 +17,8 @@ function NewChallenge() {
   const [minutes, setMinutes] = useState(0)
   const [stake, setStake] = useState(50)
   const [days, setDays] = useState(14)
-  const pool = usePool()
-  const invite = useMyChallenge()?.invite
   const createChallenge = useCreateChallenge()
-  const [goal, setGoal] = useState(pool?.goalLabel ?? '')
-  const [copied, setCopied] = useState(false)
+  const [goal, setGoal] = useState('')
   const [status, setStatus] = useState<{ pending: true } | { error: string } | null>(null)
   const navigate = useNavigate()
 
@@ -29,7 +26,6 @@ function NewChallenge() {
   const perDay = days > 0 ? stakeUnits / BigInt(days) : 0n
   const limitLabel = minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
   const summary = t.newChallenge.summary(limitLabel, usdc(perDay), goal)
-  const inviteUrl = `https://${invite}`
 
   async function start() {
     setStatus({ pending: true })
@@ -37,14 +33,8 @@ function NewChallenge() {
       await createChallenge({ team: mode === 'team', dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, days, goalLabel: goal })
       await navigate({ to: '/home' })
     } catch (e) {
-      setStatus({ error: e instanceof Error ? e.message : String(e) })
+      setStatus({ error: isNotConnected(e) ? t.error.notConnected : e instanceof Error ? e.message : String(e) })
     }
-  }
-
-  async function copy() {
-    await navigator.clipboard?.writeText(inviteUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -112,24 +102,7 @@ function NewChallenge() {
             onChange={(e) => setGoal(e.target.value)}
             className="h-[52px] w-full rounded-2xl bg-canvas px-4 font-display text-[22px] font-bold text-ink outline-none"
           />
-          {mode === 'team' && invite && (
-            <div className="flex items-center gap-2">
-              <span className="flex h-12 min-w-0 flex-1 items-center truncate rounded-2xl bg-canvas px-4 text-sm font-semibold text-green">
-                {invite}
-              </span>
-              <button type="button" onClick={copy} className="h-12 rounded-2xl bg-violet-soft px-4 text-sm font-semibold text-ink">
-                {copied ? t.newChallenge.copied : t.newChallenge.copy}
-              </button>
-              <button
-                type="button"
-                aria-label={t.newChallenge.share}
-                onClick={() => navigator.share?.({ title: 'unplugd', url: inviteUrl })}
-                className="flex size-12 items-center justify-center rounded-2xl bg-lavender text-on-accent"
-              >
-                <ShareIcon size={20} />
-              </button>
-            </div>
-          )}
+          {/* T15: the invite link of the created challenge goes here. */}
         </section>
 
         <p className="m-0 text-center text-[15px] leading-normal text-ink-soft">

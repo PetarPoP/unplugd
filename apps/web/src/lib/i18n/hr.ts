@@ -158,6 +158,8 @@ const hr: Messages = {
   error: {
     title: 'Nešto je pošlo po krivu',
     retry: 'Pokušaj ponovno',
+    notConnected: 'Još nije povezano sa Solanom',
+    notConnectedBody: 'Ovaj ekran treba tvoj novčanik i unplugd program na devnetu. Još ništa od toga nije povezano.',
   },
 }
 

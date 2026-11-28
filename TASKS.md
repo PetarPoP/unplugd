@@ -11,14 +11,16 @@ done" line, and add any new tasks the work turned up (AGENTS.md §2).
 
 Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we have time.
 
-Already done: web app setup and all design screens on mock data
+Already done: web app setup and all design screens
 (T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
 light / dark / system theme, settings, 404 and error screens, game
 modes list from config (T17), PWA install and offline start (T04),
 desktop layout for every screen (T19), screens read data through
 hooks in `src/lib/data` with loading, empty and error states (T23),
 decision on where SOT comes from: TWA wrapper on Android, screenshot
-check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
+check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24),
+no mock data anywhere: the data hooks throw `NotConnectedError` until
+T05 and T10 exist, and those screens show a translated error (T26).
 
 ## Overview
 
@@ -49,6 +51,7 @@ check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
 | T25 | Crew can dispute a reported day | `feat/crew-dispute` | P1 | T08, T09 | |
+| T26 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -103,12 +106,15 @@ The decision is made (README, AGENTS.md §6.5). What is left is the iOS path.
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
 - Implement the hooks in `apps/web/src/lib/data/index.ts` with on-chain data and keep their signatures: `useMyChallenge`, `usePool`, `useCrew`, `useWeek`, `useCreateChallenge` (the contract is in the comment at the top of that file).
 - Read hooks may suspend while loading and throw on error; the router already shows the loading and error screens.
+- Until then every hook throws `NotConnectedError` (T26). Never put sample data back, not even temporarily in a commit.
+- Bring back what T26 hid: the streak and balance pills in `DesktopHeader`.
 - Add new hooks there too (e.g. `useJoinChallenge`) and tell whoever does the screen.
 
 ### T11–T19 · Screens with real data
 The screens already read their data through the hooks in
-`src/lib/data` (T23), which return mock data until T10. The loading,
-empty and error states are in place. What is left per screen: the
+`src/lib/data` (T23). Until T10 the hooks throw `NotConnectedError`
+(T26), so Home, Pool, Stats and Duel show the "Not connected to Solana
+yet" screen. The loading, empty and error states are in place. What is left per screen: the
 actions that need a transaction or a new hook, and a check on real
 devnet data. Screenshot at 390 px in the PR, light and dark.
 

@@ -2,7 +2,7 @@
 export const USDC_DECIMALS = 6
 const UNIT = 10n ** BigInt(USDC_DECIMALS)
 
-/** Whole USDC from a form field -> base units. Only for user input and mock data. */
+/** Whole USDC from a form field -> base units. Only for user input. */
 export function usdc(whole: number): bigint {
   return BigInt(Math.round(whole * 100)) * (UNIT / 100n)
 }
