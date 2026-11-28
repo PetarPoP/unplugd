@@ -16,21 +16,24 @@ repo. The loadout sets the rules, skills, hooks and helpers (`sec`,
 `vfy`, `pr-wait`, `cccc`) for Claude Code, and turns off AI attribution
 in commits.
 
-| OS | Which loadout | Install |
-| --- | --- | --- |
-| **Windows** | Pop's loadout (Windows port, folder `windows/`) | `powershell -ExecutionPolicy Bypass -File windows\install.ps1` from the loadout folder |
-| **Linux** (and macOS) | the regular loadout: https://github.com/omznc/loadout | `git clone --recurse-submodules --shallow-submodules https://github.com/omznc/loadout.git ~/loadout && ~/loadout/install.sh` |
+Install or update it with one command from the repo root
+(details in [tools/loadout/README.md](tools/loadout/README.md)):
 
-- The Windows port is **not** on GitHub yet, it is only in Pop's local
-  copy. Get it from Pop (the whole loadout folder with `windows/`), then
-  run `install.ps1`. Requirements: Python 3.8+, Git for Windows (Git
-  Bash), optionally `jq`, `gh`, `rg`, `psutil`.
+| OS | Which loadout | Command |
+| --- | --- | --- |
+| **Windows** | Pop's Windows port, from this repo (`tools/loadout/windows/`) | `powershell -ExecutionPolicy Bypass -File tools\loadout\setup.ps1` |
+| **Linux** (and macOS) | the regular loadout: https://github.com/omznc/loadout | `tools/loadout/setup.sh` |
+
+- The script clones https://github.com/omznc/loadout into `~/loadout`
+  (or pulls it), and on Windows adds the port from this repo before it
+  runs the installer. Windows requirements: Python 3.8+, Git for
+  Windows (Git Bash), optionally `jq`, `gh`, `rg`, `psutil`.
 - After installing, open a new Claude Code session and check that
   `~/.claude/CLAUDE.md` has the loadout import line.
-- Update: `git -C ~/loadout pull` (on Windows, run `install.ps1` again
-  after the pull).
-- Do not change loadout rules inside this repo. If something is
-  missing, agree with Pop and change it in the loadout.
+- Update: run the same command again.
+- Do not change loadout rules in your own copy. Changes to the Windows
+  port go through a PR to `tools/loadout/windows/`; anything else is
+  agreed with Pop and changed in the loadout.
 
 What the loadout requires, in short (details in its `CLAUDE.md`):
 - no attribution to Claude / Anthropic anywhere,
@@ -56,12 +59,21 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
   [TASKS.md](TASKS.md) = one branch = one PR. Names: `feat/<short>`,
   `fix/<short>`, `chore/<short>`, `docs/<short>`, `program/<short>`
   (for the Anchor program). The branch name is listed next to each task.
-- Work **only on locally pulled branches**, in your own local clone:
+- **Check before you start, so two people never do the same task.**
+  Always start a task with the task script, never with a plain
+  `git switch -c`:
   ```sh
-  git switch main
-  git pull --ff-only
-  git switch -c feat/task-name
+  pnpm task          # list tasks: free, taken (and by whom), done
+  pnpm task T05      # check, then create and push the task branch
   ```
+  The script fetches origin and stops if the task's branch already
+  exists there or TASKS.md has a name in the Who column. If it is free,
+  it updates `main`, creates the branch and **pushes it right away**,
+  so the rest of the team sees the task is taken. If a task is taken,
+  talk to that person; to work on it together, `git switch <branch>`.
+  An AI agent must run `pnpm task` first too, and must stop and ask
+  if the task is taken.
+- Work **only on locally pulled branches**, in your own local clone.
   Before the PR: `git fetch origin && git rebase origin/main`.
 - Do not push from cloud sessions (Claude Code on the web, cloud agents,
   GitHub Actions bots and similar). Push only from your own computer,
@@ -112,6 +124,8 @@ unplugd/
 ├── programs/unplugd/      # Anchor program
 ├── tests/                 # program tests
 ├── design/                # design (HTML export)
+├── scripts/task.mjs       # `pnpm task`: start a task without clashes
+├── tools/loadout/         # loadout setup scripts + Windows port
 ├── Anchor.toml
 ├── pnpm-workspace.yaml
 ├── AGENTS.md  README.md  TASKS.md
