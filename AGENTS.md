@@ -258,16 +258,16 @@ screens are in `src/components/StatusScreens.tsx`.
   (and the program deploy key) comes from `sec get NAME`, never from
   the repo. `*.json` keypairs are in `.gitignore`.
 - The oracle logic lives in `apps/web/src/server/` as a server function.
-- The oracle takes SOT from two sources (§6.5): minutes sent by the
-  Android app, or a screenshot from the iOS check-in. Keep the proof
-  of every report (who, day, minutes, source) for disputes.
+- The oracle takes SOT only from the Android app (§6.5). Keep a record
+  of every report (who, day, minutes).
 
-### 6.5 SOT sources
+### 6.5 SOT source: Android only
 No web API can read screen time, on Android or iOS (File System Access
 and Idle Detection do not help either), so a plain PWA cannot do it.
-Decided with Pop:
+Decided with Pop: **unplugd is Android only.** No iOS, no screenshot
+check-in (see README, "Where SOT comes from").
 
-- **Android: automatic, through the TWA wrapper** in `apps/android/`.
+- **Automatic, through the TWA wrapper** in `apps/android/`.
   - The wrapper opens the deployed PWA in Chrome, so there is no
     second frontend. The site must serve
     `/.well-known/assetlinks.json` with the APK signing fingerprint.
@@ -283,11 +283,6 @@ Decided with Pop:
     every finished day and catches up on missed days.
   - The page and the wrapper talk through TWA `postMessage`
     (Chrome 115+).
-- **iOS: daily check-in, inside the PWA.** Apple does not give minutes
-  to web apps, and the native Screen Time API only reports thresholds.
-  The player uploads a screenshot of Screen Time, the server reads the
-  minutes with AI, and the crew can dispute the day. A push reminder
-  in the evening keeps it quick.
 
 ## 7. Design
 

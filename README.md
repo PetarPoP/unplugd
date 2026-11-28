@@ -19,9 +19,9 @@ SOT (*screen-on time*) is the only mode for now.
    for** (e.g. "Weekend on Hvar").
 2. The stake is locked in escrow on Solana. Play alone (**Solo**) or
    invite the crew with a link (**Crew**, e.g. `unplugd.app/j/7KQ2-HVR`).
-3. Every day your screen time is compared with the limit. On Android
-   the app reads it on its own; on iOS you do a quick evening check-in
-   with a screenshot (see "Where SOT comes from").
+3. Every day your screen time is compared with the limit. The Android
+   app reads it on its own (see "Where SOT comes from"). unplugd is
+   **Android only** for now.
    - Under the limit: nothing happens, your streak grows.
    - Over the limit: you lose `stake / days` (50 / 14 = 3.57 USDC),
      and that amount goes to the pool.
@@ -60,13 +60,14 @@ For the hackathon everything runs on **devnet** with test USDC.
 
 ## Install (for users)
 
-unplugd is not in the Play Store or the App Store. It installs as a
-**PWA**: open the site in the browser, then "Add to Home Screen"
-(Chrome on Android, Safari on iOS).
+unplugd runs on **Android** and is not in the Play Store. Install the
+**unplugd APK** (linked on the site, sideloaded). It is the web app
+(PWA) inside a small wrapper that can read screen time, so your days
+are reported automatically.
 
-On Android, install the **unplugd APK** instead (linked on the site,
-sideloaded). It is the same app inside a small wrapper that can read
-screen time, so your days are reported automatically.
+The site also installs as a PWA ("Add to Home Screen"), but a PWA
+cannot read screen time, so you can only play with the APK. iPhone is
+not supported (see "Where SOT comes from").
 
 ## Architecture
 
@@ -79,11 +80,10 @@ screen time, so your days are reported automatically.
    │
  Server functions (TanStack Start)
    └─ oracle: receives the daily SOT, signs `report_day`
-        ▲                              ▲
-        │ minutes (automatic)          │ screenshot (check-in)
- Android APK: TWA wrapper          iOS: the PWA itself,
- around the PWA + Kotlin           AI reads the minutes
- (UsageStatsManager)
+        ▲
+        │ minutes per day (automatic)
+ Android APK: TWA wrapper around the PWA
+ + Kotlin (UsageStatsManager)
 ```
 
 Conventions are in [AGENTS.md](AGENTS.md), tasks in
@@ -114,19 +114,20 @@ pnpm codegen        # Codama client from the IDL (after T10)
 
 A PWA **cannot** read screen time. No browser gives a web page access
 to Screen Time or Digital Wellbeing data, on Android or iOS. What we
-do instead, agreed with Pop:
-
-| Platform | How | Accuracy |
-| --- | --- | --- |
-| **Android** | The PWA in a **TWA wrapper** (Bubblewrap), with Kotlin that reads `UsageStatsManager` after the user grants "Usage access" once. Sent to the oracle every evening. | exact minutes, automatic |
-| **iOS** | **Daily check-in** in the PWA: upload a screenshot of Screen Time, AI reads the minutes, the crew can dispute the day. Push reminder in the evening. | exact minutes, manual |
+do instead, agreed with Pop: **Android only**, through the PWA in a
+**TWA wrapper** (Bubblewrap), with Kotlin that reads `UsageStatsManager`
+after the user grants "Usage access" once. Exact minutes, sent to the
+oracle automatically.
 
 Options we dropped:
 
-- **Native iOS app (Screen Time API).** Apple never gives the app the
-  minutes, only "threshold reached" events. It needs Swift, a Mac and
-  Apple's approval for the Family Controls entitlement, which can take
-  weeks. Later, maybe.
+- **iPhone.** Apple gives no app the minutes: the native Screen Time
+  API only reports "threshold reached" events, and it needs Swift, a
+  Mac and Apple's approval for the Family Controls entitlement, which
+  can take weeks. Maybe later.
+- **Screenshot check-in** (upload a screenshot of Screen Time, AI reads
+  the minutes). Easy to cheat: a morning screenshot can pass as the
+  whole day, and screenshots can be edited or reused.
 - **iOS Shortcuts / Android automation.** iOS Shortcuts has no unlock
   or Screen Time trigger, so it cannot work there. On Android, Tasker
   or MacroDroid is hard to set up, and the APK reads the same data
@@ -135,23 +136,18 @@ Options we dropped:
   a WebView, which fits TanStack Start badly. A separate app means two
   icons and pairing. The TWA keeps one app in real Chrome.
 
-Either way the data comes from outside the chain, so the backend
-(oracle) signs the result. The system is **not trustless**: users must
-trust the oracle. We should say so in the presentation.
-
-Pitch line: *"Automatic on Android. On iOS, Apple keeps the data
-locked, so it is a 10-second evening check-in with your crew."*
+The data comes from outside the chain, so the backend (oracle) signs
+the result. The system is **not trustless**: users must trust the
+oracle. We should say so in the presentation.
 
 ### 2. Other risks
 
 - **Cheating**: a second phone, a tablet, a laptop. SOT measures only one device.
   On Android a player can also revoke "Usage access" or uninstall the
   APK; the app should notice and the day should count as over the limit.
-  On iOS a screenshot can be edited, which is why the crew can dispute.
-- **Wallet on iOS**: Mobile Wallet Adapter works only on Android. On
-  iOS the PWA has to open Phantom / Solflare with a deep link, which is
-  a worse experience. An embedded wallet (e.g. Privy) is an
-  alternative, but it is one more dependency.
+- **No iPhone**: crews with iPhone users cannot play together. We
+  should say so in the presentation, with the reason (Apple keeps
+  Screen Time data locked).
 - **Friends without crypto**: they need a wallet and USDC. On devnet,
   add a simple "get test USDC" step.
 - **Time zones**: what is a "day"? We suggest the player's local
