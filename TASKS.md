@@ -16,7 +16,9 @@ Already done: web app setup and all design screens on mock data
 light / dark / system theme, settings, 404 and error screens, game
 modes list from config (T17), PWA install and offline start (T04),
 desktop layout for every screen (T19), screens read data through
-hooks in `src/lib/data` with loading, empty and error states (T23).
+hooks in `src/lib/data` with loading, empty and error states (T23),
+decision on where SOT comes from: TWA wrapper on Android, screenshot
+check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24).
 
 ## Overview
 
@@ -29,8 +31,8 @@ hooks in `src/lib/data` with loading, empty and error states (T23).
 | T05 | Solana client and wallet connection | `feat/wallet` | P0 | T01 | |
 | T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
 | T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
-| T08 | Decision and prototype: how we get SOT | `feat/sot-source` | P0 | — | |
-| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T08 | |
+| T08 | iOS SOT: screenshot check-in, AI reads the minutes | `feat/sot-source` | P0 | — | |
+| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T08, T24 | |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
 | T11 | Start screen: real onboarding and wallet | `feat/screen-start` | P0 | T05 | |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
@@ -45,6 +47,8 @@ hooks in `src/lib/data` with loading, empty and error states (T23).
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
+| T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
+| T25 | Crew can dispute a reported day | `feat/crew-dispute` | P1 | T08, T09 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -81,14 +85,18 @@ light and dark (AGENTS.md §5).
 - `propose_payout`, `approve_payout` (majority), `execute_payout`.
 - Tests with time travel (LiteSVM clock).
 
-### T08 · Decision and prototype: how we get SOT
-- Compare the options from the README (screenshot + AI, automation, companion APK, crew confirms).
-- Build a prototype of the chosen option: e.g. screenshot upload → AI reads the minutes → JSON.
-- Result: a short decision note in the README and a working prototype.
-- **This is the biggest risk of the project, start right away.**
+### T08 · iOS SOT: screenshot check-in
+The decision is made (README, AGENTS.md §6.5). What is left is the iOS path.
+- Check-in screen in the PWA: upload a screenshot (`<input type="file" accept="image/*">`), show the minutes that were read, confirm.
+- Server function: AI vision reads the total minutes and the date from an iOS Screen Time screenshot (and Android Digital Wellbeing, as a fallback) → JSON. The API key comes from `sec`.
+- Reject screenshots it cannot read or that show the wrong day.
+- Evening push reminder (Web Push works in an installed PWA from iOS 16.4).
+- All text through i18n. Screenshot at 390 px, light and dark.
+- **Biggest risk of the project, start right away.**
 
 ### T09 · Oracle server function
-- A server function receives the daily SOT (from T08), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
+- A server function receives the daily SOT from the Android app (T24) or the iOS check-in (T08), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
+- Android reports need to be tied to the player (e.g. a key the wrapper registers once with a wallet signature), so nobody can send minutes for someone else.
 - Keep a record of each report (who, day, minutes, proof) for disputes.
 
 ### T10 · Codama codegen and hooks
@@ -110,7 +118,21 @@ devnet data. Screenshot at 390 px in the PR, light and dark.
 ### T21 · Deploy
 - Program on devnet, ID in `Anchor.toml`, `declare_id!` and env.
 - Web on Vercel or Cloudflare (HTTPS is required for a PWA).
+- The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site.
 
 ### T22 · Demo
 - A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
+- Show the automatic Android path live on a phone, and the iOS check-in.
 - A 3-minute presentation script.
+
+### T24 · Android SOT: TWA wrapper
+- `apps/android/`: TWA generated with Bubblewrap, pointing at the deployed PWA; `/.well-known/assetlinks.json` served by the web app.
+- Kotlin: ask for "Usage access", compute SOT per local day from `UsageStatsManager.queryEvents()` as in AGENTS.md §6.5.
+- Send every finished day to the oracle and catch up on missed days; tell the page the minutes through TWA `postMessage` so Home can show them.
+- If Usage access is revoked, show it in the app (proposal: that day counts as over the limit).
+- Signed, sideloaded APK, linked from the site and the install instructions.
+- Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.
+
+### T25 · Crew dispute
+- Crew members can flag a reported day (mainly iOS screenshots); the record from T09 shows the proof.
+- Agree on the rule (e.g. majority of the crew) before building it.
