@@ -68,8 +68,14 @@ commit sample data.
   `src/lib/data`. Both are safe during SSR: `ready` is false until the
   page hydrates. UI: `ConnectWallet` and `WalletCard` in
   `src/components/Wallet.tsx`. Mobile Wallet Adapter registers itself on
-  Android over HTTPS (or localhost); on iOS the app offers links that open
-  it in the Phantom or Solflare browser.
+  Android over HTTPS (or localhost); on a phone without it (e.g. plain
+  http) the app offers links that open it in the Phantom or Solflare
+  browser.
+- **Test funds**: when the connected wallet has under 0.05 SOL or no
+  USDC, the wallet card in Settings shows `FundWallet`
+  (`src/components/Faucet.tsx`): links to faucet.solana.com and
+  faucet.circle.com, copy address, refresh. The public devnet RPC no
+  longer airdrops SOL, so there is no in-app airdrop.
 - **Game modes**: the list on `/modes` comes from `src/lib/modes.ts`.
   To add a mode, add it there and add its texts under `modes.items` in
   every language.

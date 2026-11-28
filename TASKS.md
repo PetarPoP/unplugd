@@ -17,14 +17,16 @@ light / dark / system theme, settings, 404 and error screens, game
 modes list from config (T17), PWA install and offline start (T04),
 desktop layout for every screen (T19), screens read data through
 hooks in `src/lib/data` with loading, empty and error states (T23),
-decision on where SOT comes from: TWA wrapper on Android, screenshot
-check-in on iOS (README, AGENTS.md §6.5; T08 split into T08 and T24),
+decision on where SOT comes from: Android only, through the TWA wrapper
+(T24); no iOS and no screenshot check-in, so T08 and T25 are dropped
+(README, AGENTS.md §6.5),
 Solana client and wallet connection with SOL / USDC balance (T05),
 no mock data anywhere: the challenge data hooks throw
 `NotConnectedError` until T10 exists, and those screens show a
-translated error (T27), motion: route transitions, staggered entrances,
-count-up numbers, sliding switches and nav indicator, all off under
-reduced motion (T28).
+translated error (T27), devnet test funds step in the Settings wallet
+card (T20), motion: route transitions, staggered entrances, count-up
+numbers, sliding switches and nav indicator, all off under reduced
+motion (T28).
 
 ## Overview
 
@@ -37,8 +39,8 @@ reduced motion (T28).
 | T05 | ~~Solana client and wallet connection~~ (done) | `feat/wallet` | P0 | T01 | Ivan |
 | T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
 | T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |
-| T08 | iOS SOT: screenshot check-in, AI reads the minutes | `feat/sot-source` | P0 | — | |
-| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T08, T24 | |
+| T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
+| T09 | Oracle server function (`report_day`) | `feat/oracle` | P0 | T07, T24 | |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
 | T11 | Start screen: real onboarding and wallet | `feat/screen-start` | P0 | T05 | |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
@@ -49,13 +51,13 @@ reduced motion (T28).
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
 | T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
-| T20 | Devnet faucet step (SOL + USDC) | `feat/devnet-faucet` | P1 | T05 | |
+| T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13 | |
 | T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | Android SOT: TWA wrapper that reads `UsageStatsManager` | `feat/android-twa` | P0 | T04 | |
-| T25 | Crew can dispute a reported day | `feat/crew-dispute` | P1 | T08, T09 | |
-| T26 | Check wallet connection on real devices | `chore/wallet-devices` | P0 | T05 | |
+| T25 | ~~Crew can dispute a reported day~~ (dropped) | `feat/crew-dispute` | — | — | |
+| T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 
@@ -86,7 +88,7 @@ light and dark (AGENTS.md §5).
   in `__root.tsx`, MWA registered on the client, `useWallet` / `useBalances` in
   `src/lib/solana/wallet.ts` (exported from `src/lib/data`), connect on Start,
   wallet card in Settings. Checked in the browser with a test Wallet Standard
-  wallet against devnet; the real-device check is T26.
+  wallet against devnet. The real device is checked in the demo (T22).
 
 ### T06 · Program: Pool, Challenge, join, vaults
 - Accounts and seeds from AGENTS.md §6.3.
@@ -99,19 +101,15 @@ light and dark (AGENTS.md §5).
 - `propose_payout`, `approve_payout` (majority), `execute_payout`.
 - Tests with time travel (LiteSVM clock).
 
-### T08 · iOS SOT: screenshot check-in
-The decision is made (README, AGENTS.md §6.5). What is left is the iOS path.
-- Check-in screen in the PWA: upload a screenshot (`<input type="file" accept="image/*">`), show the minutes that were read, confirm.
-- Server function: AI vision reads the total minutes and the date from an iOS Screen Time screenshot (and Android Digital Wellbeing, as a fallback) → JSON. The API key comes from `sec`.
-- Reject screenshots it cannot read or that show the wrong day.
-- Evening push reminder (Web Push works in an installed PWA from iOS 16.4).
-- All text through i18n. Screenshot at 390 px, light and dark.
-- **Biggest risk of the project, start right away.**
+### T08 · iOS SOT: screenshot check-in (dropped)
+Dropped with iOS: a screenshot is easy to cheat (a morning screenshot
+passes as the whole day, and screenshots can be edited or reused).
+unplugd is Android only (AGENTS.md §6.5).
 
 ### T09 · Oracle server function
-- A server function receives the daily SOT from the Android app (T24) or the iOS check-in (T08), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
-- Android reports need to be tied to the player (e.g. a key the wrapper registers once with a wallet signature), so nobody can send minutes for someone else.
-- Keep a record of each report (who, day, minutes, proof) for disputes.
+- A server function receives the daily SOT from the Android app (T24), checks it and sends `report_day` signed with the oracle key (`sec get unplugd-oracle`).
+- Reports need to be tied to the player (e.g. a key the wrapper registers once with a wallet signature), so nobody can send minutes for someone else.
+- Keep a record of each report (who, day, minutes).
 
 ### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
@@ -136,6 +134,13 @@ and dark.
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).
+- Done: `FundWallet` (`src/components/Faucet.tsx`) in the Settings wallet card shows when the
+  wallet has under 0.05 SOL or no USDC (`missingFunds` in `src/lib/solana/faucet.ts`): links to
+  faucet.solana.com and faucet.circle.com, copy address (with a select-and-copy fallback when the
+  clipboard is blocked) and refresh balance.
+- No in-app airdrop: the public devnet RPC answers `requestAirdrop` with HTTP 410 "The RPC faucet
+  is closed on this cluster", and the Circle faucet has a captcha. For the demo (T22), fund the
+  players' wallets ahead of time.
 
 ### T21 · Deploy
 - Program on devnet, ID in `Anchor.toml`, `declare_id!` and env.
@@ -144,7 +149,8 @@ and dark.
 
 ### T22 · Demo
 - A script that creates the "Weekend on Hvar" pool, 4 players, and a few days of reports.
-- Show the automatic Android path live on a phone, and the iOS check-in.
+- Show the automatic Android path live on a phone.
+- Before the demo, connect the wallet on that phone (Mobile Wallet Adapter inside the TWA) and fund it (T20).
 - A 3-minute presentation script.
 
 ### T24 · Android SOT: TWA wrapper
@@ -155,13 +161,9 @@ and dark.
 - Signed, sideloaded APK, linked from the site and the install instructions.
 - Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.
 
-### T25 · Crew dispute
-- Crew members can flag a reported day (mainly iOS screenshots); the record from T09 shows the proof.
-- Agree on the rule (e.g. majority of the crew) before building it.
+### T25 · Crew dispute (dropped)
+It was for screenshot check-ins, which are dropped with iOS.
 
-### T26 · Check wallet connection on real devices
-- Phantom extension on desktop Chrome: connect, balances, disconnect, reconnect after reload.
-- Android Chrome over HTTPS (`pnpm preview` + tunnel, see `apps/web/README.md`): Mobile Wallet Adapter with Phantom or Solflare.
-- Android inside the TWA wrapper (T24): MWA must open the wallet app and return to unplugd.
-- iOS Safari: the "Open in Phantom / Solflare" links open the app in the wallet's browser and connect there.
-- Fix what breaks, or write it down in the README risks.
+### T26 · Check wallet connection on real devices (dropped)
+Not a task of its own: the wallet is checked on the phone as part of
+the demo (T22), including Mobile Wallet Adapter inside the TWA (T24).
