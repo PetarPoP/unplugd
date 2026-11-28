@@ -116,7 +116,7 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
 | Styling | Tailwind CSS v4, tokens from the design (see §6) |
 | i18n | own small typed dictionaries, `src/lib/i18n` (no library) |
 | Blockchain | **Solana devnet**, USDC (SPL token) |
-| On-chain program | **Anchor 1.1.x** (Rust) |
+| On-chain program | **Anchor 1.1.x** (Rust), built with the **Agave 3.1.x** Solana CLI (Anchor 1.1 pins platform tools v1.52, which Agave 4.x cannot use) |
 | JS client | **`@solana/kit`** + generated client (Codama) |
 | Package manager | **pnpm** (workspace) |
 | Tests | Vitest (web), LiteSVM / Anchor tests (program), Surfpool for integration |
@@ -138,11 +138,12 @@ unplugd/
 │   └── src/server/        # server functions (prefs, oracle, SOT reports)
 ├── apps/android/          # TWA wrapper + Kotlin SOT reader (Gradle)
 ├── programs/unplugd/      # Anchor program
-├── tests/                 # program tests
+│   ├── src/
+│   └── tests/             # LiteSVM tests (`anchor test` / `cargo test`)
 ├── design/                # design (HTML export)
 ├── scripts/task.mjs       # `pnpm task`: start a task without clashes
 ├── tools/loadout/         # loadout setup scripts + Windows port
-├── Anchor.toml
+├── Anchor.toml  Cargo.toml  rust-toolchain.toml
 ├── pnpm-workspace.yaml
 ├── AGENTS.md  README.md  TASKS.md
 ```

@@ -28,14 +28,15 @@ card (T20), motion: route transitions, staggered entrances, count-up
 numbers, sliding switches and nav indicator, all off under reduced
 motion (T28), crew invite link `/j/<code>` that connects the wallet and
 joins on its own, and the invite link after creating a crew challenge
-(T15; it shows the error until T10 brings the program client).
+(T15; it shows the error until T10 brings the program client), Anchor
+1.1 workspace with LiteSVM tests (T02).
 
 ## Overview
 
 | # | Task | Branch | Priority | Depends on | Who |
 | --- | --- | --- | --- | --- | --- |
 | T01 | ~~Set up TanStack Start app and pnpm workspace~~ (done) | `chore/web-setup` | P0 | — | Pop |
-| T02 | Set up Anchor workspace and an empty program | `chore/anchor-setup` | P0 | — | |
+| T02 | ~~Set up Anchor workspace and an empty program~~ (done) | `chore/anchor-setup` | P0 | — | punff |
 | T03 | ~~Design tokens, fonts, layout with bottom navigation~~ (done) | `feat/design-system` | P0 | T01 | Pop |
 | T04 | ~~PWA: manifest, icons, service worker, "Add to Home Screen"~~ (done) | `feat/pwa` | P0 | T01 | Pop |
 | T05 | ~~Solana client and wallet connection~~ (done) | `feat/wallet` | P0 | T01 | Ivan |
@@ -68,11 +69,10 @@ light and dark (AGENTS.md §5).
 
 ## Details
 
-### T02 · Set up Anchor workspace and an empty program
-- `Anchor.toml` in the root, `programs/unplugd` (Anchor 1.1.x), devnet cluster.
-- Tests in `tests/` (LiteSVM or Anchor test).
-- `.gitignore` for `target/` and keypairs.
-- Done when: `anchor build` and `anchor test` pass with one `initialize` instruction.
+### T02 · Set up Anchor workspace and an empty program (done)
+- `Anchor.toml`, `Cargo.toml` and `rust-toolchain.toml` in the root, `programs/unplugd` on Anchor 1.1.2 with one `initialize` instruction.
+- LiteSVM tests in `programs/unplugd/tests/` (Anchor's default layout, so the root `tests/` folder is gone); `anchor test` runs them in-process and never deploys. The devnet ID is under `[programs.devnet]` for T21.
+- Needs the Agave 3.1.x Solana CLI: Anchor 1.1 pins platform tools v1.52, which Agave 4.x cannot build with. Setup in `programs/unplugd/README.md`.
 
 ### T04 · PWA
 - `manifest.webmanifest` (name, icons, `display: standalone`, theme colors for light and dark).
