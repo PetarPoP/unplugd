@@ -103,10 +103,13 @@ pnpm install
 pnpm task           # list tasks and who is on them
 pnpm dev            # web app on http://localhost:3000
 pnpm typecheck
-anchor build        # program (after T02)
-anchor test         # program tests (after T02)
+anchor build        # program
+anchor test         # program tests (LiteSVM)
 pnpm codegen        # Codama client from the IDL (after T10)
 ```
+
+The program needs the Solana CLI (Agave 3.1.x) and Anchor 1.1.2, see
+[programs/unplugd/README.md](programs/unplugd/README.md).
 
 ## Open questions and risks
 
