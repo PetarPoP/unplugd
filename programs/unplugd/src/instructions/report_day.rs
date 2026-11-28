@@ -37,33 +37,41 @@ pub fn handle_report_day(ctx: Context<ReportDay>, day: u16, minutes: u16) -> Res
     require!(ctx.accounts.participant.reported_days & bit == 0, UnplugdError::DayAlreadyReported);
     ctx.accounts.participant.reported_days |= bit;
 
-    if minutes <= challenge.daily_limit_min {
-        return Ok(());
-    }
-    ctx.accounts.participant.lost_days |= bit;
-    let participant = &ctx.accounts.participant;
-    let remaining = participant.staked.checked_sub(participant.lost).ok_or(UnplugdError::Overflow)?;
-    let loss = challenge.daily_loss().min(remaining);
-    if loss == 0 {
-        return Ok(());
+    let over_limit = minutes > challenge.daily_limit_min;
+    let mut loss = 0;
+    if over_limit {
+        ctx.accounts.participant.lost_days |= bit;
+        let participant = &ctx.accounts.participant;
+        let remaining = participant.staked.checked_sub(participant.lost).ok_or(UnplugdError::Overflow)?;
+        loss = challenge.daily_loss().min(remaining);
     }
 
-    let pool_key = ctx.accounts.pool.key();
-    let challenge_id = challenge.challenge_id.to_le_bytes();
-    let seeds: &[&[u8]] = &[CHALLENGE_SEED, pool_key.as_ref(), &challenge_id, &[challenge.bump]];
-    transfer::from_vault(
-        &ctx.accounts.token_program,
-        &ctx.accounts.stake_vault,
-        &ctx.accounts.mint,
-        ctx.accounts.pool_vault.to_account_info(),
-        ctx.accounts.challenge.to_account_info(),
-        seeds,
+    if loss > 0 {
+        let pool_key = ctx.accounts.pool.key();
+        let challenge_id = challenge.challenge_id.to_le_bytes();
+        let seeds: &[&[u8]] = &[CHALLENGE_SEED, pool_key.as_ref(), &challenge_id, &[challenge.bump]];
+        transfer::from_vault(
+            &ctx.accounts.token_program,
+            &ctx.accounts.stake_vault,
+            &ctx.accounts.mint,
+            ctx.accounts.pool_vault.to_account_info(),
+            ctx.accounts.challenge.to_account_info(),
+            seeds,
+            loss,
+        )?;
+        let participant = &mut ctx.accounts.participant;
+        participant.lost = participant.lost.checked_add(loss).ok_or(UnplugdError::Overflow)?;
+        let pool = &mut ctx.accounts.pool;
+        pool.collected = pool.collected.checked_add(loss).ok_or(UnplugdError::Overflow)?;
+    }
+
+    emit!(DayReported {
+        challenge: ctx.accounts.challenge.key(),
+        user: ctx.accounts.participant.user,
+        day,
+        minutes,
+        over_limit,
         loss,
-    )?;
-
-    let participant = &mut ctx.accounts.participant;
-    participant.lost = participant.lost.checked_add(loss).ok_or(UnplugdError::Overflow)?;
-    let pool = &mut ctx.accounts.pool;
-    pool.collected = pool.collected.checked_add(loss).ok_or(UnplugdError::Overflow)?;
+    });
     Ok(())
 }

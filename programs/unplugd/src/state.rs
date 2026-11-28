@@ -118,6 +118,19 @@ pub struct Participant {
     pub bump: u8,
 }
 
+/// Emitted by every `report_day`, so the minutes of each day stay readable
+/// from the transaction history (the accounts only keep the over / under bits).
+#[event]
+pub struct DayReported {
+    pub challenge: Pubkey,
+    pub user: Pubkey,
+    pub day: u16,
+    pub minutes: u16,
+    pub over_limit: bool,
+    /// Base units moved to the pool; 0 under the limit.
+    pub loss: u64,
+}
+
 /// A proposal to pay money out of the pool, e.g. to the organizer of the trip.
 #[account]
 #[derive(InitSpace)]
