@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { withViewTransition } from '../motion'
 import { LOCALE_COOKIE, THEME_COOKIE, writeCookie, type Locale, type Prefs, type Theme } from '../prefs'
 import { formatUsdc } from '../solana/amount'
 import en, { type Messages } from './en'
@@ -37,7 +38,7 @@ export function PrefsProvider({ initial, children }: { initial: Prefs; children:
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t)
     writeCookie(THEME_COOKIE, t)
-    applyTheme(t)
+    withViewTransition(() => applyTheme(t))
   }, [])
 
   const value = useMemo<PrefsContextValue>(

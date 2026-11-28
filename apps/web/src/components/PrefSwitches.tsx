@@ -1,6 +1,7 @@
 import { useI18n } from '../lib/i18n'
 import { localeNames, locales, themes, type Theme } from '../lib/prefs'
 import { MonitorIcon, MoonIcon, SunIcon } from './icons'
+import { SlideThumb } from './ui'
 
 const themeIcons: Record<Theme, typeof SunIcon> = { light: SunIcon, dark: MoonIcon, system: MonitorIcon }
 
@@ -20,7 +21,8 @@ function Segmented<T extends string>({
   compact?: boolean
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-[18px] bg-card p-1">
+    <div role="radiogroup" aria-label={label} className="relative flex gap-1 rounded-[18px] bg-card p-1">
+      <SlideThumb count={options.length} index={options.indexOf(value)} pad="0.25rem" gap="0.25rem" className="rounded-[14px]" />
       {options.map((o) => (
         <button
           key={o}
@@ -28,9 +30,9 @@ function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o}
           onClick={() => onChange(o)}
-          className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px] text-sm font-semibold ${
+          className={`relative flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px] text-sm font-semibold ${
             compact ? 'px-2.5' : 'px-3'
-          } ${value === o ? 'bg-lime text-on-accent' : 'text-muted'}`}
+          } ${value === o ? 'text-on-accent' : 'text-muted'}`}
         >
           {render(o)}
         </button>

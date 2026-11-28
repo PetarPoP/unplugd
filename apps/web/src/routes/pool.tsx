@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
 import { PencilIcon, UserPlusIcon } from '../components/icons'
-import { Avatar, DuelButton, IconLink, MonoLabel, Screen } from '../components/ui'
+import { Avatar, CountUsdc, DuelButton, IconLink, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { type Pool as PoolData, useCrew, usePool } from '../lib/data'
 import { usdc as toUnits } from '../lib/solana/amount'
@@ -58,7 +58,7 @@ function PoolScreen({ pool }: { pool: PoolData }) {
         </div>
         <div className="flex items-end justify-between gap-2.5">
           <span className="font-display text-[52px] leading-[0.9] font-extrabold tracking-[-1.5px]">
-            {usdc(pool.collected)} <span className="text-lg tracking-normal">USDC</span>
+            <CountUsdc amount={pool.collected} /> <span className="text-lg tracking-normal">USDC</span>
           </span>
           <label className="flex h-10 items-center gap-1.5 rounded-full bg-on-accent/8 px-3 text-[13px] font-semibold">
             {t.pool.target}
@@ -73,13 +73,13 @@ function PoolScreen({ pool }: { pool: PoolData }) {
           </label>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-on-accent/12">
-          <div className="h-3 rounded-full bg-white/85" style={{ width: `${Math.min(progress, 100)}%` }} />
+          <div className="grow-x h-3 rounded-full bg-white/85 transition-[width] duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
         </div>
       </section>
 
       <section aria-label={t.pool.playersAria} className="rounded-3xl bg-card px-3.5 pt-3.5 pb-1.5">
         <h2 className="mx-1 mt-0 mb-1.5 font-display text-[22px] font-bold">{t.pool.whoPaid}</h2>
-        <ul className="m-0 list-none p-0">
+        <ul className="stagger m-0 list-none p-0">
           {byPaid.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-1 py-2">
               <Avatar initial={p.initial} tone={p.tone} />

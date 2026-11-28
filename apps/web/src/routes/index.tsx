@@ -25,14 +25,14 @@ function Start() {
       <div className="self-end">
         <LanguageSwitch compact />
       </div>
-      <main className="flex flex-1 flex-col items-center justify-center gap-[22px]">
+      <main className="stagger flex flex-1 flex-col items-center justify-center gap-[22px]">
         <div className="flex flex-col items-center gap-0.5 rounded-[32px] bg-lime px-[34px] pt-[18px] pb-[22px] text-on-accent">
           <PowerIcon size={34} />
           <span className="font-display text-[72px] leading-[0.95] font-extrabold tracking-[-2px]">unplugd</span>
         </div>
         <span className="font-mono text-xs font-bold tracking-[1px] whitespace-nowrap text-green">{t.start.tagline}</span>
         <p className="m-0 max-w-[300px] text-base leading-normal text-ink-soft">{t.start.intro}</p>
-        <div className="mt-1.5 flex gap-[22px]">
+        <div className="stagger mt-1.5 flex gap-[22px]">
           {steps.map(({ key, Icon, color }) => (
             <div key={key} className="flex w-[84px] flex-col items-center gap-2">
               <span className={`flex size-[52px] items-center justify-center rounded-full bg-card ${color}`}>

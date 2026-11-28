@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
+import { useCountUpUnits } from '../lib/motion'
 import type { Player, Tone } from '../lib/data'
 import { DesktopHeader } from './DesktopHeader'
 import { BackIcon, BoltIcon, FlameIcon } from './icons'
@@ -41,7 +42,7 @@ export function Screen({
 }) {
   const screen = (
     <div
-      className={`relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-canvas ${
+      className={`stagger relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-canvas ${
         desktop ? `${desktopWidth[desktop]} lg:min-h-0 lg:px-[clamp(16px,4vw,48px)] lg:pb-14` : ''
       } ${className}`}
     >
@@ -134,12 +135,37 @@ export function LimitBar({ percentLeft, className = 'w-[260px] gap-[5px]', segme
   return (
     <div role="img" aria-label={t.home.limitLeft(percentLeft)} className={`grid grid-cols-10 ${className}`}>
       {Array.from({ length: 10 }, (_, i) => (
-        <span
-          key={i}
-          className={`${segment} rounded-full ${i < full ? 'bg-lime' : i < full + half ? 'bg-lime-mid' : 'bg-track'}`}
-        />
+        <span key={i} className={`${segment} rounded-full bg-track`}>
+          {i < full + half && (
+            <span
+              className={`grow-x block size-full rounded-full ${i < full ? 'bg-lime' : 'bg-lime-mid'}`}
+              style={{ '--i': i } as CSSProperties}
+            />
+          )}
+        </span>
       ))}
     </div>
+  )
+}
+
+/** A USDC amount that counts up when it first shows. */
+export function CountUsdc({ amount }: { amount: bigint }) {
+  const { usdc } = useI18n()
+  return <span className="tabular-nums">{usdc(useCountUpUnits(amount))}</span>
+}
+
+/**
+ * Sliding background of a segmented control. Put it first inside a
+ * `relative` container whose options have equal widths, and give the
+ * options `relative`. `pad` and `gap` are the container's padding and gap.
+ */
+export function SlideThumb({ count, index, pad, gap, className = '' }: { count: number; index: number; pad: string; gap: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`slide-thumb ${className}`}
+      style={{ '--n': count, '--i': Math.max(0, index), '--pad': pad, '--gap': gap } as CSSProperties}
+    />
   )
 }
 

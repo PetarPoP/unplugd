@@ -80,6 +80,178 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * Motion. Spatial movement only runs with prefers-reduced-motion:
+ * no-preference; under `reduce` everything stays in its final state.
+ * Durations stay between 150 and 400 ms.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --stagger-step: 45ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes halo {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-lime) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 18px transparent;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* One element fades and rises in. */
+  .rise {
+    animation: rise 380ms var(--ease-out) backwards;
+  }
+
+  /* Children rise in one after another. Fixed bars (bottom nav, CTA) stay put. */
+  .stagger > :not(.fixed) {
+    animation: rise 380ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger-step));
+  }
+
+  /* Bars and segments fill from the start; set --i for a stagger. */
+  .grow-x {
+    transform-origin: left center;
+    animation: grow-x 400ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 30ms);
+  }
+  .grow-y {
+    transform-origin: center bottom;
+    animation: grow-y 400ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .pop {
+    animation: pop 320ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 25ms);
+  }
+
+  /* Status icons pop in, then pulse a halo three times (beats .stagger). */
+  .status-icon,
+  .stagger > .status-icon {
+    animation:
+      pop 400ms var(--ease-out) backwards,
+      halo 1.4s 400ms ease-out 3;
+  }
+
+  /* Press feedback on every control. */
+  :where(a, button) {
+    transition:
+      scale 150ms ease-out,
+      background-color 200ms ease-out,
+      color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  :where(a, button):not(:disabled):active {
+    scale: 0.96;
+  }
+}
+
+/* Browsers without sibling-index() rise all children together. */
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .stagger > :not(.fixed) {
+      animation-delay: calc((sibling-index() - 1) * var(--stagger-step));
+    }
+  }
+}
+
+@media (hover: hover) {
+  :where(a, button):not(:disabled):hover {
+    filter: brightness(1.04);
+  }
+}
+
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 3px;
+}
+
+/*
+ * Segmented control thumb (see SlideThumb in ui.tsx). --n options, --i is
+ * the selected one, --pad and --gap match the container's padding and gap.
+ */
+.slide-thumb {
+  position: absolute;
+  inset-block: var(--pad);
+  inset-inline-start: var(--pad);
+  width: calc((100% - 2 * var(--pad) - (var(--n) - 1) * var(--gap)) / var(--n));
+  translate: calc(var(--i) * (100% + var(--gap))) 0;
+  background: var(--color-lime);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate 260ms var(--ease-out);
+  }
+}
+
+/*
+ * Route changes and theme switches run as view transitions. The old page
+ * fades out quickly; the new page's content rises in with .stagger.
+ * Navigation bars and the active-tab indicator morph between pages.
+ */
+.nav-bar {
+  view-transition-name: nav-bar;
+}
+.top-bar {
+  view-transition-name: top-bar;
+}
+.nav-indicator {
+  view-transition-name: nav-indicator;
+}
+.nav-pill {
+  view-transition-name: nav-pill;
+}
+::view-transition-old(root) {
+  animation: fade-out 160ms ease-out both;
+}
+::view-transition-new(root) {
+  animation: fade-in 220ms ease-out both;
+}
+::view-transition-group(nav-indicator),
+::view-transition-group(nav-pill) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 input[type='number'] {
   appearance: textfield;
 }

@@ -22,7 +22,7 @@ function StatusLayout({
       desktop={withNav ? 'narrow' : undefined}
       className={`items-center justify-center gap-5 px-6 text-center ${withNav ? 'pb-[104px] lg:pt-24' : ''}`}
     >
-      <span className="flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
+      <span className="status-icon flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
         <PowerIcon size={30} />
       </span>
       <h1 className="m-0 font-display text-[34px] font-extrabold">{title}</h1>
