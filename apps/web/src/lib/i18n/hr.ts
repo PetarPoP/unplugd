@@ -132,6 +132,13 @@ const hr: Messages = {
     network: 'Mreža',
     about: 'O aplikaciji',
     version: 'Verzija',
+    app: 'Aplikacija',
+  },
+  install: {
+    button: 'Instaliraj aplikaciju',
+    installed: 'Instalirana na ovom uređaju',
+    ios: 'U Safariju dodirni Podijeli, pa Dodaj na početni zaslon.',
+    manual: 'Otvori izbornik preglednika i odaberi Instaliraj aplikaciju ili Dodaj na početni zaslon.',
   },
   notFound: {
     title: 'Stranica ne postoji',

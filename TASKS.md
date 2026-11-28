@@ -14,7 +14,7 @@ Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we
 Already done: web app setup and all design screens on mock data
 (T01, T03 and the static UI of T11–T19), multilingual support (en, hr),
 light / dark / system theme, settings, 404 and error screens, game
-modes list from config (T17).
+modes list from config (T17), PWA install and offline start (T04).
 
 ## Overview
 
@@ -23,7 +23,7 @@ modes list from config (T17).
 | T01 | ~~Set up TanStack Start app and pnpm workspace~~ (done) | `chore/web-setup` | P0 | — | Pop |
 | T02 | Set up Anchor workspace and an empty program | `chore/anchor-setup` | P0 | — | |
 | T03 | ~~Design tokens, fonts, layout with bottom navigation~~ (done) | `feat/design-system` | P0 | T01 | Pop |
-| T04 | PWA: manifest, icons, service worker, "Add to Home Screen" | `feat/pwa` | P0 | T01 | |
+| T04 | ~~PWA: manifest, icons, service worker, "Add to Home Screen"~~ (done) | `feat/pwa` | P0 | T01 | Pop |
 | T05 | Solana client and wallet connection | `feat/wallet` | P0 | T01 | |
 | T06 | Program: Pool, Challenge, join, vaults | `program/core` | P0 | T02 | |
 | T07 | Program: report_day, settle, refund, payout with voting | `program/settlement` | P0 | T06 | |

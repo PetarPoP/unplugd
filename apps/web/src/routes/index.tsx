@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ComponentType } from 'react'
+import { InstallButton } from '../components/InstallApp'
 import { LanguageSwitch } from '../components/PrefSwitches'
 import { LockIcon, PhoneOffIcon, PowerIcon, UsersIcon } from '../components/icons'
 import { Screen } from '../components/ui'
@@ -45,6 +46,7 @@ function Start() {
         >
           {t.start.cta}
         </Link>
+        <InstallButton quiet className="w-full" />
         {/* T05: wallet connection goes here */}
         <Link to="/home" className="text-sm font-medium text-ink-soft underline">
           {t.start.connect}

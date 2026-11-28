@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { InstallCard } from '../components/InstallApp'
 import { LanguageSwitch, ThemeSwitch } from '../components/PrefSwitches'
 import { BackButton, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
@@ -32,6 +33,11 @@ function Settings() {
       <section className="flex flex-col gap-2">
         <MonoLabel>{t.settings.theme}</MonoLabel>
         <ThemeSwitch />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <MonoLabel>{t.settings.app}</MonoLabel>
+        <InstallCard />
       </section>
 
       <section className="flex flex-col gap-2">
