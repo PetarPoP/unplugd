@@ -3,12 +3,12 @@ import { BottomNav } from '../components/BottomNav'
 import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
-import { Avatar, BalancePill, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
+import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
 import type { CSSProperties } from 'react'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Challenge, type Player, type Pool, useCrew, useMyChallenge, usePool } from '../lib/data'
-import { useCountUp, useCountUpUnits } from '../lib/motion'
+import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
+import { useCountUp } from '../lib/motion'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -164,14 +164,9 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
 }
 
 function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
+  const { t, usdc } = useI18n()
   const pool = usePool()
   if (!pool) return null
-  return <PoolLink pool={pool} showIcon={showIcon} />
-}
-
-function PoolLink({ pool, showIcon }: { pool: Pool; showIcon: boolean }) {
-  const { t, usdc } = useI18n()
-  const collected = useCountUpUnits(pool.collected)
   return (
     <Link to="/pool" className="flex min-h-16 items-center gap-3.5 rounded-[22px] bg-lime-soft px-[18px] text-ink">
       {showIcon && (
@@ -184,7 +179,7 @@ function PoolLink({ pool, showIcon }: { pool: Pool; showIcon: boolean }) {
         <span className="font-display text-xl font-bold">{pool.goalLabel}</span>
       </span>
       <span className="font-display text-xl font-bold">
-        {usdc(collected)}
+        <CountUsdc amount={pool.collected} />
         <span className="text-[15px] text-muted">
           {' '}
           / {usdc(pool.goal)}

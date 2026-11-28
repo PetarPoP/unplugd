@@ -56,7 +56,7 @@ commit sample data.
   `src/components/icons.tsx`, bottom navigation in `BottomNav.tsx`,
   switches in `PrefSwitches.tsx`.
 - **Motion**: CSS only, in `src/styles.css`. `Screen` staggers its
-  children in (`stagger`); use `rise`, `pop`, `grow-x` / `grow-y` (with
+  children in (`stagger`); use `pop`, `grow-x` / `grow-y` (with
   `--i` for a stagger) on single elements, `SlideThumb` for segmented
   controls, and `useCountUp` / `CountUsdc` (`src/lib/motion.ts`) for big
   numbers. Route changes and theme switches are view transitions.
