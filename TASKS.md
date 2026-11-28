@@ -51,7 +51,7 @@ tests (T07).
 | T06 | ~~Program: Pool, Challenge, join, vaults~~ (done) | `program/core` | P0 | T02 | punff |
 | T07 | ~~Program: report_day, settle, refund, payout with voting~~ (done) | `program/settlement` | P0 | T06 | punff |
 | T08 | ~~iOS SOT: screenshot check-in, AI reads the minutes~~ (dropped) | `feat/sot-source` | — | — | |
-| T09 | ~~Oracle server function (`report_day`)~~ (done) | `feat/oracle` | P0 | — | TPeran |
+| T09 | ~~Oracle endpoint for day reports~~ (done) | `feat/oracle` | P0 | — | TPeran |
 | T10 | Codama codegen and program hooks | `feat/program-client` | P0 | T05, T06 | |
 | T11 | ~~Start screen: real onboarding and wallet~~ (done) | `feat/screen-start` | P0 | T05 | Pop |
 | T12 | New SOT challenge: real transaction | `feat/screen-new-challenge` | P0 | T10 | |
@@ -124,12 +124,13 @@ passes as the whole day, and screenshots can be edited or reused).
 unplugd is Android only (AGENTS.md §6.5).
 
 ### T09 · Oracle endpoint (done)
-- `POST /api/sot/report` (`apps/web/src/routes/api.sot.report.ts`): a server route, not a server function, so the Android app has a stable URL. The comment at the top of the file is the response contract for T24.
-- Tied to the player without a database: the phone makes its own Ed25519 device key, the wallet signs `deviceLinkMessage` once, and every report carries that link and the device's signature of `dayReportMessage` (`apps/web/src/lib/oracle/messages.ts`). Checks in `apps/web/src/server/oracle/report.ts`, tests next to it.
-- Each verified report is logged (who, day, minutes). For now it answers 503, so the app keeps the day until T29.
+- `POST /api/sot/report` (`apps/web/src/routes/api.sot.report.ts`): a server route, not a server function, so the Android app has a stable URL. The response contract for T24 is at the top of `apps/web/src/server/oracle/endpoint.ts`.
+- Tied to the player without a database: the phone makes its own Ed25519 device key, the wallet signs `deviceLinkMessage` once, and every report carries that link and the device's signature of `dayReportMessage`, which names the wallet too (`apps/web/src/lib/oracle/messages.ts`). Checks in `apps/web/src/server/oracle/report.ts`, tests next to it.
+- Each verified report is logged (who, day, minutes). For now it answers 503 with `Retry-After`, so the app keeps the day until T29.
+- Known limits, fine for the devnet demo: a device link never expires and cannot be revoked, and the server cannot tell a phone from any other device key the player makes, so a player who wants to cheat can sign 0 minutes from a laptop. The TWA only makes the honest path automatic.
 
 ### T29 · Oracle: sign and send `report_day`
-- In `api.sot.report.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
+- In `src/server/oracle/endpoint.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
 - The program (T07) must reject what the server does not check: a signer that is not `challenge.oracle`, a user who is not a participant, a day that is not over yet, a day already reported. Map those errors to 400, RPC errors to 503.
 - The transaction is the record of the report from then on (an event with user, day, minutes helps T16).
 
@@ -177,7 +178,7 @@ and dark.
 - `apps/android/`: TWA generated with Bubblewrap, pointing at the deployed PWA; `/.well-known/assetlinks.json` served by the web app.
 - Kotlin: ask for "Usage access", compute SOT per local day from `UsageStatsManager.queryEvents()` as in AGENTS.md §6.5.
 - Send every finished day to the oracle and catch up on missed days; tell the page the minutes through TWA `postMessage` so Home can show them.
-- Oracle contract (T09): an Ed25519 device key in the app, linked once by the wallet signing `deviceLinkMessage` on the page; each report is `POST /api/sot/report` signed by the device key. Keep a day queued on 503, drop it on 400 / 401.
+- Oracle contract (T09): an Ed25519 device key in the app, linked once by the wallet signing `deviceLinkMessage` on the page; each report is `POST /api/sot/report` with `dayReportMessage` (wallet, challenge, day, minutes) signed by the device key. Keep a day queued on 503 and wait at least `Retry-After` seconds; drop it on 400 / 401.
 - If Usage access is revoked, show it in the app: days that are not reported count as over the limit (T07, `claim_refund`).
 - Signed, sideloaded APK, linked from the site and the install instructions.
 - Done when: on a real Android phone, the minutes match Digital Wellbeing within a few minutes and reach the oracle.

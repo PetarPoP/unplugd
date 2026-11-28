@@ -4,12 +4,14 @@
 //
 // 1. Device link, signed once by the player's wallet (Wallet Standard
 //    `signMessage`): "this phone's device key reports for my wallet".
-// 2. Day report, signed by the device key for every finished day.
+// 2. Day report, signed by the device key for every finished day. It names
+//    the wallet too, so a report cannot be reused for another wallet that
+//    linked the same device key.
 
 export function deviceLinkMessage(wallet: string, device: string): string {
   return `unplugd device link v1\nwallet: ${wallet}\ndevice: ${device}`
 }
 
-export function dayReportMessage(challenge: string, day: number, minutes: number): string {
-  return `unplugd day report v1\nchallenge: ${challenge}\nday: ${day}\nminutes: ${minutes}`
+export function dayReportMessage(wallet: string, challenge: string, day: number, minutes: number): string {
+  return `unplugd day report v1\nwallet: ${wallet}\nchallenge: ${challenge}\nday: ${day}\nminutes: ${minutes}`
 }
