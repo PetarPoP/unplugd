@@ -1,129 +1,136 @@
 # unplugd
 
-**Uloži. Odloži mobitel. Izađi s ekipom.**
+**Stake it. Put the phone down. Go out with your crew.**
 
-unplugd je web aplikacija (PWA) u kojoj uložiš novac kao obećanje da
-nećeš previše koristiti mobitel. Postaviš dnevni limit. Ako ga
-prekoračiš, dio tvog uloga ide u zajednički pool s prijateljima. Iz tog
-poola ekipa plaća izlet ili izlazak, na primjer vikend na Hvaru.
+unplugd is a web app (PWA) where you stake money as a promise not to
+overuse your phone. You set a daily limit. If you go over it, part of
+your stake goes into a shared pool with your friends. The crew uses the
+pool to pay for a trip or a night out, for example a weekend on Hvar.
 
-Tko se drži limita, dobije svoj novac natrag. Tko ne, časti ekipu.
+If you stay under the limit, you get your money back. If you don't,
+you're buying.
 
-## Kako radi (SOT mod)
+## How it works (SOT mode)
 
-SOT (*screen-on time*) je za sada jedini mod.
+SOT (*screen-on time*) is the only mode for now.
 
-1. Napraviš izazov: **dnevni limit** (npr. 3 h), **ulog** (npr. 50 USDC),
-   **trajanje** (npr. 14 dana) i **za što skupljate** (npr. "Vikend na Hvaru").
-2. Ulog se zaključa u escrowu na Solani. Igraš sam (**Solo**) ili
-   pozoveš ekipu linkom (**Ekipa**, npr. `unplugd.app/j/7KQ2-HVR`).
-3. Svaki dan se tvoje vrijeme na ekranu usporedi s limitom.
-   - Unutar limita: ništa se ne događa, niz raste.
-   - Preko limita: gubiš `ulog / broj dana` (50 / 14 = 3,57 USDC), i
-     taj iznos ide u pool.
-4. Na kraju izazova dobiješ natrag ono što nisi izgubio.
-5. Kad pool dosegne cilj, ekipa glasanjem odobri isplatu za izlazak.
+1. Create a challenge: a **daily limit** (e.g. 3 h), a **stake** (e.g.
+   50 USDC), a **duration** (e.g. 14 days) and **what you are saving
+   for** (e.g. "Weekend on Hvar").
+2. The stake is locked in escrow on Solana. Play alone (**Solo**) or
+   invite the crew with a link (**Crew**, e.g. `unplugd.app/j/7KQ2-HVR`).
+3. Every day your screen time is compared with the limit.
+   - Under the limit: nothing happens, your streak grows.
+   - Over the limit: you lose `stake / days` (50 / 14 = 3.57 USDC),
+     and that amount goes to the pool.
+4. At the end of the challenge you get back what you did not lose.
+5. When the pool reaches its goal, the crew votes to approve the payout
+   for the outing.
 
-Primjer iz dizajna: 4 igrača, 14 dana, pool je na 185 od 600 USDC.
-Marko je 6 dana bio preko limita i ubacio 64,30 USDC.
+Example from the design: 4 players, 14 days, the pool is at 185 of 600
+USDC. Marko was over the limit on 6 days and paid in 64.30 USDC.
 
-### Ekrani (vidi `design/`)
+### Screens (see `design/` and `apps/web`)
 
-Start · Početna (preostalo vrijeme danas, ekipa danas, pool) · Novi SOT
-izazov · Pool s prijateljima · Gamemodovi · Statistika · Izazovi
-prijatelja (1 na 1 dvoboj) · Desktop početna.
+Start · Home (time left today, crew today, pool) · New SOT challenge ·
+Pool · Game modes · Stats · Challenge a friend (1 on 1 duel) · Desktop
+home · Settings (language, theme).
 
-### Gamemodovi
+The app is multilingual (English and Croatian for now) and has light,
+dark and system themes.
 
-- **SOT** (aktivan): dnevni limit i ulog, solo ili ekipa.
-- **SOT dvoboj**: isti limit za oba igrača, 1 na 1, tko izgubi plaća u pool.
-- Još modova dolazi kasnije (u dizajnu su prazna mjesta).
+### Game modes
 
-## Zašto web3
+- **SOT** (active): daily limit and stake, solo or with the crew.
+- **SOT duel**: same limit for both players, 1 on 1, the loser pays
+  into the pool.
+- More modes later (the design has empty slots for them).
 
-- Novac ne drži aplikacija ni neka osoba, nego program na Solani
-  (escrow). Pravila isplate su javna i ista za sve.
-- Pool je zajednički račun ekipe. Isplata traži većinu glasova.
-- Solana ima niske naknade i brze transakcije, a USDC je stabilan, pa
-  ulog ne skače s cijenom kripta.
+## Why web3
 
-Za hackathon sve radi na **devnetu** s testnim USDC-om.
+- The money is not held by the app or by a person, but by a program on
+  Solana (escrow). The payout rules are public and the same for everyone.
+- The pool is the crew's shared account. A payout needs a majority vote.
+- Solana has low fees and fast transactions, and USDC is stable, so the
+  stake does not move with crypto prices.
 
-## Instalacija za korisnike
+For the hackathon everything runs on **devnet** with test USDC.
 
-unplugd nije u Play Storeu ni App Storeu. Instalira se kao **PWA**:
-otvori stranicu u browseru, pa "Dodaj na početni zaslon" (Chrome na
-Androidu, Safari na iOS-u).
+## Install (for users)
 
-## Arhitektura
+unplugd is not in the Play Store or the App Store. It installs as a
+**PWA**: open the site in the browser, then "Add to Home Screen"
+(Chrome on Android, Safari on iOS).
+
+## Architecture
 
 ```
  PWA (TanStack Start, React)
-   │  @solana/kit + Wallet Standard (Phantom, Solflare, MWA na Androidu)
+   │  @solana/kit + Wallet Standard (Phantom, Solflare, MWA on Android)
    ▼
  Solana devnet ── program `unplugd` (Anchor)
-   ▲               Pool, Challenge, Participant, vaultovi (PDA)
+   ▲               Pool, Challenge, Participant, vaults (PDA)
    │
- Server funkcije (TanStack Start)
-   └─ oracle: prima dnevni SOT, potpisuje `report_day`
+ Server functions (TanStack Start)
+   └─ oracle: receives the daily SOT, signs `report_day`
 ```
 
-Detalji o konvencijama su u [AGENTS.md](AGENTS.md), a zadaci u
+Conventions are in [AGENTS.md](AGENTS.md), tasks in
 [TASKS.md](TASKS.md).
 
-## Razvoj
+## Development
 
-Prije bilo čega instaliraj **loadout** (vidi AGENTS.md, §0). Svaki
-zadatak radi se na svojoj grani.
+Install the **loadout** first (see AGENTS.md, §0). Every task is done
+on its own branch.
 
 ```sh
 pnpm install
-pnpm dev            # web app
-anchor build        # program
-anchor test         # testovi programa
-pnpm codegen        # Codama klijent iz IDL-a
+pnpm dev            # web app on http://localhost:3000
+pnpm typecheck
+anchor build        # program (after T02)
+anchor test         # program tests (after T02)
+pnpm codegen        # Codama client from the IDL (after T10)
 ```
 
-(Skripte se dodaju kroz zadatke T01 i T02 u TASKS.md.)
+## Open questions and risks
 
-## Otvorena pitanja i rizici
+### 1. How do we get SOT? (biggest risk, not decided yet)
 
-### 1. Kako dobiti SOT? (najveći rizik, još nije odlučeno)
+A PWA **cannot** read screen time. The browser gives no access to
+Screen Time or Digital Wellbeing data on Android or iOS. Options:
 
-PWA **ne može** pročitati vrijeme na ekranu. Browser na Androidu ni na
-iOS-u ne daje pristup Screen Time ni Digital Wellbeing podacima. Mogućnosti:
-
-| Opcija | Kako | Prednosti | Mane |
+| Option | How | Pros | Cons |
 | --- | --- | --- | --- |
-| A. Screenshot | Korisnik svaki dan uploada screenshot Screen Time / Digital Wellbeing ekrana, AI vision izvuče minute | radi na oba OS-a, brzo za napraviti | može se lažirati, dosadno svaki dan |
-| B. Automatizacija | iOS Shortcuts ili Android MacroDroid / Tasker šalje webhook kad se mobitel otključa ili zaključa | skoro automatski | teško postaviti, korisnik je može ugasiti |
-| C. Companion APK | mala Android aplikacija (UsageStatsManager), sideload, ne Play Store | točni podaci | samo Android, više posla |
-| D. Ekipa potvrđuje | uz A, ekipa može osporiti nečiji dan | socijalni pritisak, jeftino | subjektivno |
+| A. Screenshot | The user uploads a screenshot of the Screen Time / Digital Wellbeing screen every day, AI vision reads the minutes | works on both OSes, quick to build | can be faked, tedious every day |
+| B. Automation | iOS Shortcuts or Android MacroDroid / Tasker sends a webhook when the phone is unlocked or locked | almost automatic | hard to set up, the user can turn it off |
+| C. Companion APK | a small Android app (UsageStatsManager), sideloaded, not Play Store | accurate data | Android only, more work |
+| D. Crew confirms | together with A, the crew can dispute someone's day | social pressure, cheap | subjective |
 
-Za demo je najrealnije **A + D**. Odluka se još dogovara (zadatak T08).
+For the demo, **A + D** is the most realistic. The decision is still
+open (task T08).
 
-Posljedica bilo koje opcije: podatak dolazi izvan lanca, pa backend
-(oracle) potpisuje rezultat. Sustav **nije trustless**: korisnik mora
-vjerovati oracleu. To treba reći na prezentaciji.
+Whatever we pick, the data comes from outside the chain, so the backend
+(oracle) signs the result. The system is **not trustless**: users must
+trust the oracle. We should say so in the presentation.
 
-### 2. Ostali rizici
+### 2. Other risks
 
-- **Varanje**: drugi mobitel, tablet, laptop. SOT mjeri samo jedan uređaj.
-- **Wallet na iOS-u**: Mobile Wallet Adapter radi samo na Androidu. Na
-  iOS-u PWA mora otvoriti Phantom / Solflare preko deep linka, što je
-  lošije iskustvo. Alternativa je embedded wallet (npr. Privy), ali to je
-  još jedna ovisnost.
-- **Prijatelji bez kripta**: trebaju wallet i USDC. Za devnet napraviti
-  jednostavan "dobij testni USDC" korak.
-- **Vremenske zone**: što je "dan"? Predlažemo lokalnu ponoć igrača
-  zapisanu pri izazovu.
-- **Pravno**: s pravim novcem ovo može izgledati kao klađenje ili
-  čuvanje tuđeg novca. Zato ostajemo na devnetu.
-- **Isplata poola**: tko dobiva novac za izlet? Prijedlog: većina članova
-  odobri adresu primatelja (organizatora).
-- **Prazan pool**: ako se svi drže limita, nema novca za izlet. To je
-  uspjeh, ne greška, ali UI to treba lijepo prikazati.
+- **Cheating**: a second phone, a tablet, a laptop. SOT measures only one device.
+- **Wallet on iOS**: Mobile Wallet Adapter works only on Android. On
+  iOS the PWA has to open Phantom / Solflare with a deep link, which is
+  a worse experience. An embedded wallet (e.g. Privy) is an
+  alternative, but it is one more dependency.
+- **Friends without crypto**: they need a wallet and USDC. On devnet,
+  add a simple "get test USDC" step.
+- **Time zones**: what is a "day"? We suggest the player's local
+  midnight, saved when the challenge starts.
+- **Legal**: with real money this can look like gambling or holding
+  other people's money. That is why we stay on devnet.
+- **Pool payout**: who receives the money for the trip? Proposal: a
+  majority of members approves the recipient address (the organizer).
+- **Empty pool**: if everyone stays under the limit, there is no money
+  for the trip. That is a success, not a bug, but the UI should show it nicely.
 
-## Licenca
+## License
 
 TBD.

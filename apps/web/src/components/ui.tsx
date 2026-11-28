@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import type { Tone } from '../lib/mock'
-import { formatUsdc } from '../lib/solana/amount'
+import { useI18n } from '../lib/i18n'
+import type { Player, Tone } from '../lib/mock'
 import { BackIcon, BoltIcon, FlameIcon } from './icons'
 
 const toneBg: Record<Tone, string> = {
@@ -11,10 +11,10 @@ const toneBg: Record<Tone, string> = {
   salmon: 'bg-salmon',
 }
 
-export function Avatar({ initial, tone, size = 38 }: { initial: string; tone: Tone; size?: number }) {
+export function Avatar({ initial, tone, size = 38, className = '' }: { initial: string; tone: Tone; size?: number; className?: string }) {
   return (
     <span
-      className={`${toneBg[tone]} flex shrink-0 items-center justify-center rounded-full font-semibold text-ink`}
+      className={`${toneBg[tone]} flex shrink-0 items-center justify-center rounded-full font-semibold text-on-accent ${className}`}
       style={{ width: size, height: size }}
     >
       {initial}
@@ -22,7 +22,7 @@ export function Avatar({ initial, tone, size = 38 }: { initial: string; tone: To
   )
 }
 
-/** Mobilni ekran: 390–430 px, centriran na većim ekranima */
+/** Mobile screen: 390–430 px wide, centered on larger screens */
 export function Screen({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div className={`relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-canvas ${className}`}>
@@ -40,9 +40,10 @@ export function MonoLabel({ children, className = '' }: { children: ReactNode; c
 }
 
 export function StreakPill({ days, className = 'h-9' }: { days: number; className?: string }) {
+  const { t } = useI18n()
   return (
     <span
-      aria-label={`Niz: ${days} dana`}
+      aria-label={t.pills.streak(days)}
       className={`flex items-center gap-[5px] rounded-full bg-card px-3.5 font-display text-xl font-bold text-danger ${className}`}
     >
       <FlameIcon size={16} />
@@ -52,35 +53,46 @@ export function StreakPill({ days, className = 'h-9' }: { days: number; classNam
 }
 
 export function BalancePill({ amount, className = 'h-9' }: { amount: bigint; className?: string }) {
+  const { t, usdc } = useI18n()
   return (
     <span
-      aria-label={`Ulog: ${formatUsdc(amount)} USDC`}
+      aria-label={t.pills.balance(usdc(amount))}
       className={`flex items-center rounded-full bg-card px-3.5 font-display text-xl font-bold text-green ${className}`}
     >
-      {formatUsdc(amount)}
+      {usdc(amount)}
       <span className="ml-1 text-[13px] text-muted">USDC</span>
     </span>
   )
 }
 
-export function BackButton({ to = '/home' }: { to?: string }) {
+export function IconLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      aria-label="Natrag"
+      aria-label={label}
       className="flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-ink"
     >
-      <BackIcon size={20} />
+      {children}
     </Link>
   )
 }
 
-export function ChallengeButton({ friendId, name }: { friendId: string; name: string }) {
+export function BackButton({ to = '/home' }: { to?: string }) {
+  const { t } = useI18n()
+  return (
+    <IconLink to={to} label={t.common.back}>
+      <BackIcon size={20} />
+    </IconLink>
+  )
+}
+
+export function DuelButton({ player }: { player: Player }) {
+  const { t } = useI18n()
   return (
     <Link
-      to="/izazovi/$friendId"
-      params={{ friendId }}
-      aria-label={`Izazovi ${name}`}
+      to="/duel/$friendId"
+      params={{ friendId: player.id }}
+      aria-label={t.duel.title(player)}
       className="flex size-11 shrink-0 items-center justify-center rounded-full bg-violet-soft text-violet"
     >
       <BoltIcon size={20} />
@@ -88,16 +100,13 @@ export function ChallengeButton({ friendId, name }: { friendId: string; name: st
   )
 }
 
-/** Ukupno 10 segmenata, popunjeno prema postotku */
+/** 10 segments, filled by the percentage left */
 export function LimitBar({ percentLeft, className = 'w-[260px] gap-[5px]', segment = 'h-3' }: { percentLeft: number; className?: string; segment?: string }) {
+  const { t } = useI18n()
   const full = Math.floor(percentLeft / 10)
   const half = percentLeft % 10 >= 5 ? 1 : 0
   return (
-    <div
-      role="img"
-      aria-label={`Preostalo ${percentLeft} posto dnevnog limita`}
-      className={`grid grid-cols-10 ${className}`}
-    >
+    <div role="img" aria-label={t.home.limitLeft(percentLeft)} className={`grid grid-cols-10 ${className}`}>
       {Array.from({ length: 10 }, (_, i) => (
         <span
           key={i}
@@ -145,5 +154,20 @@ export function NumberField({
       />
       <span className={`font-semibold text-muted ${unitClass}`}>{unit}</span>
     </label>
+  )
+}
+
+export function PrimaryCta({ to, children, tone = 'lime' }: { to: string; children: ReactNode; tone?: 'lime' | 'lavender' }) {
+  return (
+    <div className="fixed bottom-0 left-1/2 w-full max-w-[430px] -translate-x-1/2 bg-canvas px-5 pt-3 pb-[26px]">
+      <Link
+        to={to}
+        className={`flex min-h-[60px] items-center justify-center gap-2.5 rounded-full font-display text-[22px] font-extrabold text-on-accent ${
+          tone === 'lime' ? 'bg-lime' : 'bg-lavender'
+        }`}
+      >
+        {children}
+      </Link>
+    </div>
   )
 }

@@ -11,11 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HomeRouteImport } from './routes/home'
-import { Route as ModoviRouteImport } from './routes/modovi'
+import { Route as ModesRouteImport } from './routes/modes'
 import { Route as PoolRouteImport } from './routes/pool'
-import { Route as StatistikaRouteImport } from './routes/statistika'
-import { Route as IzazovNoviRouteImport } from './routes/izazov.novi'
-import { Route as IzazoviFriendIdRouteImport } from './routes/izazovi.$friendId'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StatsRouteImport } from './routes/stats'
+import { Route as ChallengeNewRouteImport } from './routes/challenge.new'
+import { Route as DuelFriendIdRouteImport } from './routes/duel.$friendId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -27,9 +28,9 @@ const HomeRoute = HomeRouteImport.update({
   path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ModoviRoute = ModoviRouteImport.update({
-  id: '/modovi',
-  path: '/modovi',
+const ModesRoute = ModesRouteImport.update({
+  id: '/modes',
+  path: '/modes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PoolRoute = PoolRouteImport.update({
@@ -37,88 +38,100 @@ const PoolRoute = PoolRouteImport.update({
   path: '/pool',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatistikaRoute = StatistikaRouteImport.update({
-  id: '/statistika',
-  path: '/statistika',
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IzazovNoviRoute = IzazovNoviRouteImport.update({
-  id: '/izazov/novi',
-  path: '/izazov/novi',
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IzazoviFriendIdRoute = IzazoviFriendIdRouteImport.update({
-  id: '/izazovi/$friendId',
-  path: '/izazovi/$friendId',
+const ChallengeNewRoute = ChallengeNewRouteImport.update({
+  id: '/challenge/new',
+  path: '/challenge/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DuelFriendIdRoute = DuelFriendIdRouteImport.update({
+  id: '/duel/$friendId',
+  path: '/duel/$friendId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
-  '/modovi': typeof ModoviRoute
+  '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
-  '/statistika': typeof StatistikaRoute
-  '/izazov/novi': typeof IzazovNoviRoute
-  '/izazovi/$friendId': typeof IzazoviFriendIdRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/challenge/new': typeof ChallengeNewRoute
+  '/duel/$friendId': typeof DuelFriendIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
-  '/modovi': typeof ModoviRoute
+  '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
-  '/statistika': typeof StatistikaRoute
-  '/izazov/novi': typeof IzazovNoviRoute
-  '/izazovi/$friendId': typeof IzazoviFriendIdRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/challenge/new': typeof ChallengeNewRoute
+  '/duel/$friendId': typeof DuelFriendIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
-  '/modovi': typeof ModoviRoute
+  '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
-  '/statistika': typeof StatistikaRoute
-  '/izazov/novi': typeof IzazovNoviRoute
-  '/izazovi/$friendId': typeof IzazoviFriendIdRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/challenge/new': typeof ChallengeNewRoute
+  '/duel/$friendId': typeof DuelFriendIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/home'
-    | '/modovi'
+    | '/modes'
     | '/pool'
-    | '/statistika'
-    | '/izazov/novi'
-    | '/izazovi/$friendId'
+    | '/settings'
+    | '/stats'
+    | '/challenge/new'
+    | '/duel/$friendId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/home'
-    | '/modovi'
+    | '/modes'
     | '/pool'
-    | '/statistika'
-    | '/izazov/novi'
-    | '/izazovi/$friendId'
+    | '/settings'
+    | '/stats'
+    | '/challenge/new'
+    | '/duel/$friendId'
   id:
     | '__root__'
     | '/'
     | '/home'
-    | '/modovi'
+    | '/modes'
     | '/pool'
-    | '/statistika'
-    | '/izazov/novi'
-    | '/izazovi/$friendId'
+    | '/settings'
+    | '/stats'
+    | '/challenge/new'
+    | '/duel/$friendId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HomeRoute: typeof HomeRoute
-  ModoviRoute: typeof ModoviRoute
+  ModesRoute: typeof ModesRoute
   PoolRoute: typeof PoolRoute
-  StatistikaRoute: typeof StatistikaRoute
-  IzazovNoviRoute: typeof IzazovNoviRoute
-  IzazoviFriendIdRoute: typeof IzazoviFriendIdRoute
+  SettingsRoute: typeof SettingsRoute
+  StatsRoute: typeof StatsRoute
+  ChallengeNewRoute: typeof ChallengeNewRoute
+  DuelFriendIdRoute: typeof DuelFriendIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -137,11 +150,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/modovi': {
-      id: '/modovi'
-      path: '/modovi'
-      fullPath: '/modovi'
-      preLoaderRoute: typeof ModoviRouteImport
+    '/modes': {
+      id: '/modes'
+      path: '/modes'
+      fullPath: '/modes'
+      preLoaderRoute: typeof ModesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pool': {
@@ -151,25 +164,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoolRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/statistika': {
-      id: '/statistika'
-      path: '/statistika'
-      fullPath: '/statistika'
-      preLoaderRoute: typeof StatistikaRouteImport
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/izazov/novi': {
-      id: '/izazov/novi'
-      path: '/izazov/novi'
-      fullPath: '/izazov/novi'
-      preLoaderRoute: typeof IzazovNoviRouteImport
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/izazovi/$friendId': {
-      id: '/izazovi/$friendId'
-      path: '/izazovi/$friendId'
-      fullPath: '/izazovi/$friendId'
-      preLoaderRoute: typeof IzazoviFriendIdRouteImport
+    '/challenge/new': {
+      id: '/challenge/new'
+      path: '/challenge/new'
+      fullPath: '/challenge/new'
+      preLoaderRoute: typeof ChallengeNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/duel/$friendId': {
+      id: '/duel/$friendId'
+      path: '/duel/$friendId'
+      fullPath: '/duel/$friendId'
+      preLoaderRoute: typeof DuelFriendIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -178,11 +198,12 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HomeRoute: HomeRoute,
-  ModoviRoute: ModoviRoute,
+  ModesRoute: ModesRoute,
   PoolRoute: PoolRoute,
-  StatistikaRoute: StatistikaRoute,
-  IzazovNoviRoute: IzazovNoviRoute,
-  IzazoviFriendIdRoute: IzazoviFriendIdRoute,
+  SettingsRoute: SettingsRoute,
+  StatsRoute: StatsRoute,
+  ChallengeNewRoute: ChallengeNewRoute,
+  DuelFriendIdRoute: DuelFriendIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

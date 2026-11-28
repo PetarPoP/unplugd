@@ -1,206 +1,251 @@
 # AGENTS.md — unplugd
 
-Pravila za sve koji rade na repou, i ljude i AI agente (Claude Code,
-Codex, Cursor...). Ako se nešto ovdje sukobi s tvojim navikama, vrijedi
-ovaj dokument. Ideja projekta je u [README.md](README.md), a zadaci u
-[TASKS.md](TASKS.md).
+Rules for everyone who works on this repo, people and AI agents (Claude
+Code, Codex, Cursor...). If something here conflicts with your habits,
+this document wins. The idea is in [README.md](README.md), the tasks are
+in [TASKS.md](TASKS.md).
 
 Repo: https://github.com/PetarPoP/unplugd
 
 ---
 
-## 0. Loadout je pravilo broj 1
+## 0. The loadout is rule number 1
 
-Svi rade **isključivo** s loadoutom. Bez njega se ne radi na ovom repou.
-Loadout postavlja pravila, skillove, hookove i helpere (`sec`, `vfy`,
-`pr-wait`, `cccc`) za Claude Code, i isključuje AI potpis u commitovima.
+Everyone works **only** with the loadout. No loadout, no work on this
+repo. The loadout sets the rules, skills, hooks and helpers (`sec`,
+`vfy`, `pr-wait`, `cccc`) for Claude Code, and turns off AI attribution
+in commits.
 
-| OS | Koji loadout | Instalacija |
+| OS | Which loadout | Install |
 | --- | --- | --- |
-| **Windows** | Popov loadout (Windows port, mapa `windows/`) | `powershell -ExecutionPolicy Bypass -File windows\install.ps1` iz mape loadouta |
-| **Linux** (i macOS) | obični loadout: https://github.com/omznc/loadout | `git clone --recurse-submodules --shallow-submodules https://github.com/omznc/loadout.git ~/loadout && ~/loadout/install.sh` |
+| **Windows** | Pop's loadout (Windows port, folder `windows/`) | `powershell -ExecutionPolicy Bypass -File windows\install.ps1` from the loadout folder |
+| **Linux** (and macOS) | the regular loadout: https://github.com/omznc/loadout | `git clone --recurse-submodules --shallow-submodules https://github.com/omznc/loadout.git ~/loadout && ~/loadout/install.sh` |
 
-- Windows port **nije** na GitHubu, nalazi se samo u Popovoj lokalnoj
-  kopiji. Uzmi ga od Pope (cijela mapa loadouta s `windows/`), pa
-  pokreni `install.ps1`. Zahtjevi: Python 3.8+, Git for Windows (Git
-  Bash), po želji `jq`, `gh`, `rg`, `psutil`.
-- Nakon instalacije otvori novu Claude Code sesiju i provjeri da se
-  učitao `~/.claude/CLAUDE.md` s import linijom loadouta.
-- Ažuriranje: `git -C ~/loadout pull` (na Windowsu nakon pulla ponovno
-  pokreni `install.ps1`).
-- Ne mijenjaj loadout pravila unutar ovog repoa. Ako nešto fali, dogovor
-  ide preko Pope i mijenja se u loadoutu, ne lokalno.
+- The Windows port is **not** on GitHub yet, it is only in Pop's local
+  copy. Get it from Pop (the whole loadout folder with `windows/`), then
+  run `install.ps1`. Requirements: Python 3.8+, Git for Windows (Git
+  Bash), optionally `jq`, `gh`, `rg`, `psutil`.
+- After installing, open a new Claude Code session and check that
+  `~/.claude/CLAUDE.md` has the loadout import line.
+- Update: `git -C ~/loadout pull` (on Windows, run `install.ps1` again
+  after the pull).
+- Do not change loadout rules inside this repo. If something is
+  missing, agree with Pop and change it in the loadout.
 
-Što loadout traži, ukratko (detalji su u njegovom `CLAUDE.md`):
-- bez atribucije Claudeu / Anthropicu bilo gdje,
-- staging datoteka po putanji (nikad `git add -A`, `git add .`, `git commit -a`),
-- prije nego je grana gotova: `deslop`, pa `pr-review`,
-- tajne samo preko `sec` (nikad u kodu, commitu ili poruci),
-- `cccc` za složenost nakon promjena koda,
-- `vfy` za typecheck, check i lint,
-- `modern-web-guidance` skill jednom po zadatku prije rada na UI-ju,
-- provjera stvarnog rezultata (pokreni app ili screenshot) prije nego kažeš da radi.
+What the loadout requires, in short (details in its `CLAUDE.md`):
+- no attribution to Claude / Anthropic anywhere,
+- stage files by path (never `git add -A`, `git add .`, `git commit -a`),
+- before a branch is done: `deslop`, then `pr-review`,
+- secrets only through `sec` (never in code, a commit or a message),
+- `cccc` for complexity after code changes,
+- `vfy` for typecheck, check and lint,
+- the `modern-web-guidance` skill once per task before UI work,
+- check the real result (run the app or take a screenshot) before you say it works.
 
-## 1. Git i grane
+## 1. Language
 
-- **Svaki zadatak ima svoju granu.** Jedan zadatak iz [TASKS.md](TASKS.md)
-  = jedna grana = jedan PR. Imena: `feat/<kratko>`, `fix/<kratko>`,
-  `chore/<kratko>`, `docs/<kratko>`, `program/<kratko>` (za Anchor program).
-  Ime grane je navedeno uz svaki zadatak u TASKS.md.
-- Radi **samo na lokalno pullanim granama**, u svom lokalnom klonu:
+- **Everything in the repo is in English**: code, comments, commit
+  messages, branch names, PR titles and descriptions, docs, route paths.
+- **The app is multilingual.** Every user-facing string goes through
+  i18n (see §5.3) and must exist in **every** supported language
+  (now `en` and `hr`). Never hardcode UI text in a component.
+
+## 2. Git and branches
+
+- **Every task gets its own branch.** One task from
+  [TASKS.md](TASKS.md) = one branch = one PR. Names: `feat/<short>`,
+  `fix/<short>`, `chore/<short>`, `docs/<short>`, `program/<short>`
+  (for the Anchor program). The branch name is listed next to each task.
+- Work **only on locally pulled branches**, in your own local clone:
   ```sh
   git switch main
   git pull --ff-only
-  git switch -c feat/ime-zadatka
+  git switch -c feat/task-name
   ```
-  Prije PR-a: `git fetch origin && git rebase origin/main`.
-- Ne pushaj iz cloud sesija (Claude Code na webu, cloud agenti, GitHub
-  Actions botovi i sl.). Push ide samo s tvog računala, s tvojim git
-  identitetom (`user.name`, `user.email`). Agent na tvom računalu smije
-  commitati, ali commit je tvoj.
-- **Bez AI potpisa**: nema `Co-Authored-By: Claude...`, nema
-  "Generated with Claude Code", nema linkova na AI sesije u commitovima,
-  PR-ovima, komentarima ni kodu. Loadout to već isključuje
-  (`attribution` je prazan), nemoj ga vraćati.
-- Commit poruke: conventional commits (`feat: ...`, `fix: ...`,
-  `chore: ...`), imperativ, do 50 znakova u naslovu, bez točke. U tijelu
-  objasni zašto.
-- U `main` se ne pusha direktno. Sve ide kroz PR, a merge radi netko
-  drugi iz ekipe ili Pop.
-- Ne prepisuj tuđu povijest (`push --force` samo na svoju granu, i to
-  `--force-with-lease`).
+  Before the PR: `git fetch origin && git rebase origin/main`.
+- Do not push from cloud sessions (Claude Code on the web, cloud agents,
+  GitHub Actions bots and similar). Push only from your own computer,
+  with your own git identity (`user.name`, `user.email`). An agent on
+  your computer may commit, but the commit is yours.
+- **No AI attribution, anywhere**: no `Co-Authored-By: Claude...`, no
+  "Generated with/by Claude Code", no links to AI sessions, no
+  attribution HTML comments, in commits, PR bodies, comments or code.
+  The loadout already turns this off (`attribution` is empty), do not
+  turn it back on. Some tools append a footer on their own: after you
+  write a PR body or comment, read it back and remove any footer.
+- Commit messages: conventional commits (`feat: ...`, `fix: ...`,
+  `chore: ...`), imperative, subject up to 50 characters, no period.
+  Explain why in the body.
+- Nobody pushes to `main` directly. Everything goes through a PR, and
+  someone else from the team or Pop merges it.
+- Do not rewrite other people's history (`push --force` only on your
+  own branch, and only `--force-with-lease`).
 
-## 2. Stack
+## 3. Stack
 
-| Dio | Izbor |
+| Part | Choice |
 | --- | --- |
-| Web app | **TanStack Start** (React 19, file-based routing, server funkcije), Vite |
-| Instalacija | **PWA** (manifest + service worker), bez Play Storea i App Storea |
-| Stil | Tailwind CSS v4, tokeni iz dizajna (vidi §5) |
+| Web app | **TanStack Start** (React 19, file-based routing, server functions), Vite |
+| Install | **PWA** (manifest + service worker), no Play Store or App Store |
+| Styling | Tailwind CSS v4, tokens from the design (see §6) |
+| i18n | own small typed dictionaries, `src/lib/i18n` (no library) |
 | Blockchain | **Solana devnet**, USDC (SPL token) |
 | On-chain program | **Anchor 1.1.x** (Rust) |
-| JS klijent | **`@solana/kit`** + generirani klijent (Codama) |
+| JS client | **`@solana/kit`** + generated client (Codama) |
 | Package manager | **pnpm** (workspace) |
-| Testovi | Vitest (web), LiteSVM / Anchor testovi (program), Surfpool za integraciju |
+| Tests | Vitest (web), LiteSVM / Anchor tests (program), Surfpool for integration |
 
-Ne uvodi novi framework, state library, UI kit ili package manager bez
-dogovora u PR-u ili s Popom.
+Do not add a new framework, state library, UI kit, i18n library or
+package manager without agreeing in a PR or with Pop.
 
-## 3. Struktura repoa
+## 4. Repo structure
 
 ```
 unplugd/
 ├── apps/web/              # TanStack Start PWA
-│   ├── src/routes/        # stranice (file-based routing)
+│   ├── src/routes/        # pages (file-based routing)
 │   ├── src/components/
-│   ├── src/lib/solana/    # client setup, hooks, formatiranje iznosa
-│   ├── src/generated/     # Codama klijent (NE uređivati ručno)
-│   └── src/server/        # server funkcije (oracle, SOT izvještaji)
+│   ├── src/lib/i18n/      # en.ts (source) + one file per language
+│   ├── src/lib/solana/    # client setup, hooks, amount formatting
+│   ├── src/generated/     # Codama client (do NOT edit by hand)
+│   └── src/server/        # server functions (prefs, oracle, SOT reports)
 ├── programs/unplugd/      # Anchor program
-├── tests/                 # testovi programa
-├── design/                # dizajn (HTML export)
+├── tests/                 # program tests
+├── design/                # design (HTML export)
 ├── Anchor.toml
 ├── pnpm-workspace.yaml
 ├── AGENTS.md  README.md  TASKS.md
 ```
 
-`package.json` u rootu i u `apps/web` mora imati skripte `typecheck`,
-`lint` i `check`, jer ih loadoutov `vfy` pokreće.
+`package.json` in the root and in `apps/web` must have the scripts
+`typecheck`, `lint` and `check`, because the loadout's `vfy` runs them.
 
-## 4. Solana konvencije (svi se drže ovoga)
+## 5. Web app conventions
 
-### 4.1 Mreža i novac
-- Radimo **samo na devnetu**. Nikad mainnet, nikad pravi novac.
-- Valuta je **USDC na devnetu**: mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`
-  (Circle devnet USDC, faucet: https://faucet.circle.com). Mint ide u
-  env (`VITE_USDC_MINT`), ne hardkodiraj ga po komponentama.
-- Iznosi su **uvijek `bigint` u baznim jedinicama** (USDC ima 6
-  decimala: `1 USDC = 1_000_000n`). Nikad `number` ni float za novac.
-  Pretvaranje za prikaz radi jedan helper u `src/lib/solana/amount.ts`
-  (prikaz u `hr-HR` formatu, npr. `42,86 USDC`).
-- RPC URL ide u env (`VITE_SOLANA_RPC_URL`). Za demo uzmi besplatni
-  devnet RPC (Helius, Triton ili sl.), jer javni `api.devnet.solana.com`
-  ima rate limit.
+### 5.1 Routes
+English paths: `/` (start), `/home`, `/challenge/new`, `/pool`,
+`/modes`, `/stats`, `/duel/$friendId`, `/settings`. The 404 and error
+screens are in `src/components/StatusScreens.tsx`.
 
-### 4.2 Frontend
-- JS klijent je **`@solana/kit`**. **Ne koristi `@solana/web3.js` v1**
-  (u maintenance modu je) i ne miješaj ga s kitom.
-- Instrukcije za tokene preko `@solana-program/token` i
+### 5.2 Theme (light / dark / system)
+- Colors are tokens in `src/styles.css`. Light values are in `@theme`,
+  dark overrides in `.dark`. Always use token utilities (`bg-canvas`,
+  `bg-card`, `text-ink`, `text-muted`, `bg-lime`...), never hex values,
+  so both themes work.
+- Text or icons on an accent fill (lime, lavender, avatars) use
+  `text-on-accent`, which stays dark in both themes.
+- The choice is saved in the `unplugd-theme` cookie. An inline script in
+  `__root.tsx` sets the `dark` class before first paint.
+- Check every new screen in both themes.
+
+### 5.3 i18n
+- `src/lib/i18n/en.ts` is the source dictionary. Its type (`Messages`)
+  forces every other language file (`hr.ts`) to have the same keys.
+- Use it with `const { t, usdc } = useI18n()` then `t.home.leftToday`.
+  Texts with numbers or names are functions: `t.home.daysLeft(8)`.
+- Adding a string: add the key to `en.ts`, then to every other
+  language. `tsc` fails if one is missing.
+- Adding a language: add the code to `locales` in `src/lib/prefs.ts`,
+  copy `en.ts` to `<code>.ts`, translate, register it in
+  `src/lib/i18n/index.tsx`, and add its separators in
+  `src/lib/solana/amount.ts`.
+- The language is saved in the `unplugd-locale` cookie. Without it, the
+  server picks it from the `Accept-Language` header, else English.
+- Amounts are always shown with `usdc(amount)` from `useI18n()` (it
+  uses the right decimal separator for the language).
+- User content (pool names, goals) is not translated.
+
+## 6. Solana conventions (everyone aligns on these)
+
+### 6.1 Network and money
+- **Devnet only.** Never mainnet, never real money.
+- The currency is **USDC on devnet**: mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`
+  (Circle devnet USDC, faucet: https://faucet.circle.com). The mint goes
+  in env (`VITE_USDC_MINT`), do not hardcode it in components.
+- Amounts are **always `bigint` in base units** (USDC has 6 decimals:
+  `1 USDC = 1_000_000n`). Never `number` or float for money. One helper
+  in `src/lib/solana/amount.ts` converts for display.
+- The RPC URL goes in env (`VITE_SOLANA_RPC_URL`). For the demo use a
+  free devnet RPC (Helius, Triton or similar), because the public
+  `api.devnet.solana.com` is rate limited.
+
+### 6.2 Frontend
+- The JS client is **`@solana/kit`**. **Do not use `@solana/web3.js` v1**
+  (it is in maintenance mode) and do not mix it with kit.
+- Token instructions through `@solana-program/token` and
   `@solana-program/system`.
-- Spajanje walleta preko **Wallet Standarda**: `@solana/react` +
-  `@solana/kit-plugin-wallet` + `@solana/kit-plugin-rpc`. Jedan klijent
+- Wallet connection through **Wallet Standard**: `@solana/react` +
+  `@solana/kit-plugin-wallet` + `@solana/kit-plugin-rpc`. One client
   (`createClient().use(walletSigner({ chain: 'solana:devnet' })).use(solanaRpc(...))`)
-  i jedan `ClientProvider` u root routeu. Ne radi vlastite wallet
-  contexte.
-- Hookovi za wallet dolaze iz `@solana/kit-plugin-wallet/react`
-  (`useWallets`, `useConnect`, `useConnectedWallet`, ...). Prije rada
-  provjeri trenutnu verziju u dokumentaciji:
+  and one `ClientProvider` in the root route. Do not build your own
+  wallet contexts.
+- Wallet hooks come from `@solana/kit-plugin-wallet/react`
+  (`useWallets`, `useConnect`, `useConnectedWallet`, ...). Check the
+  current version in the docs before you start:
   https://solana.com/docs/frontend/react-hooks
-- Mobitel:
-  - **Android (Chrome PWA)**: Mobile Wallet Adapter (paket
-    `@solana-mobile/wallet-standard-mobile`) registrira se kao Wallet
-    Standard wallet, pa radi kroz isti kod.
-  - **iOS (Safari PWA)**: MWA ne postoji. Koristi se otvaranje u in-app
-    browseru Phantoma / Solflarea (deep link). Ovo je poznato ograničenje
-    (vidi README, rizici).
-- Wallet i Solana kod rade samo na klijentu. U TanStack Startu ih ne
-  pokreći tijekom SSR-a (koristi `ClientOnly` ili lazy import).
-- Klijent za naš program se **generira Codamom** iz Anchor IDL-a u
-  `apps/web/src/generated/`. Ne uređuj ga ručno. Nakon promjene programa:
-  `anchor build`, pa `pnpm codegen`, i commitaj generirane datoteke u
-  istom PR-u.
+- Mobile:
+  - **Android (Chrome PWA)**: Mobile Wallet Adapter (package
+    `@solana-mobile/wallet-standard-mobile`) registers as a Wallet
+    Standard wallet, so it works through the same code.
+  - **iOS (Safari PWA)**: there is no MWA. Open the app in the Phantom /
+    Solflare in-app browser (deep link). Known limitation (see README,
+    risks).
+- Wallet and Solana code runs only on the client. In TanStack Start do
+  not run it during SSR (use `ClientOnly` or a lazy import).
+- The client for our program is **generated with Codama** from the
+  Anchor IDL into `apps/web/src/generated/`. Do not edit it by hand.
+  After a program change: `anchor build`, then `pnpm codegen`, and
+  commit the generated files in the same PR.
 
-### 4.3 On-chain program (Anchor)
-- Jedan program: `programs/unplugd`. Anchor **1.1.x**, `anchor-spl` s
-  `token_interface` i `transfer_checked`.
-- Program ID je u `Anchor.toml` i `declare_id!`. Mijenja ga samo task
-  za deploy, ne usput.
-- Svi računi su **PDA-ovi** s jasnim seedovima. Dogovoreni model:
+### 6.3 On-chain program (Anchor)
+- One program: `programs/unplugd`. Anchor **1.1.x**, `anchor-spl` with
+  `token_interface` and `transfer_checked`.
+- The program ID is in `Anchor.toml` and `declare_id!`. Only the deploy
+  task changes it.
+- All accounts are **PDAs** with clear seeds. The agreed model:
 
-| Račun | Seedovi | Što drži |
+| Account | Seeds | Holds |
 | --- | --- | --- |
-| `Pool` | `["pool", creator, pool_id]` | ime, cilj (npr. "Vikend na Hvaru", 600 USDC), članovi, prikupljeno |
-| `pool_vault` | `["pool_vault", pool]` | token račun s novcem poola |
-| `Challenge` | `["challenge", pool, challenge_id]` | mod (`Sot`), dnevni limit (min), ulog po igraču, broj dana, start, oracle, stanje |
-| `Participant` | `["participant", challenge, user]` | uloženo, izgubljeno, prijavljeni dani (bitmap) |
-| `stake_vault` | `["stake_vault", challenge]` | token račun s ulozima |
+| `Pool` | `["pool", creator, pool_id]` | name, goal (e.g. "Weekend on Hvar", 600 USDC), members, collected |
+| `pool_vault` | `["pool_vault", pool]` | token account with the pool money |
+| `Challenge` | `["challenge", pool, challenge_id]` | mode (`Sot`), daily limit (min), stake per player, number of days, start, oracle, state |
+| `Participant` | `["participant", challenge, user]` | staked, lost, reported days (bitmap) |
+| `stake_vault` | `["stake_vault", challenge]` | token account with the stakes |
 
-- Instrukcije: `create_pool`, `join_pool`, `create_challenge`,
-  `join_challenge` (uplata uloga), `report_day` (potpisuje oracle),
-  `settle` / `claim_refund` (nakon kraja), `propose_payout`,
-  `approve_payout` (većina članova), `execute_payout`.
-- Pravilo SOT moda: dnevni gubitak = `ulog / broj_dana`. Svaki dan
-  preko limita taj iznos ide iz `stake_vault` u `pool_vault`. Ostatak
-  igrač dobije natrag na kraju.
-- Nema `unwrap()` na korisničkim podacima. Koristi `require!` i vlastite
-  `#[error_code]` greške. Aritmetika samo s `checked_*`.
-- Svaka nova instrukcija dobije test (LiteSVM ili Anchor test) u istom PR-u.
+- Instructions: `create_pool`, `join_pool`, `create_challenge`,
+  `join_challenge` (pays the stake), `report_day` (signed by the
+  oracle), `settle` / `claim_refund` (after the end), `propose_payout`,
+  `approve_payout` (majority of members), `execute_payout`.
+- SOT mode rule: daily loss = `stake / number_of_days`. Every day over
+  the limit, that amount moves from `stake_vault` to `pool_vault`. The
+  player gets the rest back at the end.
+- No `unwrap()` on user data. Use `require!` and your own
+  `#[error_code]` errors. Arithmetic only with `checked_*`.
+- Every new instruction gets a test (LiteSVM or Anchor test) in the same PR.
 
-### 4.4 Oracle i tajne
-- `report_day` potpisuje **oracle keypair** backenda. Njegov ključ
-  (i deploy ključ programa) dohvaća se preko `sec get NAME`, nikad
-  nije u repou. `*.json` keypairovi su u `.gitignore`.
-- Oracle logika živi u `apps/web/src/server/` kao server funkcija.
+### 6.4 Oracle and secrets
+- `report_day` is signed by the backend **oracle keypair**. Its key
+  (and the program deploy key) comes from `sec get NAME`, never from
+  the repo. `*.json` keypairs are in `.gitignore`.
+- The oracle logic lives in `apps/web/src/server/` as a server function.
 
-## 5. Dizajn
+## 7. Design
 
-- Izvor istine: `design/unplugd — web3 app.html` (8 ekrana: Start,
-  Početna, Novi SOT izazov, Pool, Gamemodovi, Statistika, Izazovi
-  prijatelja, Desktop Početna). Mobile first, 390 px širina.
-- Fontovi: **Barlow Semi Condensed** (veliki brojevi i naslovi),
-  **Inter** (tekst), **JetBrains Mono** (labele, npr. `DAN 6 / 14`).
-- Boje (tokeni u Tailwind temi, ne hardkodirane po komponentama):
-  pozadina `#F4F2FB`, tekst `#23213A`, sekundarni tekst `#6B6880`,
-  limeta akcent `#C8F07A`, tamna zelena `#4E7A0F`, ljubičasta
-  `#6A55D8` / `#8C7FE0`, upozorenje (preko limita) `#B44D22`,
-  amber `#9A6500`.
-- Jezik sučelja je hrvatski.
+- Source of truth: `design/unplugd — web3 app.html` (8 screens: Start,
+  Home, New SOT challenge, Pool, Game modes, Stats, Challenge a friend,
+  Desktop home). The design is light only; the dark theme uses the
+  same structure with the dark tokens. Mobile first, 390 px wide.
+- Fonts: **Barlow Semi Condensed** (big numbers and headings),
+  **Inter** (text), **JetBrains Mono** (labels, e.g. `DAY 6 / 14`).
+- Colors: only through tokens (§5.2).
 
-## 6. Prije nego je zadatak gotov
+## 8. Before a task is done
 
-1. `vfy` prolazi (typecheck, lint, check).
-2. Testovi prolaze (`pnpm test`, `anchor test` ako si dirao program).
-3. `cccc` na promijenjenim datotekama.
-4. Provjeren stvarni rezultat (app pokrenut, screenshot na mobilnoj širini).
-5. `deslop`, pa `pr-review` (loadout skillovi).
-6. PR prema `main`, s opisom što i zašto, i linkom na zadatak iz TASKS.md.
+1. `vfy` passes (typecheck, lint, check).
+2. Tests pass (`pnpm test`, `anchor test` if you touched the program).
+3. `cccc` on the changed files.
+4. Real result checked (app running, screenshot at mobile width, in
+   light and dark, in every language).
+5. `deslop`, then `pr-review` (loadout skills).
+6. PR to `main`, with what and why, and a link to the task in TASKS.md.
+   No AI attribution in it (read it back after creating it).
