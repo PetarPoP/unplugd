@@ -1,0 +1,52 @@
+plugins {
+  alias(libs.plugins.android.application)
+}
+
+val siteUrl = providers.gradleProperty("unplugd.siteUrl").get().trimEnd('/')
+
+android {
+  namespace = "app.unplugd"
+  compileSdk = 36
+  defaultConfig {
+    applicationId = "app.unplugd"
+    minSdk = 28
+    targetSdk = 36
+    versionCode = 1
+    versionName = "0.1.0"
+    buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
+    manifestPlaceholders["siteUrl"] = siteUrl
+    // The site this app may open full screen; the site's assetlinks.json must list this app back (T21).
+    resValue(
+      "string",
+      "asset_statements",
+      """[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"$siteUrl"}}]""",
+    )
+  }
+
+  buildTypes {
+    release {
+      isMinifyEnabled = false
+    }
+  }
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+  buildFeatures {
+    buildConfig = true
+    resValues = true
+  }
+}
+
+kotlin {
+  jvmToolchain(17)
+}
+
+dependencies {
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidbrowserhelper)
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.bouncycastle)
+
+  testImplementation(libs.junit)
+}
