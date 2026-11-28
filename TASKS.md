@@ -133,6 +133,7 @@ unplugd is Android only (AGENTS.md §6.5).
 
 ### T29 · Oracle: sign and send `report_day`
 - In `src/server/oracle/endpoint.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
+- The oracle key exists: `sec get unplugd-oracle` (a Solana keypair JSON byte array), address `B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu` (`VITE_ORACLE_ADDRESS`). It pays the fee of each `report_day`, so it needs some devnet SOL.
 - The program (T07) must reject what the server does not check: a signer that is not `challenge.oracle`, a user who is not a participant, a day that is not over yet, a day already reported. Map those errors to 400, RPC errors to 503.
 - The transaction is the record of the report from then on: every `report_day` emits `DayReported { challenge, user, day, minutes, over_limit, loss }` (T30), which T16 can read for the minutes per day.
 
@@ -152,6 +153,7 @@ connected to the unplugd program yet" screen. The loading, empty and
 error states are in place. What is left per screen: the actions that need a transaction or a new hook,
 and a check on real devnet data. Screenshot at 390 px in the PR, light
 and dark.
+- T12 passes `VITE_ORACLE_ADDRESS` as `oracle` to `create_challenge`, so the server (T29) can report the days.
 - T13 brings back the streak and balance pills in `DesktopHeader`
   (T27 removed them, because the header is shared with screens that
   must work without data).
