@@ -80,11 +80,16 @@ Conventions are in [AGENTS.md](AGENTS.md), tasks in
 
 ## Development
 
-Install the **loadout** first (see AGENTS.md, §0). Every task is done
-on its own branch.
+Install the **loadout** first (AGENTS.md §0):
+`powershell -ExecutionPolicy Bypass -File tools\loadout\setup.ps1` on
+Windows, `tools/loadout/setup.sh` on Linux and macOS.
+
+Every task is done on its own branch. Start one with `pnpm task T05`
+(it stops if someone else already took it).
 
 ```sh
 pnpm install
+pnpm task           # list tasks and who is on them
 pnpm dev            # web app on http://localhost:3000
 pnpm typecheck
 anchor build        # program (after T02)

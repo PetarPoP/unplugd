@@ -1,8 +1,9 @@
 # Tasks
 
-Every task = one branch = one PR (see [AGENTS.md](AGENTS.md)). When
-you take a task, put your name in the **Who** column (through a small
-PR or by agreeing in the group), so two people do not work on the same thing.
+Every task = one branch = one PR (see [AGENTS.md](AGENTS.md)).
+Start a task with `pnpm task T05`: it checks that nobody has the
+task's branch yet, then creates and pushes it, so two people never work
+on the same thing. `pnpm task` lists which tasks are free.
 
 Labels: **P0** = needed for the demo, **P1** = very nice to have, **P2** = if we have time.
 
