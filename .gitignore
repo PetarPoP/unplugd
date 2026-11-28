@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.output/
+.vinxi/
+.tanstack/
+.env
+.env.*
+!.env.example
+target/
+.anchor/
+test-ledger/
+*-keypair.json
+id.json
+.DS_Store
+__pycache__/
