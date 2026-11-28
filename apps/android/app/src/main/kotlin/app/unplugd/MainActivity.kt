@@ -55,20 +55,22 @@ class MainActivity : Activity() {
     val uri = intent?.data ?: return
     if (uri.scheme != "unplugd") return
     when (uri.host) {
-      "link" -> {
-        val wallet = uri.getQueryParameter("wallet")
-        val signature = uri.getQueryParameter("signature")
-        if (wallet != null && signature != null) store.link = wallet to signature
-      }
-      "challenge" -> {
-        val address = uri.getQueryParameter("address")
-        val start = uri.getQueryParameter("start")?.toLongOrNull()
-        val days = uri.getQueryParameter("days")?.toIntOrNull()
-        if (address != null && start != null && days != null && days in 1..64) {
-          store.track(TrackedChallenge(address, start, days))
-        }
-      }
+      "link" -> linkFrom(uri)?.let { store.link = it }
+      "challenge" -> challengeFrom(uri)?.let { store.track(it) }
     }
+  }
+
+  private fun linkFrom(uri: Uri): Pair<String, String>? {
+    val wallet = uri.getQueryParameter("wallet") ?: return null
+    val signature = uri.getQueryParameter("signature") ?: return null
+    return wallet to signature
+  }
+
+  private fun challengeFrom(uri: Uri): TrackedChallenge? {
+    val address = uri.getQueryParameter("address") ?: return null
+    val start = uri.getQueryParameter("start")?.toLongOrNull() ?: return null
+    val days = uri.getQueryParameter("days")?.toIntOrNull()?.takeIf { it in 1..64 } ?: return null
+    return TrackedChallenge(address, start, days)
   }
 
   private fun openWebApp() {

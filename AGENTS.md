@@ -295,15 +295,21 @@ check-in (see README, "Where SOT comes from").
   - Kotlin reads `UsageStatsManager.queryEvents()`. The user grants
     "Usage access" (`PACKAGE_USAGE_STATS`) once, in system settings.
   - SOT = time apps are in the foreground (`ACTIVITY_RESUMED` /
-    `ACTIVITY_PAUSED`) between the player's local midnights, without
+    `ACTIVITY_PAUSED`) within a challenge day (day `d` runs from
+    `start + d days` to `start + (d + 1) days`, as in the program), without
     the launcher, System UI and unplugd itself, and without time behind
     the lock screen (`KEYGUARD_SHOWN` / `KEYGUARD_HIDDEN`). Do not use
     `queryUsageStats(INTERVAL_DAILY)`: its buckets do not follow
     midnight.
   - Android keeps the events only for a few days, so the app sends
     every finished day and catches up on missed days.
-  - The page and the wrapper talk through TWA `postMessage`
-    (Chrome 115+).
+  - The page talks to the wrapper through deep links:
+    `unplugd://link` (the wallet's device-link signature) and
+    `unplugd://challenge` (a challenge to report). The wrapper opens the
+    page at `/link-device?device=…` until it is linked. Details in
+    `apps/android/README.md`.
+  - The app opens straight into the web app (Chrome when installed); its
+    only native screen asks for Usage access.
 
 ## 7. Design
 
