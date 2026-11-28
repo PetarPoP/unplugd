@@ -98,8 +98,11 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
 - Commit messages: conventional commits (`feat: ...`, `fix: ...`,
   `chore: ...`), imperative, subject up to 50 characters, no period.
   Explain why in the body.
-- Nobody pushes to `main` directly. Everything goes through a PR, and
-  someone else from the team or Pop merges it.
+- Nobody pushes to `main` directly. Everything goes through a PR.
+- **The author merges their own PR** (or their agent does) once every
+  step of §8 is done: `vfy` and `pnpm build` pass, TASKS.md is updated
+  and the PR body is clean. No approval from Pop or anyone else is
+  needed. Use a merge commit, then pull `main` before the next task.
 - Do not rewrite other people's history (`push --force` only on your
   own branch, and only `--force-with-lease`).
 
@@ -308,3 +311,4 @@ Decided with Pop:
    Who, "Already done" line updated, new or changed tasks added (§2).
 7. PR to `main`, with what and why, and a link to the task in TASKS.md.
    No AI attribution in it (read it back after creating it).
+8. Merge it yourself (§2). Nobody else has to approve it.
