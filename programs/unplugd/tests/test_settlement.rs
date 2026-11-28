@@ -4,7 +4,13 @@
 
 mod common;
 
-use {common::*, litesvm_token::MintTo};
+use {
+    anchor_lang::{AnchorDeserialize, Discriminator},
+    base64::{prelude::BASE64_STANDARD, Engine},
+    common::*,
+    litesvm::types::TransactionMetadata,
+    litesvm_token::MintTo,
+};
 
 /// 50 USDC over 14 days.
 const DAILY_LOSS: u64 = 50 * USDC / 14;
@@ -99,6 +105,27 @@ fn report_day_checks_the_oracle_and_the_day() {
     assert_err(g.report(0, 500), UnplugdError::DayAlreadyReported);
     assert_err(g.report(1, 10), UnplugdError::DayNotOver);
     assert_err(g.report(14, 10), UnplugdError::DayOutOfRange);
+}
+
+/// The `DayReported` event from a transaction's logs.
+fn day_reported(meta: &TransactionMetadata) -> DayReported {
+    let data = meta.logs.iter().find_map(|l| l.strip_prefix("Program data: ")).expect("event in the logs");
+    let bytes = BASE64_STANDARD.decode(data).unwrap();
+    assert_eq!(&bytes[..8], DayReported::DISCRIMINATOR);
+    DayReported::try_from_slice(&bytes[8..]).unwrap()
+}
+
+#[test]
+fn report_day_emits_the_minutes_of_the_day() {
+    let mut g = game();
+    warp(&mut g.env.svm, 2 * DAY);
+
+    let under = day_reported(&g.report(0, 95).unwrap());
+    assert_eq!((under.challenge, under.user), (g.challenge, g.env.creator.pubkey()));
+    assert_eq!((under.day, under.minutes, under.over_limit, under.loss), (0, 95, false, 0));
+
+    let over = day_reported(&g.report(1, 250).unwrap());
+    assert_eq!((over.day, over.minutes, over.over_limit, over.loss), (1, 250, true, DAILY_LOSS));
 }
 
 #[test]

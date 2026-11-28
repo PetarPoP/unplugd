@@ -940,6 +940,21 @@
       ]
     }
   ],
+  "events": [
+    {
+      "name": "DayReported",
+      "discriminator": [
+        187,
+        230,
+        147,
+        68,
+        72,
+        149,
+        62,
+        94
+      ]
+    }
+  ],
   "errors": [
     {
       "code": 6000,
@@ -1198,6 +1213,45 @@
           {
             "name": "oracle",
             "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DayReported",
+      "docs": [
+        "Emitted by every `report_day`, so the minutes of each day stay readable",
+        "from the transaction history (the accounts only keep the over / under bits)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "challenge",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "day",
+            "type": "u16"
+          },
+          {
+            "name": "minutes",
+            "type": "u16"
+          },
+          {
+            "name": "over_limit",
+            "type": "bool"
+          },
+          {
+            "name": "loss",
+            "docs": [
+              "Base units moved to the pool; 0 under the limit."
+            ],
+            "type": "u64"
           }
         ]
       }

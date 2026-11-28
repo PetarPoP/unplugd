@@ -37,7 +37,8 @@ users skip it (T11), oracle endpoint `POST /api/sot/report` that checks
 the wallet's device link and the device's signature on each day report,
 then logs it; sending `report_day` follows in T29 (T09), the rest of the
 program: `report_day`, `settle`, `claim_refund` and payout voting, with
-tests (T07).
+tests (T07), `DayReported` event (user, day, minutes, loss) on every
+report (T30).
 
 ## Overview
 
@@ -72,6 +73,7 @@ tests (T07).
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 | T29 | Oracle: sign and send `report_day` | `feat/oracle-send` | P0 | T07, T09, T10 | |
+| T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -131,7 +133,7 @@ unplugd is Android only (AGENTS.md §6.5).
 ### T29 · Oracle: sign and send `report_day`
 - In `api.sot.report.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
 - The program (T07) must reject what the server does not check: a signer that is not `challenge.oracle`, a user who is not a participant, a day that is not over yet, a day already reported. Map those errors to 400, RPC errors to 503.
-- The transaction is the record of the report from then on (an event with user, day, minutes helps T16).
+- The transaction is the record of the report from then on: every `report_day` emits `DayReported { challenge, user, day, minutes, over_limit, loss }` (T30), which T16 can read for the minutes per day.
 
 ### T10 · Codama codegen and hooks
 - `pnpm codegen`: IDL → `apps/web/src/generated/`.
