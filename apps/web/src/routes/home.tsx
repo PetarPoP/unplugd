@@ -4,7 +4,8 @@ import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
-import type { CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
+import { tellAppAboutChallenge } from '../lib/androidApp'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
@@ -21,6 +22,11 @@ const daysLeft = (c: Challenge) => c.days - c.day
 
 function Home() {
   const challenge = useMyChallenge()
+  // The creator never passes /j/<code>; tell the Android app here (once per challenge).
+  const code = challenge?.inviteCode
+  useEffect(() => {
+    if (code) tellAppAboutChallenge(code)
+  }, [code])
   if (!challenge) return <EmptyState kind="challenge" />
   return (
     <>

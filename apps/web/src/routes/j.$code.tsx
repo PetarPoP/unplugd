@@ -7,6 +7,7 @@ import { Avatar, CountUsdc, MonoLabel, PrimaryCta, Screen } from '../components/
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Invite, isNotConnected, useInvite, useJoinChallenge, useWallet } from '../lib/data'
+import { tellAppAboutChallenge } from '../lib/androidApp'
 import { forgetInvite, rememberInvite } from '../lib/invite'
 
 // Opening /j/<code> joins the crew's challenge with no extra clicks in the
@@ -101,6 +102,9 @@ function JoinStep({ code, invite }: { code: string; invite: Invite }) {
     try {
       await join(code)
       forgetInvite()
+      // The invite code is the challenge's address; inside the Android app this
+      // starts its reporting and reopens the page.
+      tellAppAboutChallenge(code)
       await navigate({ to: '/home' })
     } catch (e) {
       const reason = isNotConnected(e) ? t.error.notConnected : e instanceof Error ? e.message : String(e)

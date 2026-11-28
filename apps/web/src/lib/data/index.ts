@@ -19,7 +19,7 @@ import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, W
 
 export type * from './types'
 export { isNotConnected, NotConnectedError } from './errors'
-export { shortAddress, useBalances, useWallet } from '../solana/wallet'
+export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
 /** The connected wallet, once its silent reconnect has settled (suspends until then). */

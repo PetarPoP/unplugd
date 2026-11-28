@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HomeRouteImport } from './routes/home'
+import { Route as LinkDeviceRouteImport } from './routes/link-device'
 import { Route as ModesRouteImport } from './routes/modes'
 import { Route as PoolRouteImport } from './routes/pool'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -28,6 +29,11 @@ const IndexRoute = IndexRouteImport.update({
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkDeviceRoute = LinkDeviceRouteImport.update({
+  id: '/link-device',
+  path: '/link-device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ModesRoute = ModesRouteImport.update({
@@ -74,6 +80,7 @@ const ApiSotReportRoute = ApiSotReportRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
+  '/link-device': typeof LinkDeviceRoute
   '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
   '/settings': typeof SettingsRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
+  '/link-device': typeof LinkDeviceRoute
   '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
   '/settings': typeof SettingsRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/home': typeof HomeRoute
+  '/link-device': typeof LinkDeviceRoute
   '/modes': typeof ModesRoute
   '/pool': typeof PoolRoute
   '/settings': typeof SettingsRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/home'
+    | '/link-device'
     | '/modes'
     | '/pool'
     | '/settings'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/home'
+    | '/link-device'
     | '/modes'
     | '/pool'
     | '/settings'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/home'
+    | '/link-device'
     | '/modes'
     | '/pool'
     | '/settings'
@@ -150,6 +162,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HomeRoute: typeof HomeRoute
+  LinkDeviceRoute: typeof LinkDeviceRoute
   ModesRoute: typeof ModesRoute
   PoolRoute: typeof PoolRoute
   SettingsRoute: typeof SettingsRoute
@@ -174,6 +187,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof HomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link-device': {
+      id: '/link-device'
+      path: '/link-device'
+      fullPath: '/link-device'
+      preLoaderRoute: typeof LinkDeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/modes': {
@@ -238,6 +258,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HomeRoute: HomeRoute,
+  LinkDeviceRoute: LinkDeviceRoute,
   ModesRoute: ModesRoute,
   PoolRoute: PoolRoute,
   SettingsRoute: SettingsRoute,
