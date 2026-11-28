@@ -9,6 +9,26 @@ pnpm install
 pnpm dev        # http://localhost:3000 (also on the network, for a phone)
 ```
 
+### Testing on a phone
+
+`pnpm dev` works on a phone on the same Wi-Fi (`http://<your-ip>:3000`),
+but without the service worker, and a phone only installs a PWA over
+HTTPS. To test install and offline:
+
+```sh
+pnpm build
+pnpm preview                                         # http://localhost:4173
+npx cloudflared tunnel --url http://localhost:4173   # prints an https://….trycloudflare.com link
+```
+
+Open the link on the phone. Android Chrome shows "Install app" (also in
+Settings → App); on iOS use Safari → Share → Add to Home Screen. ngrok
+works too (`ngrok http 4173`). On a computer, Chrome shows the install
+icon in the address bar at http://localhost:4173.
+
+To see the loading, empty and error states, temporarily change a hook
+in `src/lib/data/index.ts` (e.g. `useMyChallenge` returns `null`).
+
 | Route | Screen |
 | --- | --- |
 | `/` | Start |
