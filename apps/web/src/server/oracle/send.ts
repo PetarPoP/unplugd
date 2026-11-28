@@ -47,8 +47,12 @@ const CONFIRM_POLL_MS = 1_000
 const programErrors = new Map(idl.errors.map((e) => [e.code, e.name]))
 /** Anchor's own error for a missing account, e.g. a user who never joined (no Participant). */
 const ANCHOR_ACCOUNT_NOT_INITIALIZED = 3012
-/** Program errors that stop being true once time passes. */
-const NOT_YET = new Set(['DayNotOver'])
+/**
+ * The only program errors that are final for a day. Anything else (DayNotOver,
+ * or an Anchor error after a program upgrade the web app has not caught up
+ * with) is retried, so a server-side bug never makes players lose days.
+ */
+const FINAL = new Set(['DayOutOfRange', 'DayAlreadyReported', 'ChallengeSettled', 'NotOracle', 'not-a-participant'])
 
 let oracle: Promise<KeyPairSigner> | undefined
 
@@ -83,7 +87,7 @@ export function programErrorName(error: unknown): string | null {
 
 function failure(error: unknown): SendResult {
   const name = programErrorName(error)
-  if (name && !NOT_YET.has(name)) return { ok: false, reason: 'rejected', error: name }
+  if (name && FINAL.has(name)) return { ok: false, reason: 'rejected', error: name }
   return { ok: false, reason: 'unavailable', error: name ?? String(error) }
 }
 

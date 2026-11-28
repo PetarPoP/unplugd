@@ -145,6 +145,14 @@ describe('sendReportDay', () => {
     expect(result).toEqual({ ok: false, reason: 'unavailable', error: 'oracle-misconfigured' })
   })
 
+  it('retries an error that is not known to be final, e.g. after a program upgrade', async () => {
+    const { start, day } = finishedDay(NOW_S - 2 * DAY_S)
+    const status = { confirmationStatus: 'confirmed', err: { InstructionError: [0, { Custom: 3005 }] } }
+    const rpc = fakeRpc({ challenge: challengeData(start, oracle.address), status })
+    const result = await sendReportDay(report(day), { rpc, signer: oracle, oracleAddress: oracle.address, now })
+    expect(result).toMatchObject({ ok: false, reason: 'unavailable' })
+  })
+
   it('names a program error that comes back after sending', async () => {
     const { start, day } = finishedDay(NOW_S - 2 * DAY_S)
     const status = { confirmationStatus: 'confirmed', err: { InstructionError: [0, { Custom: 6014 }] } }
