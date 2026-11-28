@@ -11,6 +11,20 @@ pnpm install
 pnpm dev        # http://localhost:3000 (also on the network, for a phone)
 ```
 
+### Oracle (`POST /api/sot/report`)
+
+The server signs `report_day` with the oracle key, which only lives in
+`sec`. Without it, every report answers 503 and the phone keeps the day:
+
+```sh
+ORACLE_SECRET_KEY="$(sec get unplugd-oracle)" pnpm dev
+```
+
+The oracle (`B73t98zU…EjEWdPu`) pays each `report_day` fee, so it needs
+some devnet SOL. Answers: 200 `{ signature }` once confirmed, 400 when
+the program rejects the day (e.g. `DayNotOver`, `DayAlreadyReported`,
+`not-a-participant`), 503 when the RPC or the key fails.
+
 ### Testing on a phone
 
 `pnpm dev` works on a phone on the same Wi-Fi (`http://<your-ip>:3000`),

@@ -40,7 +40,8 @@ program: `report_day`, `settle`, `claim_refund` and payout voting, with
 tests (T07), `DayReported` event (user, day, minutes, loss) on every
 report (T30), Android app in `apps/android/`: opens the PWA (TWA), reads
 screen time from `UsageStatsManager` and sends each finished day to the
-oracle, checked on a real phone (T24).
+oracle, checked on a real phone (T24), the oracle signs and sends
+`report_day` for each verified report (T29).
 
 ## Overview
 
@@ -74,7 +75,7 @@ oracle, checked on a real phone (T24).
 | T26 | ~~Check wallet connection on real devices~~ (dropped) | `chore/wallet-devices` | — | — | |
 | T27 | ~~Remove mock data, show an error until Solana is connected~~ (done) | `feat/no-mock-data` | P0 | T23 | Pop |
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
-| T29 | Oracle: sign and send `report_day` | `feat/oracle-send` | P0 | T07, T09, T10 | |
+| T29 | ~~Oracle: sign and send `report_day`~~ (done) | `feat/oracle-send` | P0 | T07, T09, T10 | punff |
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
 | T31 | Link the phone from the web app (`/link-device`, deep links) | `feat/link-device` | P0 | T24 | |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
@@ -135,10 +136,12 @@ unplugd is Android only (AGENTS.md §6.5).
 - Each verified report is logged (who, day, minutes). For now it answers 503 with `Retry-After`, so the app keeps the day until T29.
 - Known limits, fine for the devnet demo: a device link never expires and cannot be revoked, and the server cannot tell a phone from any other device key the player makes, so a player who wants to cheat can sign 0 minutes from a laptop. The TWA only makes the honest path automatic.
 
-### T29 · Oracle: sign and send `report_day`
-- In `src/server/oracle/endpoint.ts`, after the checks: build `report_day` with the generated client (T10) and sign it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`). Answer 200 with the signature.
-- The oracle key exists: `sec get unplugd-oracle` (a Solana keypair JSON byte array), address `B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu` (`VITE_ORACLE_ADDRESS`). It pays the fee of each `report_day`, so it needs some devnet SOL.
-- The program (T07) must reject what the server does not check: a signer that is not `challenge.oracle`, a user who is not a participant, a day that is not over yet, a day already reported. Map those errors to 400, RPC errors to 503.
+### T29 · Oracle: sign and send `report_day` (done)
+- `src/server/oracle/send.ts`: reads the challenge and its pool, builds `report_day` with the generated client and signs it with the oracle key (server-only env `ORACLE_SECRET_KEY`, run with `ORACLE_SECRET_KEY=$(sec get unplugd-oracle)`, see `apps/web/README.md`). It sends with preflight and waits for confirmation (30 s).
+- `endpoint.ts` answers 200 `{ signature }`; 400 `{ error }` with the program's error name when the program rejects the day for good (`DayNotOver`, `DayAlreadyReported`, `NotOracle`, `ChallengeSettled`, `not-a-participant`, `unknown-challenge`...); 503 with `Retry-After: 300` when the key, the RPC or the confirmation fails. A confirmation timeout is safe to retry: if the first one landed, the retry gets `DayAlreadyReported`.
+- The oracle key: `sec get unplugd-oracle`, address `B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu` (`VITE_ORACLE_ADDRESS`). It pays each `report_day` fee; it has 0.05 devnet SOL.
+- Checked on devnet with a test challenge: the real transaction reached the program and came back as `DayNotOver` for day 0 (so the accounts and the oracle signature are right), and a user who never joined was rejected too. A 200 needs a finished day; T22's demo will show it.
+- `PROGRAM_ADDRESS` moved to `src/lib/solana/config.ts`, so server code can use it without the browser wallet client.
 - The transaction is the record of the report from then on: every `report_day` emits `DayReported { challenge, user, day, minutes, over_limit, loss }` (T30), which T16 can read for the minutes per day.
 
 ### T10 · Codama codegen and hooks

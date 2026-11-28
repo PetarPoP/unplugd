@@ -15,13 +15,11 @@ import {
   type ReadonlyUint8Array,
 } from '@solana/kit'
 import idl from '../../../../../programs/unplugd/idl/unplugd.json'
-import { getParticipantDecoder, PARTICIPANT_DISCRIMINATOR, UNPLUGD_PROGRAM_ADDRESS, type Participant } from '../../generated'
+import { getParticipantDecoder, PARTICIPANT_DISCRIMINATOR, type Participant } from '../../generated'
 import { client } from './client'
+import { PROGRAM_ADDRESS } from './config'
 
-/** The deployed program; `VITE_UNPLUGD_PROGRAM_ID` overrides the ID from the IDL. */
-export const PROGRAM_ADDRESS: Address = import.meta.env.VITE_UNPLUGD_PROGRAM_ID
-  ? address(import.meta.env.VITE_UNPLUGD_PROGRAM_ID)
-  : UNPLUGD_PROGRAM_ADDRESS
+export { PROGRAM_ADDRESS }
 
 export const programConfig = { programAddress: PROGRAM_ADDRESS }
 

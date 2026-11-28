@@ -4,9 +4,8 @@
 //   400 / 401 { error }  rejected for good, do not retry
 //   503 { error }        keep the day queued, retry after `Retry-After` seconds
 import { verifyDayReport, type VerifyResult } from './report'
+import { sendReportDay } from './send'
 
-/** Until T29 sends `report_day`, every verified day waits; once an hour is enough. */
-const RETRY_UNAVAILABLE_S = 60 * 60
 const RETRY_SERVER_ERROR_S = 5 * 60
 
 function retryLater(error: string, seconds: number) {
@@ -29,10 +28,16 @@ export async function handleReportRequest(request: Request): Promise<Response> {
     return Response.json({ error: result.error }, { status: result.error === 'invalid-body' ? 400 : 401 })
   }
 
-  // Record of every verified report (who, day, minutes), until the
-  // on-chain transaction becomes the record.
+  // The transaction (and its DayReported event) is the record of a sent
+  // report; this line is the record of the ones that never reach the chain.
   console.info('[oracle] verified report', JSON.stringify(result.report))
 
-  // T29 signs and sends `report_day` here (needs T10).
-  return retryLater('report-day-unavailable', RETRY_UNAVAILABLE_S)
+  const sent = await sendReportDay(result.report)
+  if (sent.ok) return Response.json({ signature: sent.signature })
+  if (sent.reason === 'rejected') {
+    console.info('[oracle] report_day rejected', sent.error)
+    return Response.json({ error: sent.error }, { status: 400 })
+  }
+  console.error('[oracle] sending report_day failed', sent.error)
+  return retryLater('report-day-unavailable', RETRY_SERVER_ERROR_S)
 }
