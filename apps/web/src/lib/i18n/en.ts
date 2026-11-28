@@ -134,6 +134,13 @@ const en = {
     network: 'Network',
     about: 'About',
     version: 'Version',
+    app: 'App',
+  },
+  install: {
+    button: 'Install the app',
+    installed: 'Installed on this device',
+    ios: 'In Safari, tap Share, then Add to Home Screen.',
+    manual: 'Open the browser menu and choose Install app or Add to Home screen.',
   },
   notFound: {
     title: 'Page not found',
