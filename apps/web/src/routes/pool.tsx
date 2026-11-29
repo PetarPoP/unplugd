@@ -72,7 +72,7 @@ function LedgerRow({ player: p, perDay }: { player: Player; perDay: bigint | nul
         <span className="font-display text-xl font-bold text-danger">{perDay === null ? p.daysOver : `+${usdc(p.paidToPool)}`}</span>
         {perDay !== null && p.daysOver > 0 && <span className="text-[11px] text-muted">{t.pool.each(usdc(perDay))}</span>}
       </span>
-      {!p.isMe && <DuelButton player={p} />}
+      {p.canDuel && <DuelButton player={p} />}
     </li>
   )
 }

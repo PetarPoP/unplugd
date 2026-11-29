@@ -118,28 +118,43 @@ describe('resolveSotDuels', () => {
 
   it('waits for both day reports, then stores the result once', async () => {
     const { db, duels } = await accepted()
-    await resolveSotDuels(db, duels, reports(4))
+    await resolveSotDuels(db, duels, reports(4), challenge, during(0))
     expect(duels[0]?.result).toBeNull()
-    await resolveSotDuels(db, duels, reports(4, 9))
+    await resolveSotDuels(db, duels, reports(4, 9), challenge, during(0))
     expect(JSON.parse(duels[0]?.result ?? 'null')).toEqual({ game: 'sot', winner: 'from', from: 4, to: 9 })
     // A later, different report (it cannot happen, but the result is never re-decided).
-    await resolveSotDuels(db, duels, reports(40, 9))
+    await resolveSotDuels(db, duels, reports(40, 9), challenge, during(0))
     expect(JSON.parse(duels[0]?.result ?? 'null')).toMatchObject({ from: 4 })
   })
 
   it('gives the receiver the win with fewer minutes, and a draw on equal minutes', async () => {
     const first = await accepted()
-    await resolveSotDuels(first.db, first.duels, reports(9, 4))
+    await resolveSotDuels(first.db, first.duels, reports(9, 4), challenge, during(0))
     expect(JSON.parse(first.duels[0]?.result ?? 'null').winner).toBe('to')
     const second = await accepted()
-    await resolveSotDuels(second.db, second.duels, reports(6, 6))
+    await resolveSotDuels(second.db, second.duels, reports(6, 6), challenge, during(0))
     expect(JSON.parse(second.duels[0]?.result ?? 'null').winner).toBe('draw')
+  })
+
+  it('counts a report still missing when reporting closes as the whole day, so not reporting loses', async () => {
+    const { db, duels } = await accepted()
+    const closed = challenge.start + 2 * challenge.day_seconds
+    await resolveSotDuels(db, duels, reports(4), challenge, closed - 1)
+    expect(duels[0]?.result).toBeNull()
+    await resolveSotDuels(db, duels, reports(4), challenge, closed)
+    expect(JSON.parse(duels[0]?.result ?? 'null')).toEqual({ game: 'sot', winner: 'from', from: 4, to: challenge.day_seconds / 60 })
+  })
+
+  it('makes it a draw when neither phone reported the day', async () => {
+    const { db, duels } = await accepted()
+    await resolveSotDuels(db, duels, reports(), challenge, challenge.start + 2 * challenge.day_seconds)
+    expect(JSON.parse(duels[0]?.result ?? 'null').winner).toBe('draw')
   })
 
   it('leaves pending and declined duels alone', async () => {
     const { db, duels } = fakeDb()
     await send(db, A, B, during(0), 'd')
-    await resolveSotDuels(db, duels, reports(1, 2))
+    await resolveSotDuels(db, duels, reports(1, 2), challenge, during(0))
     expect(duels[0]?.result).toBeNull()
   })
 })

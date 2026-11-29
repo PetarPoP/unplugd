@@ -62,7 +62,7 @@ async function gameOf(challenge: ChallengeRow, me: string, withDuels = false): P
     liveOf(database, challenge.id),
     withDuels ? duelsOf(database, challenge.id) : [],
   ])
-  await resolveSotDuels(database, duels, reports)
+  await resolveSotDuels(database, duels, reports, challenge, nowSec())
   return { me, challenge, members, reports, live, duels }
 }
 

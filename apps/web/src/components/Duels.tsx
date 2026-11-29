@@ -33,7 +33,7 @@ export function StickerCount({ count }: { count: number }) {
 export function duelErrorText(t: Messages, error: unknown): string {
   const code = error instanceof Error ? error.message : ''
   const known = t.duel.errors as Record<string, string>
-  return code in known ? known[code]! : t.duel.errors.unknown
+  return Object.hasOwn(known, code) ? known[code]! : t.duel.errors.unknown
 }
 
 /** Today's duel of mine as one line: what happened, and the minutes once it is decided. */

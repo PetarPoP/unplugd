@@ -68,18 +68,27 @@ export async function answerDuel(db: Db, a: Answer): Promise<void> {
   if (!done) throw new DuelError('not-pending')
 }
 
-/** The minutes of both players on the duel's day, if both phones reported it. */
-function minutesOf(duel: DuelRow, reports: ReportRow[]): [number, number] | null {
+/**
+ * The minutes of both players on the duel's day: once both phones reported it,
+ * or once reporting closed (a day after it ended, as for the oracle). Then a
+ * missing report counts as the whole day on the phone, as a day never reported
+ * counts as over the limit (AGENTS.md §6.3), so not reporting never dodges a loss.
+ */
+function minutesOf(duel: DuelRow, reports: ReportRow[], challenge: ChallengeRow, now: number): [number, number] | null {
   const of = (player: string) => reports.find((r) => r.player_id === player && r.day === duel.day)?.minutes
   const [from, to] = [of(duel.from_player), of(duel.to_player)]
-  return from === undefined || to === undefined ? null : [from, to]
+  if (from !== undefined && to !== undefined) return [from, to]
+  const reportingClosed = now >= challenge.start + (duel.day + 2) * challenge.day_seconds
+  if (!reportingClosed) return null
+  const wholeDay = challenge.day_seconds / 60
+  return [from ?? wholeDay, to ?? wholeDay]
 }
 
-/** Decides accepted duels whose two reports are in, and stores the result once. Mutates the rows it decides. */
-export async function resolveSotDuels(db: Db, duels: DuelRow[], reports: ReportRow[]): Promise<void> {
+/** Decides accepted duels whose result is known, and stores it once. Mutates the rows it decides. */
+export async function resolveSotDuels(db: Db, duels: DuelRow[], reports: ReportRow[], challenge: ChallengeRow, now: number): Promise<void> {
   for (const duel of duels) {
     if (duel.game !== 'sot' || duel.status !== 'accepted' || duel.result !== null) continue
-    const minutes = minutesOf(duel, reports)
+    const minutes = minutesOf(duel, reports, challenge, now)
     if (!minutes) continue
     duel.result = JSON.stringify(resolveSot(...minutes))
     await setDuelResult(db, duel.id, duel.result)
