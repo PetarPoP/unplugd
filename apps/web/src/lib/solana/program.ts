@@ -21,11 +21,13 @@ import { PROGRAM_ADDRESS } from './config'
 
 export const programConfig = { programAddress: PROGRAM_ADDRESS }
 
-/** The key the oracle signs `report_day` with (T09 / T29); public, so it can live in env. */
+/**
+ * The key the oracle signs `report_day` with (T09 / T29); public, so it can
+ * live in env. Defaults to the one in .env.example, for builds without .env
+ * (Cloudflare Workers Builds).
+ */
 export function oracleAddress(): Address {
-  const value = import.meta.env.VITE_ORACLE_ADDRESS
-  if (!value) throw new Error('VITE_ORACLE_ADDRESS is not set, so a challenge cannot name its oracle.')
-  return address(value)
+  return address(import.meta.env.VITE_ORACLE_ADDRESS || 'B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu')
 }
 
 /** `["challenge", pool, challenge_id]`. The generated client leaves it out because the id is an instruction argument. */
