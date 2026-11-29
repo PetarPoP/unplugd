@@ -26,7 +26,10 @@ function raceErrorText(t: Messages, error: unknown): string {
   return Object.hasOwn(known, code) ? known[code]! : t.wiki.errors.unknown
 }
 
-/** The race, loaded again every few seconds until it has a result. */
+/** Nothing can change any more: decided, declined, or loaded once the day was over (that load decides it). */
+const settled = (view: WikiRaceView | null) => view !== null && (view.result !== null || view.status === 'declined' || view.now >= view.deadline)
+
+/** The race, loaded again every few seconds while the page is visible, until nothing can change. */
 function useRace(duelId: string) {
   const [view, setView] = useState<WikiRaceView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -45,13 +48,15 @@ function useRace(duelId: string) {
     }
   }, [duelId, t])
 
-  const decided = view?.result != null
+  const done = settled(view)
   useEffect(() => {
-    if (decided) return
+    if (done) return
     void refresh()
-    const timer = setInterval(() => void refresh(), POLL_MS)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh()
+    }, POLL_MS)
     return () => clearInterval(timer)
-  }, [refresh, decided])
+  }, [refresh, done])
 
   return { view, error, offset, refresh }
 }
@@ -96,7 +101,7 @@ function Stage({ view, now, refresh }: { view: WikiRaceView; now: number; refres
   const name = view.opponent.name ?? shortAddress(view.opponent.id)
   if (view.result) return <Result view={view} result={view.result} name={name} />
   if (view.status === 'declined') return <Notice text={t.wiki.declined} />
-  if (now >= view.deadline) return <Notice text={t.wiki.expired} />
+  if (now >= view.deadline) return <Notice text={view.startAt === null ? t.wiki.expired : t.wiki.waitingResult} />
   if (view.startAt === null) return <Lobby view={view} name={name} refresh={refresh} />
   if (now < view.startAt) return <Countdown view={view} seconds={view.startAt - now} />
   if (view.me.finishedAt !== null) return <Notice text={`${t.wiki.arrived} ${t.wiki.waitingResult}`} />

@@ -56,7 +56,7 @@ async function setup(status: 'pending' | 'accepted' = 'accepted') {
     .bind('D', 'X', 0, A, B, 'A:B', 'wiki', status, T0)
     .run()
   await createRace(db, { id: 'D', from: A, to: B, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Nikola Tesla' })
-  const at = (now: number): RaceContext => ({ db, load, now })
+  const at = (now: number): RaceContext => ({ db, load, now, clock: () => now })
   return { db, at }
 }
 
@@ -83,6 +83,16 @@ describe('planRace', () => {
       throw new WikiError('unavailable')
     }
     expect(await code(planRace(down, { lang: 'hr' }))).toBe('wiki-unavailable')
+  })
+})
+
+describe('createRace', () => {
+  it('stores nothing when one of its rows cannot be written', async () => {
+    const { db } = await setup()
+    // The second runner row clashes with the first, after the race row is written.
+    expect(await code(createRace(db, { id: 'E', from: A, to: A, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Moon' }))).not.toBe('ok')
+    expect(await db.prepare("SELECT count(*) AS n FROM wiki_races WHERE duel_id = 'E'").first()).toEqual({ n: 0 })
+    expect(await db.prepare("SELECT count(*) AS n FROM wiki_runners WHERE duel_id = 'E'").first()).toEqual({ n: 0 })
   })
 })
 
@@ -157,6 +167,22 @@ describe('finish', () => {
     const result = JSON.parse((await raceOf(db, 'D', A)).duel.result!)
     expect(result).toMatchObject({ game: 'wiki', winner: 'from', from: { seconds: 20, path: ['Hvar', 'Croatia', 'Nikola Tesla'] }, to: { seconds: null } })
     expect(await code(followLink(at(START + 22), 'D', B, { from: 'Croatia', link: 'Nikola Tesla' }))).toBe('over')
+  })
+
+  it('times a click when it is stored, so a slow fetch cannot finish before a decision that missed it', async () => {
+    const { db, at } = await started()
+    await followLink(at(START + 1), 'D', A, { from: 'Hvar', link: 'Croatia' })
+    await followLink(at(START + 1), 'D', B, { from: 'Hvar', link: 'Croatia' })
+    // B clicks the target at +19, but Wikipedia answers only at +22; A gets there at +20 and is decided at +21.
+    let now = START + 19
+    const slow = followLink({ db, load: async (l, t) => ((now = START + 22), load(l, t)), now, clock: () => now }, 'D', B, { from: 'Croatia', link: 'Nikola Tesla' })
+    await followLink(at(START + 20), 'D', A, { from: 'Croatia', link: 'Nikola Tesla' })
+    const { duel } = await raceOf(db, 'D', A)
+    await resolveWikiDuels(db, [duel], START + 21)
+    await slow
+    const result = JSON.parse((await raceOf(db, 'D', A)).duel.result!)
+    expect(result).toMatchObject({ winner: 'from', from: { seconds: 20 } })
+    expect((await raceOf(db, 'D', B)).me.finishedAt).toBe(START + 22)
   })
 
   it('is a draw when nobody gets there by the deadline, also when the race never started', async () => {

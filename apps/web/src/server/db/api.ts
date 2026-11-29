@@ -10,6 +10,7 @@ import {
   addMember,
   challengesOf,
   copyMembers,
+  deleteDuel,
   duelsOf,
   getChallenge,
   insertChallenge,
@@ -208,7 +209,12 @@ export const sendDuelRequest = createServerFn({ method: 'POST' })
     const now = nowSec()
     await sendDuel(await db(), { ...duel, challenge, game: data.game, now })
     const deadline = expiresAt(challenge, { day: runningDay(challenge, now)! })
-    await created(await db(), { ...duel, deadline })
+    try {
+      await created(await db(), { ...duel, deadline })
+    } catch (e) {
+      await deleteDuel(await db(), duel.id)
+      throw e
+    }
     return { ok: true }
   })
 

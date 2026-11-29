@@ -36,13 +36,20 @@ const toRunner = (r: RunnerRow): StoredRunner => ({
   hidden: r.hidden,
 })
 
+/** All rows or none: on a failed write the ones already stored are removed again. */
 export async function insertRace(db: Db, duelId: string, race: Race, players: [string, string]): Promise<void> {
-  await db
-    .prepare('INSERT INTO wiki_races (duel_id, lang, start_title, target_title, start_at, deadline) VALUES (?, ?, ?, ?, NULL, ?)')
-    .bind(duelId, race.lang, race.start, race.target, race.deadline)
-    .run()
-  for (const player of players) {
-    await db.prepare('INSERT INTO wiki_runners (duel_id, player_id, path) VALUES (?, ?, ?)').bind(duelId, player, JSON.stringify([race.start])).run()
+  try {
+    await db
+      .prepare('INSERT INTO wiki_races (duel_id, lang, start_title, target_title, start_at, deadline) VALUES (?, ?, ?, ?, NULL, ?)')
+      .bind(duelId, race.lang, race.start, race.target, race.deadline)
+      .run()
+    for (const player of players) {
+      await db.prepare('INSERT INTO wiki_runners (duel_id, player_id, path) VALUES (?, ?, ?)').bind(duelId, player, JSON.stringify([race.start])).run()
+    }
+  } catch (e) {
+    await db.prepare('DELETE FROM wiki_runners WHERE duel_id = ?').bind(duelId).run()
+    await db.prepare('DELETE FROM wiki_races WHERE duel_id = ?').bind(duelId).run()
+    throw e
   }
 }
 

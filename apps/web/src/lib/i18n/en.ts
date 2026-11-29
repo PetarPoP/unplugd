@@ -335,7 +335,6 @@ const en = {
       'not-accepted': 'The duel has not been accepted.',
       'not-found': 'This race does not exist.',
       'not-yours': 'This race is between two other players.',
-      'bad-lang': 'Pick the Wikipedia language.',
       'wiki-unavailable': 'Wikipedia did not answer. Try again in a moment.',
       unknown: 'Something went wrong. Try again.',
     },

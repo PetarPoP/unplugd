@@ -22,7 +22,10 @@ export type Loader = (lang: WikiLang, title: string) => Promise<Article>
 export interface RaceContext {
   db: Db
   load: Loader
+  /** When the request came in. */
   now: number
+  /** The time now; a click is timed after its Wikipedia fetches, when it is stored. */
+  clock: () => number
 }
 
 /** Start and target for a new race, as Wikipedia titles them now (after redirects). */
@@ -109,9 +112,13 @@ export async function followLink(ctx: RaceContext, duelId: string, player: strin
   const problem = clickProblem(race, me, click, new Set(here.links), ctx.now)
   if (problem) throw new RaceError(problem)
   const arrived = await loadOrFail(ctx.load, race.lang, click.link)
-  const moved = await moveRunner(ctx.db, duelId, player, me.path, applyClick(race, me, arrived.title, ctx.now))
+  // Timed when stored, not when sent: the duel may have been decided while the
+  // fetches ran, and a finish must never land before a decision that missed it.
+  const at = ctx.clock()
+  if (at >= race.deadline) throw new RaceError('over')
+  const moved = await moveRunner(ctx.db, duelId, player, me.path, applyClick(race, me, arrived.title, at))
   if (!moved) throw new RaceError('out-of-step')
-  await resolveWikiDuels(ctx.db, [duel], ctx.now)
+  await resolveWikiDuels(ctx.db, [duel], at)
   return arrived
 }
 

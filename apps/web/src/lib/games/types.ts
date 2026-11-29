@@ -1,7 +1,7 @@
 // The 1v1 duel games (T44). Pure data, shared by the server (which decides a
 // duel) and the screens (which show it). A new game gets a name in
 // `DUEL_GAMES` and a member of `GameResult` here.
-// Then register it in src/lib/games/registry.ts (screens) and
+// Then register it in src/lib/games/registry.tsx (screens) and
 // src/server/games/index.ts (server); see src/lib/games/README.md.
 export const DUEL_GAMES = ['sot', 'wiki'] as const
 export type DuelGame = (typeof DUEL_GAMES)[number]

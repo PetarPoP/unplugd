@@ -48,7 +48,7 @@ export interface WikiRaceView {
 }
 
 async function context(): Promise<RaceContext> {
-  return { db: await db(), load: loadArticle, now: nowSec() }
+  return { db: await db(), load: loadArticle, now: nowSec(), clock: nowSec }
 }
 
 type RaceInput = { duelId: string }

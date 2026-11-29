@@ -332,7 +332,6 @@ const hr: Messages = {
       'not-accepted': 'Dvoboj još nije prihvaćen.',
       'not-found': 'Ova utrka ne postoji.',
       'not-yours': 'Ovu utrku igraju dva druga igrača.',
-      'bad-lang': 'Odaberi jezik Wikipedije.',
       'wiki-unavailable': 'Wikipedija se nije javila. Pokušaj ponovno za trenutak.',
       unknown: 'Nešto je pošlo po zlu. Pokušaj ponovno.',
     },

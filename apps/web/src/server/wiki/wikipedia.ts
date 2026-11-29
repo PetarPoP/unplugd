@@ -23,9 +23,26 @@ export class WikiError extends Error {
   }
 }
 
-const ARTICLE_TTL_S = 24 * 60 * 60
-const MEMORY_LIMIT = 200
+const FETCH_TIMEOUT_MS = 8000
+/**
+ * The per-isolate cache, capped by size: hub articles are 1–2 MB of HTML and a
+ * Worker has 128 MB. (The Cache API does nothing on workers.dev, so this is the cache.)
+ */
+const MEMORY_LIMIT_CHARS = 8_000_000
 const memory = new Map<string, Article>()
+let memoryChars = 0
+
+const sizeOf = (a: Article) => a.html.length + a.links.reduce((n, l) => n + l.length, 0)
+
+function remember(key: string, article: Article): void {
+  memory.set(key, article)
+  memoryChars += sizeOf(article)
+  for (const [oldest, cached] of memory) {
+    if (memoryChars <= MEMORY_LIMIT_CHARS || oldest === key) break
+    memory.delete(oldest)
+    memoryChars -= sizeOf(cached)
+  }
+}
 
 function apiUrl(lang: WikiLang, title: string): string {
   const params = new URLSearchParams({
@@ -53,34 +70,26 @@ export function articleFrom(body: ParseResponse): Article {
   return { title: normalizeTitle(body.parse.title), html: body.parse.text, links: [...new Set(links)] }
 }
 
-/** The Worker's shared HTTP cache, when there is one (not in tests). */
-function edgeCache(): Cache | null {
-  const store = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches
-  return store?.default ?? null
-}
-
+/** Any failure to get an answer (network, timeout, status, not JSON) is 'unavailable'. */
 async function fetchParsed(url: string): Promise<ParseResponse> {
-  const cache = edgeCache()
-  const key = new Request(url)
-  const cached = await cache?.match(key)
-  if (cached) return (await cached.json()) as ParseResponse
-  const response = await fetch(url, { headers: { 'user-agent': USER_AGENT, 'api-user-agent': USER_AGENT } })
-  if (!response.ok) throw new WikiError('unavailable')
-  const body = (await response.json()) as ParseResponse
-  if (body.parse && cache) {
-    const copy = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${ARTICLE_TTL_S}` } })
-    await cache.put(key, copy)
+  try {
+    const response = await fetch(url, {
+      headers: { 'user-agent': USER_AGENT, 'api-user-agent': USER_AGENT },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new WikiError('unavailable')
+    return (await response.json()) as ParseResponse
+  } catch (e) {
+    throw e instanceof WikiError ? e : new WikiError('unavailable')
   }
-  return body
 }
 
-/** An article by title, from memory, the edge cache or Wikipedia. */
+/** An article by title, from memory or Wikipedia. */
 export async function loadArticle(lang: WikiLang, title: string): Promise<Article> {
   const key = `${lang}:${normalizeTitle(title)}`
   const known = memory.get(key)
   if (known) return known
   const article = articleFrom(await fetchParsed(apiUrl(lang, normalizeTitle(title))))
-  if (memory.size >= MEMORY_LIMIT) memory.delete(memory.keys().next().value!)
-  memory.set(key, article)
+  remember(key, article)
   return article
 }
