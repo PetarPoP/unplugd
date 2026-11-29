@@ -1,0 +1,9 @@
+import { isNotConnected, NotEnoughUsdcError } from './data'
+import type { Messages } from './i18n/en'
+
+/** A failed write as text for the user: translated when the app knows the reason. */
+export function errorText(error: unknown, t: Messages): string {
+  if (isNotConnected(error)) return t.error.notConnected
+  if (error instanceof NotEnoughUsdcError) return t.error.notEnoughUsdc
+  return error instanceof Error ? error.message : String(error)
+}

@@ -66,6 +66,20 @@ const en = {
     minutes: 'Minutes',
     stake: 'STAKE',
     duration: 'DURATION',
+    dayLength: 'Day length',
+    realDays: 'Real days',
+    demoDays: (min: number) => `Demo: ${min} min days`,
+    demoHint: (min: number) => `Each day lasts ${min} minutes, so the crew can play a whole challenge in one sitting.`,
+    target: 'POOL TARGET',
+    problems: {
+      name: 'Name what you are saving for.',
+      nameTooLong: 'Keep the name a bit shorter.',
+      limit: 'Set a daily limit of at least 1 minute.',
+      limitDemo: (min: number) => `On ${min}-minute days, the limit has to be under ${min} minutes.`,
+      days: (max: number) => `A challenge lasts 1 to ${max} days.`,
+      stake: 'The stake is too small for that many days.',
+      goal: 'Set a pool target above 0.',
+    },
     goal: 'WHAT ARE YOU SAVING FOR?',
     goalPlaceholder: 'e.g. a weekend on Hvar',
     copy: 'Copy',
@@ -234,8 +248,9 @@ const en = {
   error: {
     title: 'Something went wrong',
     retry: 'Try again',
-    notConnected: 'Not connected to the unplugd program yet',
-    notConnectedBody: 'This screen reads your challenge from the unplugd program on devnet, and the app cannot reach it yet.',
+    notConnected: 'Connect your wallet first',
+    notConnectedBody: 'This needs your Solana wallet. Connect it on the start screen or in Settings.',
+    notEnoughUsdc: 'Not enough test USDC for the stake. Settings shows where to get some.',
   },
 }
 

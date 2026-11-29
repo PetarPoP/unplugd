@@ -63,7 +63,7 @@ export interface NewChallenge {
   stake: bigint
   days: number
   goalLabel: string
-  /** Pool target in base units; until the form asks for it (T12) the pool aims at one stake. */
+  /** Pool target in base units; without it the pool aims at one stake. */
   goal?: bigint
   /** Length of one day in seconds: 86 400 (the default) or a short demo day (T33). */
   daySeconds?: number

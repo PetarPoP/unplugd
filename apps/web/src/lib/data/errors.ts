@@ -9,3 +9,11 @@ export class NotConnectedError extends Error {
 export function isNotConnected(error: unknown): boolean {
   return error instanceof NotConnectedError
 }
+
+/** Thrown before sending when the wallet has less test USDC than the stake. */
+export class NotEnoughUsdcError extends Error {
+  override name = 'NotEnoughUsdcError'
+  constructor() {
+    super('Not enough test USDC for the stake')
+  }
+}

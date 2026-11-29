@@ -2,43 +2,79 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
+import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, MAX_DAYS, type FormProblem } from '../lib/challengeForm'
+import { useCreateChallenge } from '../lib/data'
+import { errorText } from '../lib/errorText'
 import { useI18n } from '../lib/i18n'
-import { isNotConnected, useCreateChallenge } from '../lib/data'
+import type { Messages } from '../lib/i18n/en'
+import { formatMinutes } from '../lib/format'
 import { inviteLabel, inviteUrl } from '../lib/invite'
 import { usdc as toUnits } from '../lib/solana/amount'
+import { SECONDS_PER_DAY } from '../lib/solana/game'
 
 export const Route = createFileRoute('/challenge/new')({ component: NewChallenge })
 
 type Mode = 'solo' | 'team'
 
+function problemText(problem: FormProblem, t: Messages, dayMinutes: number): string {
+  const p = t.newChallenge.problems
+  if (problem === 'limitDemo') return p.limitDemo(dayMinutes)
+  if (problem === 'days') return p.days(MAX_DAYS)
+  return p[problem]
+}
+
+type Status = { pending: true } | { error: string } | null
+
+/** The line above the button: the wallet step, the last error, or what to fix. */
+function ctaNote(status: Status, problem: FormProblem | null, t: Messages, dayMinutes: number): string | null {
+  if (status) return 'pending' in status ? t.newChallenge.confirming : t.newChallenge.failed(status.error)
+  return problem ? problemText(problem, t, dayMinutes) : null
+}
+
 function NewChallenge() {
   const { t, usdc } = useI18n()
   const [mode, setMode] = useState<Mode>('team')
+  const [daySeconds, setDaySeconds] = useState(SECONDS_PER_DAY)
   const [hours, setHours] = useState(3)
   const [minutes, setMinutes] = useState(0)
   const [stake, setStake] = useState(50)
   const [days, setDays] = useState(14)
+  const [target, setTarget] = useState(200)
   const createChallenge = useCreateChallenge()
   const [goal, setGoal] = useState('')
-  const [status, setStatus] = useState<{ pending: true } | { error: string } | null>(null)
+  const [status, setStatus] = useState<Status>(null)
   const [inviteCode, setInviteCode] = useState<string | null>(null)
   const navigate = useNavigate()
 
   const stakeUnits = toUnits(stake)
   const perDay = days > 0 ? stakeUnits / BigInt(days) : 0n
-  const limitLabel = minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  const summary = t.newChallenge.summary(limitLabel, usdc(perDay), goal)
+  const summary = t.newChallenge.summary(formatMinutes(hours * 60 + minutes), usdc(perDay), goal)
+  const form = { goalLabel: goal, dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, goal: toUnits(target), days, daySeconds }
+  const problem = formProblem(form)
+  const pending = status !== null && 'pending' in status
+
+  // A demo day is shorter than most limits, so start from a limit that fits it.
+  function chooseDayLength(seconds: number) {
+    setDaySeconds(seconds)
+    if (seconds !== SECONDS_PER_DAY && hours * 60 + minutes >= seconds / 60) {
+      setHours(0)
+      setMinutes(DEMO_LIMIT_MIN)
+    }
+  }
 
   async function start() {
+    if (problem) return
     setStatus({ pending: true })
     try {
-      const created = await createChallenge({ team: mode === 'team', dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, days, goalLabel: goal })
+      const created = await createChallenge({ ...form, goalLabel: goal.trim(), team: mode === 'team' })
       if (mode === 'team') setInviteCode(created.inviteCode)
       else await navigate({ to: '/home' })
     } catch (e) {
-      setStatus({ error: isNotConnected(e) ? t.error.notConnected : e instanceof Error ? e.message : String(e) })
+      setStatus({ error: errorText(e, t) })
     }
   }
+
+  const note = ctaNote(status, problem, t, daySeconds / 60)
 
   if (inviteCode) return <InviteCrew code={inviteCode} />
 
@@ -92,9 +128,11 @@ function NewChallenge() {
             <label htmlFor="days">
               <MonoLabel>{t.newChallenge.duration}</MonoLabel>
             </label>
-            <NumberField id="days" value={days} onChange={setDays} unit={t.common.days(days)} min={1} max={365} />
+            <NumberField id="days" value={days} onChange={setDays} unit={t.common.days(days)} min={1} max={MAX_DAYS} />
           </div>
         </div>
+
+        <DayLength value={daySeconds} onChange={chooseDayLength} />
 
         <section aria-label={t.nav.pool} className="flex flex-col gap-3 rounded-3xl bg-card p-4">
           <label htmlFor="goal">
@@ -108,6 +146,10 @@ function NewChallenge() {
             onChange={(e) => setGoal(e.target.value)}
             className="h-[52px] w-full rounded-2xl bg-canvas px-4 font-display text-[22px] font-bold text-ink outline-none"
           />
+          <label htmlFor="target">
+            <MonoLabel className="text-violet">{t.newChallenge.target}</MonoLabel>
+          </label>
+          <NumberField id="target" value={target} onChange={setTarget} unit="USDC" min={1} surface="bg-canvas" />
         </section>
 
         <p className="m-0 text-center text-[15px] leading-normal text-ink-soft">
@@ -119,14 +161,41 @@ function NewChallenge() {
         </p>
       </div>
 
-      <PrimaryCta
-        onClick={start}
-        disabled={status !== null && 'pending' in status}
-        note={status && ('pending' in status ? t.newChallenge.confirming : t.newChallenge.failed(status.error))}
-      >
+      <PrimaryCta onClick={start} disabled={pending || problem !== null} note={note}>
         {t.newChallenge.lock(usdc(stakeUnits))}
       </PrimaryCta>
     </Screen>
+  )
+}
+
+/** Real 24 h days, or short demo days to play a whole challenge in one sitting (T33). */
+function DayLength({ value, onChange }: { value: number; onChange: (seconds: number) => void }) {
+  const { t } = useI18n()
+  const demoMin = DEMO_DAY_SECONDS / 60
+  const options = [
+    [SECONDS_PER_DAY, t.newChallenge.realDays],
+    [DEMO_DAY_SECONDS, t.newChallenge.demoDays(demoMin)],
+  ] as const
+  return (
+    <div className="flex flex-col gap-2">
+      <MonoLabel>{t.newChallenge.dayLength}</MonoLabel>
+      <div role="radiogroup" aria-label={t.newChallenge.dayLength} className="relative grid grid-cols-2 gap-1 rounded-[18px] bg-card p-1">
+        <SlideThumb count={2} index={value === SECONDS_PER_DAY ? 0 : 1} pad="0.25rem" gap="0.25rem" className="rounded-[14px]" />
+        {options.map(([seconds, label]) => (
+          <button
+            key={seconds}
+            type="button"
+            role="radio"
+            aria-checked={value === seconds}
+            onClick={() => onChange(seconds)}
+            className={`relative min-h-10 rounded-[14px] px-3 text-sm font-semibold ${value === seconds ? 'text-on-accent' : 'text-muted'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {value !== SECONDS_PER_DAY && <p className="m-0 text-[13px] text-ink-soft">{t.newChallenge.demoHint(demoMin)}</p>}
+    </div>
   )
 }
 

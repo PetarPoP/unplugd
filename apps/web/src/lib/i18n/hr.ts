@@ -65,6 +65,20 @@ const hr: Messages = {
     minutes: 'Minute',
     stake: 'ULOG',
     duration: 'TRAJANJE',
+    dayLength: 'Trajanje dana',
+    realDays: 'Pravi dani',
+    demoDays: (min) => `Demo: dani od ${min} min`,
+    demoHint: (min) => `Svaki dan traje ${min} minuta, pa ekipa može odigrati cijeli izazov u jednom sjedenju.`,
+    target: 'CILJ POOLA',
+    problems: {
+      name: 'Upiši za što skupljate.',
+      nameTooLong: 'Skrati malo naziv.',
+      limit: 'Postavi dnevni limit od barem 1 minute.',
+      limitDemo: (min) => `Kad dan traje ${min} minuta, limit mora biti manji od ${min} minuta.`,
+      days: (max) => `Izazov traje od 1 do ${max} dana.`,
+      stake: 'Ulog je premalen za toliko dana.',
+      goal: 'Postavi cilj poola veći od 0.',
+    },
     goal: 'ZA ŠTO SKUPLJATE?',
     goalPlaceholder: 'npr. vikend na Hvaru',
     copy: 'Kopiraj',
@@ -232,8 +246,9 @@ const hr: Messages = {
   error: {
     title: 'Nešto je pošlo po krivu',
     retry: 'Pokušaj ponovno',
-    notConnected: 'Još nije povezano s unplugd programom',
-    notConnectedBody: 'Ovaj ekran čita tvoj izazov iz unplugd programa na devnetu, a aplikacija ga još ne može dohvatiti.',
+    notConnected: 'Prvo poveži novčanik',
+    notConnectedBody: 'Za ovo treba tvoj Solana novčanik. Poveži ga na početnom ekranu ili u Postavkama.',
+    notEnoughUsdc: 'Nemaš dovoljno testnog USDC-a za ulog. U Postavkama piše gdje ga nabaviti.',
   },
 }
 

@@ -1,0 +1,48 @@
+// Checks for the New challenge form, the same rules create_pool and
+// create_challenge enforce on-chain, so the user sees them before signing.
+import { SECONDS_PER_DAY } from './solana/game'
+
+export const MAX_DAYS = 64
+export const MAX_NAME_BYTES = 40
+/** A demo day: long enough to watch, short enough to see a whole challenge (T33). */
+export const DEMO_DAY_SECONDS = 10 * 60
+/** The limit the form switches to for demo days. */
+export const DEMO_LIMIT_MIN = 5
+
+export interface ChallengeForm {
+  goalLabel: string
+  dailyLimitMin: number
+  stake: bigint
+  /** Pool target in base units. */
+  goal: bigint
+  days: number
+  daySeconds: number
+}
+
+export type FormProblem = 'name' | 'nameTooLong' | 'limit' | 'limitDemo' | 'days' | 'stake' | 'goal'
+
+const inRange = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max
+
+function nameProblem(label: string): FormProblem | null {
+  const bytes = new TextEncoder().encode(label.trim()).length
+  if (bytes === 0) return 'name'
+  return bytes > MAX_NAME_BYTES ? 'nameTooLong' : null
+}
+
+function limitProblem({ dailyLimitMin, daySeconds }: ChallengeForm): FormProblem | null {
+  const dayMinutes = daySeconds / 60
+  if (!Number.isInteger(dailyLimitMin) || dailyLimitMin < 1) return 'limit'
+  // A short day needs a limit it can go over.
+  if (daySeconds !== SECONDS_PER_DAY) return dailyLimitMin < dayMinutes ? null : 'limitDemo'
+  return dailyLimitMin <= dayMinutes ? null : 'limit'
+}
+
+/** The first problem with the form, or null when it can be sent. */
+export function formProblem(form: ChallengeForm): FormProblem | null {
+  const problem = nameProblem(form.goalLabel) ?? limitProblem(form)
+  if (problem) return problem
+  if (!inRange(form.days, 1, MAX_DAYS)) return 'days'
+  // The daily loss is stake / days, so it must be at least one base unit.
+  if (form.stake < BigInt(form.days)) return 'stake'
+  return form.goal <= 0n ? 'goal' : null
+}

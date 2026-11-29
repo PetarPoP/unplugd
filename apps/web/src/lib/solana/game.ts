@@ -12,7 +12,7 @@ import {
   getJoinChallengeInstructionAsync,
   getJoinPoolInstruction,
 } from '../../generated'
-import { NotConnectedError } from '../data/errors'
+import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
@@ -124,9 +124,7 @@ async function usdcAccount(owner: Address): Promise<Address> {
 async function ensureUsdc(owner: Address, stake: bigint): Promise<Address> {
   const ata = await usdcAccount(owner)
   const token = await fetchMaybeToken(client.rpc, ata)
-  if (!token.exists || token.data.amount < stake) {
-    throw new Error('Not enough test USDC for the stake. Settings shows where to get some.')
-  }
+  if (!token.exists || token.data.amount < stake) throw new NotEnoughUsdcError()
   return ata
 }
 
@@ -188,7 +186,7 @@ export async function createChallengeInstructions(
   const accounts = { mint: USDC_MINT, tokenProgram: TOKEN_PROGRAM_ADDRESS }
   const instructions = [
     await getCreatePoolInstructionAsync(
-      // Until the form asks for a pool target (T12), the pool aims at one stake.
+      // Without a target (the demo script), the pool aims at one stake.
       { ...accounts, creator: signer, poolId, name, goal: input.goal ?? input.stake },
       programConfig,
     ),
