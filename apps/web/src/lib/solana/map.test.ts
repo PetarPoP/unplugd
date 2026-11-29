@@ -101,6 +101,13 @@ describe('toChallenge', () => {
     expect(toChallenge(OTHER, challenge(3), participant([], []), START - 1).day).toBe(1)
     expect(toChallenge(OTHER, challenge(3), participant([], []), during(9)).day).toBe(3)
   })
+
+  it('is reportable until the oracle has had its extra day, and not once settled', () => {
+    expect(toChallenge(OTHER, challenge(3), participant([], []), during(3)).reportable).toBe(true)
+    expect(toChallenge(OTHER, challenge(3), participant([], []), during(4)).reportable).toBe(false)
+    const settled = { ...challenge(3), state: ChallengeState.Settled }
+    expect(toChallenge(OTHER, settled, participant([], []), during(1)).reportable).toBe(false)
+  })
 })
 
 describe('toPlayer', () => {

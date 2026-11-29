@@ -22,8 +22,9 @@ const daysLeft = (c: Challenge) => c.days - c.day
 
 function Home() {
   const challenge = useMyChallenge()
-  // The creator never passes /j/<code>; tell the Android app here (once per challenge).
-  const code = challenge?.inviteCode
+  // The creator never passes /j/<code>; tell the Android app here, while the challenge
+  // can still be reported (the app drops finished ones, so sending those would bounce).
+  const code = challenge?.reportable ? challenge.inviteCode : undefined
   useEffect(() => {
     if (code) tellAppAboutChallenge(code)
   }, [code])
