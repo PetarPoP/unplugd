@@ -1,11 +1,12 @@
 import { address, type Address, getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder } from '@solana/kit'
 import { describe, expect, it } from 'vitest'
-import { ChallengeState, getDayReportedEventEncoder, Mode, type Challenge, type Participant, type Payout } from '../../generated'
+import { ChallengeState, DAY_REPORTED_EVENT_DISCRIMINATOR, getDayReportedEventEncoder, Mode, type Challenge, type Participant, type Payout } from '../../generated'
 import { PROGRAM_ADDRESS } from './config'
 import { findChallengePda, findPayoutPda } from './program'
 import {
   approvalsNeeded,
-  dayReportsFromLogs,
+  chartWindow,
+  dayReportsFromTransaction,
   dayStart,
   dayIndex,
   history,
@@ -237,16 +238,35 @@ describe('day reports', () => {
       ),
     )
 
+  const ORACLE = address('B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu')
+  const FAKE = '11111111111111111111111111111111'
+  const source = { challenge: OTHER, user: ME, oracle: ORACLE, program: PROGRAM_ADDRESS }
+  const report = (...lines: string[]) => [`Program ${PROGRAM_ADDRESS} invoke [1]`, 'Program log: Instruction: ReportDay', ...lines, `Program ${PROGRAM_ADDRESS} success`]
+  // The event's 8-byte prefix alone: a forged line that would fail to decode.
+  const truncated = 'Program data: ' + btoa(String.fromCharCode(...DAY_REPORTED_EVENT_DISCRIMINATOR))
+
   it('reads the DayReported events of this player in this challenge', () => {
-    const logs = [
-      'Program 9ihA invoke [1]',
-      'Program log: Instruction: ReportDay',
+    const logs = report(
       event(OTHER, ME, 2, 150),
       event(OTHER, OTHER, 2, 999), // someone else
       event(ME, ME, 3, 999), // another challenge
       'Program data: not base64 ***',
-    ]
-    expect([...dayReportsFromLogs(logs, OTHER, ME)]).toEqual([[2, 150]])
+      truncated,
+    )
+    expect([...dayReportsFromTransaction({ logs, signers: [ORACLE] }, source)]).toEqual([[2, 150]])
+  })
+
+  it('ignores events another program logs, or a transaction the oracle did not sign', () => {
+    const forged = [`Program ${FAKE} invoke [1]`, event(OTHER, ME, 4, 1), `Program ${FAKE} success`]
+    expect(dayReportsFromTransaction({ logs: forged, signers: [ORACLE] }, source).size).toBe(0)
+    expect(dayReportsFromTransaction({ logs: report(event(OTHER, ME, 4, 1)), signers: [ME] }, source).size).toBe(0)
+  })
+
+  it('shows up to 14 days, ending today once past day 14', () => {
+    expect(chartWindow(7, 3, 14)).toEqual({ from: 0, to: 7, moved: false })
+    expect(chartWindow(30, 3, 14)).toEqual({ from: 0, to: 14, moved: false })
+    expect(chartWindow(30, 20, 14)).toEqual({ from: 6, to: 20, moved: true })
+    expect(chartWindow(30, 30, 14)).toEqual({ from: 16, to: 30, moved: true })
   })
 
   it('puts minutes and results per day and averages the reported days', () => {

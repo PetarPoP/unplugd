@@ -47,6 +47,8 @@ export interface Challenge {
   settleAfter: number
   /** What claiming pays out now: the stake minus losses, minus stake / days for every day never reported. */
   refund: bigint
+  /** The key that signs the day reports (`report_day`). */
+  oracle: string
 }
 
 export interface Pool {

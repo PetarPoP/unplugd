@@ -8,9 +8,10 @@
 //   is confirmed and rejects with a readable Error (NotConnectedError when no
 //   wallet is connected).
 //
-// The data comes from the unplugd program (src/lib/solana/game.ts). What the
-// chain does not know is null: today's minutes (from the phone, T24) and the
-// minutes per day (from the oracle, T29). Players are named by their address.
+// The data comes from the unplugd program (src/lib/solana/game.ts); the
+// minutes per day come from the oracle's DayReported events (useStats). What
+// the chain does not know is null: today's minutes, which only the phone has
+// (T32). Players are named by their address.
 import { client } from '../solana/client'
 import {
   approvePayout,
@@ -64,14 +65,13 @@ export function useCrew(): Player[] {
   return useGame()?.crew ?? []
 }
 
-/** The wallet's challenge day by day, with the minutes the oracle reported; null without a challenge. */
-export function useStats(): ChallengeStats | null {
+/** The wallet's challenge day by day, with the minutes the oracle reported (`DayReported` events). */
+export function useStats(challenge: Challenge): ChallengeStats {
   const address = useWalletAddress()
-  const challenge = useMyChallenge()
-  const minutes = useResource(`days:${challenge?.inviteCode ?? ''}:${address ?? ''}`, () =>
-    challenge && address ? loadDayReports(challenge.inviteCode, address) : Promise.resolve(new Map<number, number>()),
+  const minutes = useResource(`days:${challenge.inviteCode}:${address ?? ''}`, () =>
+    address ? loadDayReports(challenge, address) : Promise.resolve(new Map<number, number>()),
   )
-  return challenge ? toStats(challenge.history, minutes) : null
+  return toStats(challenge.history, minutes)
 }
 
 /**

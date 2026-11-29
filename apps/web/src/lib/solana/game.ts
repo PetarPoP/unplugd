@@ -1,6 +1,6 @@
 // Reads and writes of the unplugd program for the data hooks (T10).
 import { TOKEN_PROGRAM_ADDRESS, fetchAllMaybeToken, fetchMaybeToken, findAssociatedTokenPda } from '@solana-program/token'
-import { address, fetchEncodedAccounts, type Address, type Instruction, type TransactionSigner } from '@solana/kit'
+import { address, fetchEncodedAccounts, type Address, type Signature, type Instruction, type TransactionSigner } from '@solana/kit'
 import {
   ChallengeState,
   fetchAllMaybePayout,
@@ -23,7 +23,7 @@ import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { dayReportsFromLogs, dayStart, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool } from './map'
+import { dayReportsFromTransaction, dayStart, type ReportSource, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -360,27 +360,45 @@ function executeInstruction(signer: TransactionSigner, pool: Address, payout: Ad
 
 /** How many transactions of a participant are read for its day reports: up to 64 days, plus join and claim. */
 const REPORT_SIGNATURES = 80
-/** Transactions read at once, so the public devnet RPC does not rate-limit us. */
+/**
+ * Transactions read at once. The public devnet RPC allows about 40 calls of
+ * one method per 10 s, so a long challenge can still hit 429; a failed read
+ * only loses that day's minutes.
+ */
 const READ_AT_ONCE = 4
+
+/** The challenge as Stats needs it to find its reports. */
+export interface ReportedChallenge {
+  inviteCode: string
+  oracle: string
+  history: Challenge['history']
+}
+
+async function readReports(signature: Signature, source: ReportSource): Promise<Map<number, number>> {
+  const tx = await client.rpc.getTransaction(signature, { maxSupportedTransactionVersion: 0, encoding: 'json' }).send()
+  if (!tx?.meta) return new Map()
+  const { accountKeys, header } = tx.transaction.message
+  const signers = accountKeys.slice(0, header.numRequiredSignatures)
+  return dayReportsFromTransaction({ logs: tx.meta.logMessages ?? [], signers }, source)
+}
 
 /**
  * Minutes per day (0-based) the oracle reported for `user` in a challenge.
  * Every `report_day` writes the player's Participant account, so its
- * transactions hold the `DayReported` events (T30).
+ * transactions hold the `DayReported` events (T30). Reads newest first and
+ * stops once every day with a result has its minutes.
  */
-export async function loadDayReports(challenge: string, user: Address): Promise<Map<number, number>> {
-  const [participant] = await findParticipantPda({ challenge: address(challenge), user }, programConfig)
+export async function loadDayReports(challenge: ReportedChallenge, user: Address): Promise<Map<number, number>> {
+  const [participant] = await findParticipantPda({ challenge: address(challenge.inviteCode), user }, programConfig)
   const signatures = await client.rpc.getSignaturesForAddress(participant, { limit: REPORT_SIGNATURES }).send()
   const ok = signatures.filter((s) => s.err === null).map((s) => s.signature)
+  const source = { challenge: challenge.inviteCode, user, oracle: challenge.oracle, program: PROGRAM_ADDRESS }
+  const withResult = challenge.history.filter((d) => d === 'won' || d === 'lost').length
   const minutes = new Map<number, number>()
-  for (let i = 0; i < ok.length; i += READ_AT_ONCE) {
-    const txs = await Promise.all(
-      ok.slice(i, i + READ_AT_ONCE).map((signature) =>
-        client.rpc.getTransaction(signature, { maxSupportedTransactionVersion: 0, encoding: 'json' }).send(),
-      ),
-    )
-    for (const tx of txs) {
-      for (const [day, m] of dayReportsFromLogs(tx?.meta?.logMessages ?? [], challenge, user)) minutes.set(day, m)
+  for (let i = 0; i < ok.length && minutes.size < withResult; i += READ_AT_ONCE) {
+    const reads = await Promise.allSettled(ok.slice(i, i + READ_AT_ONCE).map((signature) => readReports(signature, source)))
+    for (const read of reads) {
+      if (read.status === 'fulfilled') for (const [day, m] of read.value) minutes.set(day, m)
     }
   }
   return minutes

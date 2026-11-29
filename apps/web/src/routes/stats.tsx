@@ -1,10 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { type CSSProperties, Suspense } from 'react'
+import { Component, type CSSProperties, type ReactNode, Suspense } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
 import { CountUsdc, Screen } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
+import type { Messages } from '../lib/i18n/en'
+import { chartWindow } from '../lib/solana/map'
 import { type Challenge, type DayStat, useMyChallenge, useStats } from '../lib/data'
 
 export const Route = createFileRoute('/stats')({
@@ -53,26 +55,47 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
       </section>
 
       {/* The day reports take a few RPC calls; the rest of the screen does not wait for them. */}
-      <Suspense fallback={<p className="m-0 text-sm text-muted lg:col-span-2">{t.stats.loadingDays}</p>}>
-        <DayStats challenge={challenge} />
-      </Suspense>
+      <Quiet fallback={<p className="m-0 text-sm text-muted lg:col-span-2">{t.stats.daysFailed}</p>}>
+        <Suspense fallback={<p className="m-0 text-sm text-muted lg:col-span-2">{t.stats.loadingDays}</p>}>
+          <DayStats challenge={challenge} />
+        </Suspense>
+      </Quiet>
       <BottomNav />
     </Screen>
   )
 }
 
-function barClass(d: DayStat, over: boolean): string {
+/**
+ * If the day reports cannot be read (e.g. the RPC rate-limits), Stats keeps the
+ * stake tiles and says so, instead of turning into the error screen.
+ */
+class Quiet extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
+
+function barClass(d: DayStat, limit: number): string {
   if (d.result === 'today') return 'bg-lime'
+  // A day never reported counts as lost at claim_refund, so it is over the limit too.
+  const over = d.result === 'lost' || (d.minutes !== null && d.minutes > limit)
   return over ? 'bg-peach' : 'bg-bar'
+}
+
+function dayLabel(d: DayStat, t: Messages): string {
+  if (d.minutes !== null) return t.stats.dayMinutes(d.day, formatMinutes(d.minutes))
+  return t.stats.dayMinutes(d.day, d.result === 'lost' ? t.stats.lostUnreported : t.stats.noReport)
 }
 
 function DayStats({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
-  const stats = useStats()
-  if (!stats) return null
-  // Up to CHART_DAYS days, ending at today (or at day CHART_DAYS early in the challenge).
-  const end = Math.min(stats.days.length, Math.max(challenge.day, CHART_DAYS))
-  const shown = stats.days.slice(Math.max(0, end - CHART_DAYS), end)
+  const stats = useStats(challenge)
+  const window = chartWindow(stats.days.length, challenge.day, CHART_DAYS)
+  const shown = stats.days.slice(window.from, window.to)
   const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
   const summary = [
     [t.stats.avgPerDay, formatMinutes(stats.avgPerDayMin)],
@@ -85,7 +108,7 @@ function DayStats({ challenge }: { challenge: Challenge }) {
       <section aria-label={t.stats.byDay} className="flex flex-col gap-3 rounded-3xl bg-card p-[18px]">
         <div className="flex items-baseline justify-between">
           <h2 className="m-0 font-display text-[22px] font-bold">
-            {stats.days.length > CHART_DAYS ? t.stats.lastDays(shown.length) : t.stats.byDay}
+            {window.moved ? t.stats.lastDays : t.stats.byDay}
           </h2>
           <span className="text-xs text-muted">{t.stats.limit(formatMinutes(challenge.dailyLimitMin))}</span>
         </div>
@@ -98,9 +121,9 @@ function DayStats({ challenge }: { challenge: Challenge }) {
             <div
               key={d.day}
               role="img"
-              aria-label={t.stats.dayMinutes(d.day, d.minutes === null ? t.stats.noReport : formatMinutes(d.minutes))}
-              title={t.stats.dayMinutes(d.day, d.minutes === null ? t.stats.noReport : formatMinutes(d.minutes))}
-              className={`grow-y rounded-[8px] ${barClass(d, d.minutes !== null && d.minutes > challenge.dailyLimitMin)}`}
+              aria-label={dayLabel(d, t)}
+              title={dayLabel(d, t)}
+              className={`grow-y rounded-[8px] ${barClass(d, challenge.dailyLimitMin)}`}
               style={{ height: Math.min(CHART_H, Math.max(4, Math.round((d.minutes ?? 0) * pxPerMin))), '--i': i } as CSSProperties}
             />
           ))}
