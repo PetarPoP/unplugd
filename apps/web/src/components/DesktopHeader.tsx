@@ -21,7 +21,7 @@ function Pills() {
   return (
     <>
       <StreakPill days={challenge.streak} className="h-10" />
-      <BalancePill amount={challenge.myBalance} className="h-10" />
+      {challenge.stake > 0n && <BalancePill amount={challenge.myBalance} className="h-10" />}
     </>
   )
 }

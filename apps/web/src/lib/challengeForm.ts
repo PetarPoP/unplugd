@@ -33,7 +33,11 @@ export function formProblem(form: ChallengeForm): FormProblem | null {
   const problem = nameProblem(form.goalLabel) ?? limitProblem(form)
   if (problem) return problem
   if (!inRange(form.days, 1, MAX_DAYS)) return 'days'
-  // The daily loss is stake / days, so it must be at least one base unit.
-  if (form.stake < BigInt(form.days) || form.stake > MAX_U64) return 'stake'
+  // Free play (stake 0) is fine; otherwise the daily loss, stake / days, must be at least one base unit.
+  const free = form.stake === 0n
+  if ((!free && form.stake < BigInt(form.days)) || form.stake > MAX_U64) return 'stake'
   return form.goal > 0n && form.goal <= MAX_U64 ? null : 'goal'
 }
+
+/** A challenge with nothing at stake: nobody pays, nothing goes to the pool. */
+export const isFreePlay = (stake: bigint) => stake === 0n

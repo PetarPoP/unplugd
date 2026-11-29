@@ -28,12 +28,16 @@ function Stats() {
 
 function StatsScreen({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
-  const tiles = [
-    { label: t.stats.staked, amount: challenge.stake, unit: true },
-    { label: t.stats.toPool, amount: challenge.lostByMe, danger: true },
-    { label: t.stats.stillYours, amount: challenge.myBalance },
-    { label: t.stats.perDay, amount: challenge.perDay },
-  ]
+  // Free play has nothing at stake, so only the days count.
+  const tiles =
+    challenge.stake === 0n
+      ? []
+      : [
+          { label: t.stats.staked, amount: challenge.stake, unit: true },
+          { label: t.stats.toPool, amount: challenge.lostByMe, danger: true },
+          { label: t.stats.stillYours, amount: challenge.myBalance },
+          { label: t.stats.perDay, amount: challenge.perDay },
+        ]
 
   return (
     <Screen desktop="wide" className="gap-3.5 px-5 pt-5 pb-[104px] lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:gap-5">
@@ -42,17 +46,23 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
         <p className="m-0 text-[15px] text-muted">{t.stats.subtitle(challenge.mode, challenge.day, challenge.days)}</p>
       </header>
 
-      <section aria-label={t.stats.stakeAria} className="stagger grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="flex flex-col gap-1 rounded-[22px] bg-card p-4">
-            <span className="text-xs text-muted">{tile.label}</span>
-            <span className={`font-display text-[28px] font-bold ${tile.danger ? 'text-danger' : ''}`}>
-              <CountUsdc amount={tile.amount} />
-              {tile.unit && ' USDC'}
-            </span>
-          </div>
-        ))}
-      </section>
+      {tiles.length === 0 ? (
+        <p className="m-0 rounded-[22px] bg-lime-soft p-4 text-sm font-semibold text-green lg:col-span-2">
+          {t.newChallenge.freeTitle} {t.newChallenge.freeBody}
+        </p>
+      ) : (
+        <section aria-label={t.stats.stakeAria} className="stagger grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4">
+          {tiles.map((tile) => (
+            <div key={tile.label} className="flex flex-col gap-1 rounded-[22px] bg-card p-4">
+              <span className="text-xs text-muted">{tile.label}</span>
+              <span className={`font-display text-[28px] font-bold ${tile.danger ? 'text-danger' : ''}`}>
+                <CountUsdc amount={tile.amount} />
+                {tile.unit && ' USDC'}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* The day reports take a few RPC calls; the rest of the screen does not wait for them. */}
       <Quiet fallback={<p className="m-0 text-sm text-muted lg:col-span-2">{t.stats.daysFailed}</p>}>

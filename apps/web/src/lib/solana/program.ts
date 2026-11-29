@@ -87,6 +87,16 @@ export const findParticipantsOfChallenge = (challenge: Address) => findParticipa
 
 const programErrors = new Map(idl.errors.map((e) => [e.code, e.msg]))
 
+/** A failed transaction with the unplugd program's error code (see src/generated/errors). */
+export class ProgramError extends Error {
+  constructor(
+    message: string,
+    readonly code: number,
+  ) {
+    super(message)
+  }
+}
+
 /**
  * A readable message for a failed transaction: the program's own message for
  * its errors (from the IDL), else the first message in the error's causes.
@@ -95,7 +105,7 @@ export function readableError(error: unknown): Error {
   for (let e: unknown = error; e; e = (e as { cause?: unknown }).cause) {
     if (isSolanaError(e, SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM)) {
       const message = programErrors.get(e.context.code)
-      if (message) return new Error(message)
+      if (message) return new ProgramError(message, e.context.code)
     }
   }
   return error instanceof Error ? error : new Error(String(error))

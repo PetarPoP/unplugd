@@ -56,7 +56,7 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
         </span>
         <div className="flex gap-2">
           <StreakPill days={challenge.streak} />
-          <BalancePill amount={challenge.myBalance} />
+          {challenge.stake > 0n && <BalancePill amount={challenge.myBalance} />}
           <IconLink to="/settings" label={t.nav.settings}>
             <SettingsIcon size={20} />
           </IconLink>

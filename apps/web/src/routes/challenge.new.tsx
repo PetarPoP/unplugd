@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
-import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, type FormProblem } from '../lib/challengeForm'
+import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, isFreePlay, type FormProblem } from '../lib/challengeForm'
 import { useCreateChallenge } from '../lib/data'
 import { errorText } from '../lib/errorText'
 import { useI18n } from '../lib/i18n'
@@ -50,6 +50,7 @@ function NewChallenge() {
 
   const stakeUnits = toUnits(stake)
   const perDay = Number.isInteger(days) && days > 0 ? stakeUnits / BigInt(days) : 0n
+  const free = isFreePlay(stakeUnits)
   const summary = t.newChallenge.summary(formatMinutes(hours * 60 + minutes), usdc(perDay), goal)
   const form = { goalLabel: goal, dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, goal: toUnits(target), days, daySeconds }
   const problem = formProblem(form)
@@ -124,7 +125,7 @@ function NewChallenge() {
             <label htmlFor="stake">
               <MonoLabel>{t.newChallenge.stake}</MonoLabel>
             </label>
-            <NumberField id="stake" value={stake} onChange={setStake} unit="USDC" min={1} />
+            <NumberField id="stake" value={stake} onChange={setStake} unit="USDC" min={0} />
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="days">
@@ -154,17 +155,23 @@ function NewChallenge() {
           <NumberField id="target" value={target} onChange={setTarget} unit="USDC" min={1} surface="bg-canvas" />
         </section>
 
-        <p className="m-0 text-center text-[15px] leading-normal text-ink-soft">
-          {summary.before}
-          <strong className="text-ink">{summary.limit}</strong>
-          {summary.middle}
-          <strong className="text-danger">{summary.perDay}</strong>
-          {summary.after}
-        </p>
+        {free ? (
+          <p className="m-0 rounded-2xl bg-lime-soft p-3 text-center text-[15px] leading-normal text-ink">
+            <strong className="text-green">{t.newChallenge.freeTitle}</strong> {t.newChallenge.freeBody}
+          </p>
+        ) : (
+          <p className="m-0 text-center text-[15px] leading-normal text-ink-soft">
+            {summary.before}
+            <strong className="text-ink">{summary.limit}</strong>
+            {summary.middle}
+            <strong className="text-danger">{summary.perDay}</strong>
+            {summary.after}
+          </p>
+        )}
       </div>
 
       <PrimaryCta onClick={start} disabled={pending || problem !== null} note={note}>
-        {t.newChallenge.lock(usdc(stakeUnits))}
+        {free ? t.newChallenge.startFree : t.newChallenge.lock(usdc(stakeUnits))}
       </PrimaryCta>
     </Screen>
   )

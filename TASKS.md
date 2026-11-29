@@ -97,6 +97,7 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
 | T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
 | T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
+| T38 | Free play: a challenge with a stake of 0 (web part done, program change pending) | `feat/free-play` | P1 | T12 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -223,6 +224,11 @@ and dark.
 ### T32 · Today's minutes on Home
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).
 - One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
+
+### T38 · Free play (stake 0)
+- Why: easier demos and trying the app without devnet USDC.
+- Web (done in `feat/free-play`): the New challenge form takes a stake of 0 and says it is free play ("Start for free"); create and join send no USDC and create the wallet's USDC account in the same transaction if it has none; Home hides the balance pill, Stats shows a free-play note instead of the stake tiles, the invite shows "Free play", and a finished free challenge says there is nothing to claim. Until the program allows it, creating fails with a translated "free play is not switched on yet" message.
+- Program (punff, `program/*`): `create_challenge.rs:58` requires `stake >= days` (devnet simulation: `StakeTooSmall`, 6007, for stake 0). Change it to `require!(args.stake == 0 || args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall)`, add a LiteSVM test for a whole free challenge (create, join, report over the limit, settle, claim), and redeploy. `join_challenge` then moves 0 tokens (allowed by SPL Token; or skip the transfer when the stake is 0), `report_day` already skips a 0 loss, and `claim_refund` pays 0. Mark T38 done after the redeploy.
 
 ### T33 · Day length per challenge (done)
 - `Challenge.day_seconds` (120 to 86 400 in whole minutes, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.

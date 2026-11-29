@@ -17,3 +17,11 @@ export class NotEnoughUsdcError extends Error {
     super('Not enough test USDC for the stake')
   }
 }
+
+/** Free play (stake 0) is not possible yet: the deployed program still needs at least one base unit per day. */
+export class FreePlayUnavailableError extends Error {
+  override name = 'FreePlayUnavailableError'
+  constructor() {
+    super('Free play needs the program update that allows a stake of 0')
+  }
+}

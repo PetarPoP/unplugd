@@ -1,5 +1,11 @@
 // Reads and writes of the unplugd program for the data hooks (T10).
-import { TOKEN_PROGRAM_ADDRESS, fetchAllMaybeToken, fetchMaybeToken, findAssociatedTokenPda } from '@solana-program/token'
+import {
+  TOKEN_PROGRAM_ADDRESS,
+  fetchAllMaybeToken,
+  fetchMaybeToken,
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstructionAsync,
+} from '@solana-program/token'
 import { address, fetchEncodedAccounts, type Address, type Signature, type Instruction, type TransactionSigner } from '@solana/kit'
 import {
   ChallengeState,
@@ -17,9 +23,10 @@ import {
   getClaimRefundInstructionAsync,
   getJoinPoolInstruction,
   getSettleInstruction,
+  UNPLUGD_ERROR__STAKE_TOO_SMALL,
   getProposePayoutInstruction,
 } from '../../generated'
-import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
+import { FreePlayUnavailableError, NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
@@ -32,6 +39,7 @@ import {
   oracleAddress,
   programConfig,
   randomId,
+  ProgramError,
   readableError,
 } from './program'
 import { formProblem } from '../challengeForm'
@@ -138,6 +146,17 @@ async function ensureUsdc(owner: Address, stake: bigint): Promise<Address> {
   return ata
 }
 
+/**
+ * The wallet's USDC account for paying `stake`, and what to send first. Free play
+ * (stake 0) needs no USDC, but the program still takes a USDC account, so it
+ * is created in the same transaction if the wallet has none (no balance needed).
+ */
+async function stakeAccount(signer: TransactionSigner, stake: bigint): Promise<{ userToken: Address; setup: Instruction[] }> {
+  if (stake > 0n) return { userToken: await ensureUsdc(signer.address, stake), setup: [] }
+  const create = await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: signer, owner: signer.address, mint: USDC_MINT })
+  return { userToken: await usdcAccount(signer.address), setup: [create] }
+}
+
 async function send(instructions: Instruction[]) {
   try {
     await client.sendTransaction(instructions)
@@ -224,9 +243,17 @@ export async function createChallengeInstructions(
 export async function createChallenge(input: NewChallenge): Promise<CreatedChallenge> {
   const signer = walletSigner()
   const oracle = oracleAddress()
-  const userToken = await ensureUsdc(signer.address, input.stake)
+  const { userToken, setup } = await stakeAccount(signer, input.stake)
   const { instructions, challenge } = await createChallengeInstructions(signer, input, oracle, userToken)
-  await send(instructions)
+  try {
+    await send([...setup, ...instructions])
+  } catch (error) {
+    // The deployed program may still require at least one base unit per day.
+    if (input.stake === 0n && error instanceof ProgramError && error.code === UNPLUGD_ERROR__STAKE_TOO_SMALL) {
+      throw new FreePlayUnavailableError()
+    }
+    throw error
+  }
   return { inviteCode: challenge }
 }
 
@@ -265,9 +292,9 @@ export async function joinChallenge(code: string): Promise<void> {
   const challenge = await fetchOpenChallenge(code)
   if (!challenge) throw new Error('This invite has expired or does not exist.')
   const pool = await fetchPool(client.rpc, challenge.data.pool)
-  const userToken = await ensureUsdc(signer.address, challenge.data.stake)
+  const { userToken, setup } = await stakeAccount(signer, challenge.data.stake)
 
-  const instructions: Instruction[] = []
+  const instructions: Instruction[] = [...setup]
   if (!pool.data.members.includes(signer.address)) {
     instructions.push(getJoinPoolInstruction({ member: signer, pool: pool.address }, programConfig))
   }
