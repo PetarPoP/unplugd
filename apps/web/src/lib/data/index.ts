@@ -183,5 +183,5 @@ export function useMyName(): { name: string | null } | null {
 export async function saveMyName(name: string): Promise<void> {
   await saveName(name)
   setResource('me:name', { name })
-  void refreshResources('game:')
+  void refreshResources('game:', 'challenges:')
 }

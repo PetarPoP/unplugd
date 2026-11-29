@@ -35,6 +35,8 @@ export function setResource<T>(key: string, value: T) {
 }
 
 let refreshing = false
+/** Prefixes asked for while a refresh ran; they run right after it, so a save's refresh is not lost. */
+const queued = new Set<string>()
 
 /**
  * Loads the cached keys starting with `prefix` again in the background and
@@ -43,11 +45,14 @@ let refreshing = false
  * result; a key that changed meanwhile (a save, an invalidation) is left alone,
  * so a slow refresh never brings older data back.
  */
-export async function refreshResources(prefix: string) {
-  if (refreshing) return
+export async function refreshResources(...prefixes: string[]) {
+  if (refreshing) {
+    prefixes.forEach((p) => queued.add(p))
+    return
+  }
   refreshing = true
   try {
-    const entries = [...loaders].filter(([key]) => key.startsWith(prefix) && cache.has(key))
+    const entries = [...loaders].filter(([key]) => prefixes.some((p) => key.startsWith(p)) && cache.has(key))
     const before = entries.map(([key]) => cache.get(key))
     const results = await Promise.allSettled(entries.map(([, load]) => load()))
     results.forEach((result, i) => {
@@ -58,6 +63,11 @@ export async function refreshResources(prefix: string) {
     listeners.forEach((l) => l())
   } finally {
     refreshing = false
+  }
+  if (queued.size > 0) {
+    const next = [...queued]
+    queued.clear()
+    await refreshResources(...next)
   }
 }
 

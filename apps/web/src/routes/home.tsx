@@ -113,7 +113,7 @@ function useLiveRefresh(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const refresh = () => {
-      if (document.visibilityState === 'visible') void refreshResources('game:')
+      if (document.visibilityState === 'visible') void refreshResources('game:', 'challenges:')
     }
     const id = setInterval(refresh, LIVE_REFRESH_MS)
     document.addEventListener('visibilitychange', refresh)
