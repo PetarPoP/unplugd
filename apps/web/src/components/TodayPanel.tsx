@@ -5,7 +5,8 @@ import { errorText } from '../lib/errorText'
 import { formatCountdown } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useCountUp } from '../lib/motion'
-import { phaseOf } from '../lib/phase'
+import { phaseOf, type Phase } from '../lib/phase'
+import { finalizeMyChallenge } from '../server/oracle/api'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
 import { CountUsdc, LimitBar } from './ui'
@@ -35,9 +36,32 @@ export function TodayPanel({ challenge, size }: { challenge: Challenge; size: Si
       reloadData()
     }
   }, [phase])
+  useFinalReport(challenge, phase)
   if (phase === 'upcoming') return <Countdown seconds={challenge.startsAt - now} size={size} />
   if (phase === 'running') return <MinutesLeft challenge={challenge} size={size} now={now} />
   return <Finished challenge={challenge} size={size} waitSeconds={phase === 'waiting' ? challenge.settleAfter - now : null} />
+}
+
+/** Challenges already sent for their final report in this page load. */
+const finalAsked = new Set<string>()
+
+/**
+ * A finished staked challenge: ask the oracle once to put everyone's days
+ * on-chain (T45), then reload so the refund shows what was recorded.
+ */
+function useFinalReport(challenge: Challenge, phase: Phase) {
+  const address = challenge.inviteCode
+  const staked = challenge.stake > 0n
+  const over = phase === 'waiting' || phase === 'claim'
+  useEffect(() => {
+    if (!staked || !over || finalAsked.has(address)) return
+    finalAsked.add(address)
+    finalizeMyChallenge({ data: { challengeAddress: address } })
+      .then(({ reported }) => {
+        if (reported > 0) reloadData()
+      })
+      .catch(() => finalAsked.delete(address))
+  }, [address, staked, over])
 }
 
 function Label({ children }: { children: string }) {

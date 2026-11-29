@@ -256,13 +256,21 @@ screens are in `src/components/StatusScreens.tsx`.
   and tests, and their limit must be shorter than the day). Players can
   join a challenge until the end of its first day.
 - Instructions: `create_pool`, `join_pool`, `create_challenge`,
-  `join_challenge` (pays the stake), `report_day` (signed by the
-  oracle), `settle` / `claim_refund` (after the end), `propose_payout`,
-  `approve_payout` (majority of members), `execute_payout`.
+  `join_challenge` (pays the stake), `report_days` (signed by the
+  oracle, once per player after the last day; `report_day` records a
+  single day), `settle` / `claim_refund` (after the end),
+  `propose_payout`, `approve_payout` (majority of members),
+  `execute_payout`.
 - SOT mode rule: daily loss = `stake / number_of_days`. Every day over
   the limit, that amount moves from `stake_vault` to `pool_vault`. The
   player gets the rest back at the end.
-- `report_day` works only once a day is over (day `d` ends at
+- Money moves once. Phones send each finished day to the server, which
+  stores it (§6.4); after the challenge's last day the oracle sends
+  `report_days(minutes)` for each player: entry `d` is day `d`,
+  `65535` = no report, days already recorded are skipped, and one
+  token transfer carries the whole loss. A call with nothing new fails
+  with `NothingToReport` (treated as done). `report_day` (one day, one
+  transfer) works once a day is over (day `d` ends at
   `start + (d + 1) days`). The oracle has one more day after the last
   day; then anyone can `settle`. In `claim_refund`, **a day that was
   never reported counts as over the limit**, so turning off tracking
@@ -274,7 +282,7 @@ screens are in `src/components/StatusScreens.tsx`.
 - Every new instruction gets a test (LiteSVM or Anchor test) in the same PR.
 
 ### 6.4 Oracle and secrets
-- `report_day` is signed by the backend **oracle keypair**. Its key
+- `report_days` is signed by the backend **oracle keypair**. Its key
   (and the program deploy key) comes from `sec get NAME`, never from
   the repo. `*.json` keypairs are in `.gitignore`.
 - The oracle logic lives in `apps/web/src/server/oracle/`. The Android
@@ -285,6 +293,14 @@ screens are in `src/components/StatusScreens.tsx`.
   (`dayReportMessage`, both in `src/lib/oracle/messages.ts`).
 - The oracle takes SOT only from the Android app (§6.5). Keep a record
   of every report (who, day, minutes).
+- A staked challenge's day report is checked against the challenge
+  on-chain (participant, day in range and over, not settled), then
+  stored in D1 (`chain_reports`, the record; the first report of a day
+  wins) and answered `200 { stored }`. Nothing is sent per day. Once
+  the last day is over, `sendFinalReport` (`src/server/oracle/final.ts`)
+  sends `report_days` for the player. It runs when a report arrives
+  after the last day, and from Home through the server function
+  `finalizeMyChallenge` (any page may call it; it is idempotent).
 
 ### 6.5 SOT source: Android only
 No web API can read screen time, on Android or iOS (File System Access

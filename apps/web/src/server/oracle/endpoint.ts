@@ -1,13 +1,15 @@
 // HTTP side of `POST /api/sot/report`. Response contract for the Android
 // app (T24):
-//   200 { signature }    sent on-chain, the day is done
+//   200 { stored }       the day is in the database, the app is done with it.
+//                        A free challenge keeps it there (T38); a staked one
+//                        goes on-chain once after the last day (T45).
 //   400 / 401 { error }  rejected for good, do not retry
 //   503 { error }        keep the day queued, retry after `Retry-After` seconds
-//   200 { stored }       a free challenge's day is in the database (T38)
 import { storeFreeReport } from '../db/reports'
 import type { Db } from '../db/store'
+import { sendFinalReport } from './final'
 import { verifyDayReport, type DayReport, type VerifyResult } from './report'
-import { sendReportDay } from './send'
+import { storeStakedReport } from './staked'
 
 const RETRY_SERVER_ERROR_S = 5 * 60
 
@@ -25,8 +27,28 @@ async function storeIfFree(db: Db, report: DayReport): Promise<Response | null> 
   return Response.json({ error: result.error }, { status: 400 })
 }
 
-/** `db`: the game database (the Worker's binding); without it, every report goes on-chain. */
-export async function handleReportRequest(request: Request, db?: Db): Promise<Response> {
+/** A staked challenge's day: stored now, and put on-chain with the rest once its last day is over. */
+async function storeStaked(db: Db, report: DayReport): Promise<Response> {
+  const result = await storeStakedReport(db, report)
+  if (!result.ok) {
+    if (result.reason === 'rejected') {
+      console.info('[oracle] report rejected', result.error)
+      return Response.json({ error: result.error }, { status: 400 })
+    }
+    if (result.retryAfter) return retryLater(result.error, result.retryAfter)
+    console.error('[oracle] checking the challenge failed', result.error)
+    return retryLater('chain-unavailable', RETRY_SERVER_ERROR_S)
+  }
+  // A late report still lands on-chain; if that fails, the report is safe and Home retries it.
+  if (result.lastDayOver) {
+    const final = await sendFinalReport(db, report.challenge, report.user)
+    if (!final.ok) console.error('[oracle] final report failed', report.challenge, report.user, final.error)
+  }
+  return Response.json({ stored: result.stored })
+}
+
+/** `db`: the game database (the Worker's binding). */
+export async function handleReportRequest(request: Request, db: Db): Promise<Response> {
   const body: unknown = await request.json().catch(() => null)
 
   let result: VerifyResult
@@ -42,34 +64,16 @@ export async function handleReportRequest(request: Request, db?: Db): Promise<Re
     return Response.json({ error: result.error }, { status: result.error === 'invalid-body' ? 400 : 401 })
   }
 
-  // The transaction (and its DayReported event) is the record of a sent
-  // report; this line is the record of the ones that never reach the chain.
   console.info('[oracle] verified report', JSON.stringify(result.report))
 
-  if (db) {
-    try {
-      const stored = await storeIfFree(db, result.report)
-      if (stored) return stored
-    } catch (err) {
-      console.error('[reports] storing failed', err)
-      return retryLater('server-error', RETRY_SERVER_ERROR_S)
-    }
+  try {
+    const stored = await storeIfFree(db, result.report)
+    if (stored) return stored
+    // A phone reporting for itself only plays free challenges; on-chain ones need the wallet link (AGENTS.md §6.4).
+    if (result.report.user === result.report.device) return Response.json({ error: 'not-a-participant' }, { status: 400 })
+    return await storeStaked(db, result.report)
+  } catch (err) {
+    console.error('[reports] storing failed', err)
+    return retryLater('server-error', RETRY_SERVER_ERROR_S)
   }
-
-  // A phone reporting for itself only plays free challenges; on-chain ones need the wallet link (AGENTS.md §6.4).
-  if (result.report.user === result.report.device) return Response.json({ error: 'not-a-participant' }, { status: 400 })
-
-  const sent = await sendReportDay(result.report)
-  if (sent.ok) return Response.json({ signature: sent.signature })
-  if (sent.reason === 'rejected') {
-    console.info('[oracle] report_day rejected', sent.error)
-    return Response.json({ error: sent.error }, { status: 400 })
-  }
-  if (sent.retryAfter) {
-    // Not yet (e.g. the phone's clock is ahead of the chain's): expected, not an error.
-    console.info('[oracle] report_day later', sent.error, `${sent.retryAfter} s`)
-    return retryLater(sent.error, sent.retryAfter)
-  }
-  console.error('[oracle] sending report_day failed', sent.error)
-  return retryLater('report-day-unavailable', RETRY_SERVER_ERROR_S)
 }

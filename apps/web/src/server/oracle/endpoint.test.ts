@@ -1,10 +1,11 @@
 // The status codes are a contract with the Android app (T24): 400 / 401
 // make it drop a day, 503 makes it keep the day and retry.
-import type { Signature } from '@solana/kit'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Db } from '../db/store'
 import { handleReportRequest } from './endpoint'
+import * as final from './final'
 import * as report from './report'
-import * as send from './send'
+import * as staked from './staked'
 import { newSigner, signedReport } from './test-helpers'
 
 vi.mock('./report', async (importOriginal) => {
@@ -12,14 +13,24 @@ vi.mock('./report', async (importOriginal) => {
   return { ...actual, verifyDayReport: vi.fn(actual.verifyDayReport) }
 })
 
-// No chain in unit tests: each test says what sending `report_day` returns.
-vi.mock('./send', () => ({ sendReportDay: vi.fn() }))
+// No chain or database in unit tests: each test says what the staked path returns.
+vi.mock('./staked', () => ({ storeStakedReport: vi.fn() }))
+vi.mock('./final', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./final')>()),
+  sendFinalReport: vi.fn(),
+}))
 
 let body: Awaited<ReturnType<typeof signedReport>>
+const db = {} as Db
 
 beforeAll(async () => {
   const [wallet, device, challenge] = await Promise.all([newSigner(), newSigner(), newSigner()])
   body = await signedReport(wallet, device, challenge.address)
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
 })
 
 function post(payload: unknown) {
@@ -29,75 +40,104 @@ function post(payload: unknown) {
       headers: { 'content-type': 'application/json' },
       body: typeof payload === 'string' ? payload : JSON.stringify(payload),
     }),
+    db,
   )
 }
 
+/** The database answers "not a free challenge", so the report is a staked one. */
+async function onChain() {
+  const reports = await import('../db/reports')
+  return vi.spyOn(reports, 'storeFreeReport').mockResolvedValue(null)
+}
+
 describe('POST /api/sot/report, free play (T40)', () => {
-  it('stores a free challenge in the database and never sends it on-chain', async () => {
-    const db = await import('../db/reports')
-    const spy = vi.spyOn(db, 'storeFreeReport').mockResolvedValueOnce({ ok: true, stored: true })
-    vi.spyOn(console, 'info').mockImplementation(() => {})
-    vi.mocked(send.sendReportDay).mockClear()
-    const res = await handleReportRequest(
-      new Request('http://localhost/api/sot/report', { method: 'POST', body: JSON.stringify(body) }),
-      {} as import('../db/store').Db,
-    )
+  it('stores a free challenge in the database and never touches the chain', async () => {
+    const reports = await import('../db/reports')
+    const spy = vi.spyOn(reports, 'storeFreeReport').mockResolvedValueOnce({ ok: true, stored: true })
+    const res = await post(body)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ stored: true })
-    expect(send.sendReportDay).not.toHaveBeenCalled()
+    expect(staked.storeStakedReport).not.toHaveBeenCalled()
     spy.mockRestore()
   })
 
   it('rejects a self-report for a challenge that is not free: on-chain needs the wallet link', async () => {
+    await onChain()
     const device = await newSigner()
     const self = { ...(await signedReport(device, device, (await newSigner()).address)), linkSignature: '' }
-    vi.spyOn(console, 'info').mockImplementation(() => {})
-    vi.mocked(send.sendReportDay).mockClear()
     const res = await post(self)
     expect(res.status).toBe(400)
-    expect(send.sendReportDay).not.toHaveBeenCalled()
+    expect(staked.storeStakedReport).not.toHaveBeenCalled()
   })
 })
 
-describe('POST /api/sot/report', () => {
-  it('answers 200 with the signature once report_day is confirmed', async () => {
-    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: true, signature: 'sig1' as Signature })
-    vi.spyOn(console, 'info').mockImplementation(() => {})
-    const res = await post(body)
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ signature: 'sig1' })
-    expect(send.sendReportDay).toHaveBeenLastCalledWith(
-      expect.objectContaining({ user: body.wallet, challenge: body.challenge, day: body.day, minutes: body.minutes }),
-    )
+describe('POST /api/sot/report, staked (T45)', () => {
+  beforeEach(async () => {
+    await onChain()
   })
 
-  it('answers 400 when the program rejects the day for good', async () => {
-    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'rejected', error: 'DayAlreadyReported' })
-    vi.spyOn(console, 'info').mockImplementation(() => {})
+  it('stores the day and answers 200: nothing is sent on-chain yet', async () => {
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: true, stored: true, lastDayOver: false })
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ stored: true })
+    expect(staked.storeStakedReport).toHaveBeenLastCalledWith(
+      db,
+      expect.objectContaining({ user: body.wallet, challenge: body.challenge, day: body.day, minutes: body.minutes }),
+    )
+    expect(final.sendFinalReport).not.toHaveBeenCalled()
+  })
+
+  it('answers 200 for a duplicate day, the first report stays', async () => {
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: true, stored: false, lastDayOver: false })
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ stored: false })
+  })
+
+  it('sends the final report when the last day is already over, and still answers 200 if it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: true, stored: true, lastDayOver: true })
+    vi.mocked(final.sendFinalReport).mockResolvedValueOnce({ ok: false, reason: 'retry', error: 'rpc down' })
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    expect(final.sendFinalReport).toHaveBeenCalledWith(db, body.challenge, body.wallet)
+  })
+
+  it('answers 400 when the report is rejected for good, e.g. the challenge is settled', async () => {
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: false, reason: 'rejected', error: 'ChallengeSettled' })
     const res = await post(body)
     expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: 'DayAlreadyReported' })
+    expect(await res.json()).toEqual({ error: 'ChallengeSettled' })
   })
 
   it('tells the phone when to come back for a day that is not over yet', async () => {
-    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'DayNotOver', retryAfter: 120 })
-    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: false, reason: 'later', error: 'DayNotOver', retryAfter: 120 })
     const res = await post(body)
     expect(res.status).toBe(503)
     expect(res.headers.get('retry-after')).toBe('120')
     expect(await res.json()).toEqual({ error: 'DayNotOver' })
   })
 
-  it('keeps the day queued with 503 and Retry-After when sending fails on our side', async () => {
-    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'rpc down' })
-    vi.spyOn(console, 'info').mockImplementation(() => {})
-    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+  it('keeps the day queued with 503 when the chain cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: false, reason: 'later', error: 'rpc down' })
     const res = await post(body)
     expect(res.status).toBe(503)
     expect(res.headers.get('retry-after')).toBe('300')
-    expect(await res.json()).toEqual({ error: 'report-day-unavailable' })
+    expect(await res.json()).toEqual({ error: 'chain-unavailable' })
   })
 
+  it('keeps the day queued with 503 when the database fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(staked.storeStakedReport).mockRejectedValueOnce(new Error('D1 down'))
+    const res = await post(body)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: 'server-error' })
+  })
+})
+
+describe('POST /api/sot/report, bad requests', () => {
   it('answers 401 to a bad signature', async () => {
     const res = await post({ ...body, minutes: 12 })
     expect(res.status).toBe(401)

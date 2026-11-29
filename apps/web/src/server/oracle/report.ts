@@ -1,7 +1,7 @@
-// Checks a day report sent by the Android app (T24) before the oracle
-// signs `report_day` (staked) or stores the day (free play, T38). The wallet's device-link signature
+// Checks a day report sent by the Android app (T24) before the server
+// stores the day (staked, T45, or free play, T38). The wallet's device-link signature
 // travels with every report, so the server keeps no state. Replaying a
-// report changes nothing, because the program accepts each day once.
+// report changes nothing, because the first report of a day wins.
 import {
   getPublicKeyFromAddress,
   isAddress,
