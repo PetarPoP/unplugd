@@ -212,7 +212,7 @@ async function reportDirect(oracle: KeyPairSigner, player: Player, day: number, 
   const { pool, challenge } = loadState()
   const [participant] = await findParticipantPda({ challenge, user: player.wallet.address }, programConfig)
   const ix = await getReportDayInstructionAsync(
-    { oracle, pool, challenge, participant, album: await findAlbumPda(player.wallet.address), mint: USDC_MINT, tokenProgram: TOKEN_PROGRAM_ADDRESS, day, minutes },
+    { oracle, pool, challenge, participant, album: await findAlbumPda(PROGRAM_ADDRESS, player.wallet.address), mint: USDC_MINT, tokenProgram: TOKEN_PROGRAM_ADDRESS, day, minutes },
     programConfig,
   )
   return `sent ${await send(oracle, [ix])}`
@@ -292,7 +292,7 @@ async function finish() {
     const participant = await fetchMaybeParticipant(rpc, address)
     if (!participant.exists || participant.data.refunded) continue
     const ix = await getClaimRefundInstructionAsync(
-      { user: player.wallet, pool, challenge, album: await findAlbumPda(player.wallet.address), mint: USDC_MINT, userToken: await usdcAccount(player.wallet.address), tokenProgram: TOKEN_PROGRAM_ADDRESS },
+      { user: player.wallet, pool, challenge, album: await findAlbumPda(PROGRAM_ADDRESS, player.wallet.address), mint: USDC_MINT, userToken: await usdcAccount(player.wallet.address), tokenProgram: TOKEN_PROGRAM_ADDRESS },
       programConfig,
     )
     console.log(`${player.member.name} refund -> ${await send(player.wallet, [ix])}`)

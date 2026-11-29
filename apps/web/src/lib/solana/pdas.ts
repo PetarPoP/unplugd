@@ -1,19 +1,19 @@
-// Sticker PDAs (T34), without the wallet client, so server code can use them too.
-// Codama names the album seed after one instruction's field, so these are clearer.
+// Sticker PDAs (T34), with the program address passed in, so the server and
+// Node scripts (no Vite env) can use them too. Codama names the album seed
+// after one instruction's field, so these are clearer.
 import { getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder, type Address } from '@solana/kit'
-import { PROGRAM_ADDRESS } from './config'
 
-export async function findAlbumPda(user: Address): Promise<Address> {
+export async function findAlbumPda(programAddress: Address, user: Address): Promise<Address> {
   const [pda] = await getProgramDerivedAddress({
-    programAddress: PROGRAM_ADDRESS,
+    programAddress,
     seeds: [getUtf8Encoder().encode('album'), getAddressEncoder().encode(user)],
   })
   return pda
 }
 
-export async function findMatchPda(challenger: Address, matchId: bigint): Promise<Address> {
+export async function findMatchPda(programAddress: Address, challenger: Address, matchId: bigint): Promise<Address> {
   const [pda] = await getProgramDerivedAddress({
-    programAddress: PROGRAM_ADDRESS,
+    programAddress,
     seeds: [getUtf8Encoder().encode('match'), getAddressEncoder().encode(challenger), getU64Encoder().encode(matchId)],
   })
   return pda

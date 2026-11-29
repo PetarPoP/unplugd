@@ -157,7 +157,7 @@ async function sendAndConfirm(rpc: Rpc, signer: KeyPairSigner, report: DayReport
   const config = { programAddress: PROGRAM_ADDRESS }
   const [participant] = await findParticipantPda({ challenge: report.challenge, user: report.user }, config)
   const instruction = await getReportDayInstructionAsync(
-    { oracle: signer, pool, challenge: report.challenge, participant, album: await findAlbumPda(report.user), mint, day: report.day, minutes: report.minutes },
+    { oracle: signer, pool, challenge: report.challenge, participant, album: await findAlbumPda(PROGRAM_ADDRESS, report.user), mint, day: report.day, minutes: report.minutes },
     config,
   )
   const { value: blockhash } = await rpc.getLatestBlockhash().send()
