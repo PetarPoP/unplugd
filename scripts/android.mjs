@@ -127,22 +127,23 @@ function watch(adb, options) {
   let online = new Set()
   const warned = new Set()
   console.log('Watching USB. Plug phones in and out; Ctrl+C to stop.')
-  const tick = () => {
-    const now = new Set()
-    for (const [serial, state] of devices(adb)) {
-      if (state === 'unauthorized' && !warned.has(serial)) {
-        console.log(`! ${serial}: accept "Allow USB debugging" on the phone`)
-        warned.add(serial)
-      }
-      if (state !== 'device') continue
-      now.add(serial)
-      if (online.has(serial)) continue
-      if (!installed.has(serial)) {
-        if (setUp(adb, serial, options)) installed.add(serial)
-      } else if (options.localPort) {
-        console.log(`↻ ${model(adb, serial)}: back, tunnel ${tunnel(adb, serial, options.localPort) ? 'restored' : 'FAILED'}`)
-      }
+  /** A phone that just showed up: install it the first time, else restore its tunnel. */
+  const arrived = (serial) => {
+    if (!installed.has(serial)) {
+      if (setUp(adb, serial, options)) installed.add(serial)
+    } else if (options.localPort) {
+      console.log(`↻ ${model(adb, serial)}: back, tunnel ${tunnel(adb, serial, options.localPort) ? 'restored' : 'FAILED'}`)
     }
+  }
+  const tick = () => {
+    const all = devices(adb)
+    for (const [serial, state] of all) {
+      if (state !== 'unauthorized' || warned.has(serial)) continue
+      console.log(`! ${serial}: accept "Allow USB debugging" on the phone`)
+      warned.add(serial)
+    }
+    const now = new Set(all.filter(([, state]) => state === 'device').map(([serial]) => serial))
+    for (const serial of now) if (!online.has(serial)) arrived(serial)
     for (const serial of online) if (!now.has(serial)) console.log(`· ${serial} unplugged`)
     online = now
   }
