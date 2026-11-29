@@ -54,8 +54,8 @@ pub fn handle_create_challenge(ctx: Context<CreateChallenge>, args: CreateChalle
         UnplugdError::InvalidDailyLimit
     );
     require!((1..=MAX_DAYS).contains(&args.days), UnplugdError::InvalidDays);
-    // The daily loss is stake / days, so it must be at least one base unit.
-    require!(args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall);
+    // Free play (stake 0) is allowed; a real stake must be at least one base unit per day.
+    require!(args.stake == 0 || args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall);
     require!(args.start >= Clock::get()?.unix_timestamp, UnplugdError::StartInPast);
     // Whole minutes, because report_day caps the minutes at the day's length.
     require!(
