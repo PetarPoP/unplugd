@@ -173,7 +173,6 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
   )
 }
 
-/** A finished free challenge: the same crew straight into a new one. */
 /**
  * A finished challenge (T46): who went over how often, what each one lost and
  * gets back, and the crew wallet those losses went into. Fewest days over first.
@@ -230,6 +229,7 @@ function CrewWallet() {
   )
 }
 
+/** A finished free challenge: the same crew straight into a new one. */
 function PlayAgain({ code, name }: { code: string; name: string }) {
   const { t } = useI18n()
   return (
