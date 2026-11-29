@@ -5,6 +5,8 @@ dist/
 .tanstack/
 .env
 .env.*
+# `pnpm demo` state (addresses of the demo pool and challenge)
+.demo/
 !.env.example
 target/
 .anchor/
