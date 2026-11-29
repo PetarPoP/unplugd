@@ -23,6 +23,9 @@ pub struct ReportDay<'info> {
     #[account(mut, seeds = [POOL_VAULT_SEED, pool.key().as_ref()], bump = pool.vault_bump)]
     pub pool_vault: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
+    /// Earns a pack for a day under the limit (T34).
+    #[account(mut, seeds = [ALBUM_SEED, participant.user.as_ref()], bump = album.bump)]
+    pub album: Box<Account<'info, Album>>,
 }
 
 /// Records the screen time of `day` (0-based) for one player. Over the limit,
@@ -46,6 +49,9 @@ pub fn handle_report_day(ctx: Context<ReportDay>, day: u16, minutes: u16) -> Res
         let participant = &ctx.accounts.participant;
         let remaining = participant.staked.checked_sub(participant.lost).ok_or(UnplugdError::Overflow)?;
         loss = challenge.daily_loss().min(remaining);
+    } else {
+        // Staying off the phone is how you collect stickers.
+        ctx.accounts.album.add_packs(1)?;
     }
 
     if loss > 0 {

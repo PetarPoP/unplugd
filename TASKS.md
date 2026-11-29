@@ -85,7 +85,7 @@ day ends (T33).
 | T31 | ~~Link the phone from the web app (`/link-device`, deep links)~~ (done) | `feat/link-device` | P0 | T24 | punff |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
 | T33 | ~~Program: day length per challenge (short demo days)~~ (done) | `program/day-length` | P0 | T07 | punff |
-| T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
+| T34 | ~~Program: sticker album, packs and sticker matches~~ (done) | `program/stickers` | P1 | T33 | punff |
 | T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
 | T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
 | T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
@@ -221,7 +221,7 @@ and dark.
 - The web app, the oracle (`send.ts`), the demo script and the Android parser (`ChallengeAccount`) read the new field. The account layout changes, so the program is redeployed and old devnet challenges stop decoding.
 - Done: `day_seconds` is the last field of `Challenge` (offset 114), so the other offsets the Android app reads stay the same. `NewChallenge.daySeconds` (default 86 400); a short-day challenge starts a minute after it is created, a real one at the next local midnight (the form option comes with T12). A short day needs a limit shorter than the day, and `report_day` caps the minutes at the day length. The demo uses 10-minute days (`DEMO_DAY_SECONDS`). The Android app also runs its report job 20 s after each day ends (the hourly job stays as the catch-up). Redeployed on devnet (program extended by 100 KB, room for T34). Tests: a 3-day challenge of 5-minute days in LiteSVM, the oracle's day check, the web day math and the Android parser and windows.
 
-### T34 · Sticker album, packs and matches (program)
+### T34 · Sticker album, packs and matches (program) (done)
 The "sličice" layer, like the sticker albums we collected as kids. The
 money stays the same; stickers are only for fun and bragging, never
 money.
@@ -234,6 +234,7 @@ money.
   - bliža: both throw at a wall at a hidden distance, closer wins;
   - SOT duel (T18): the stickers go to whoever lost fewer days in a shared challenge.
 - LiteSVM tests for every instruction.
+- Done: rules in `src/games.rs` (pure, unit-tested: pack odds 78 / 19 / 3 %, each game's result), shared match steps in `src/matches.rs`. 36 stickers: 24 common, 9 rare, 3 shiny; 4 per pack. The challenger has 24 h to reveal. A duel can only be made and accepted before day 1 of its challenge ends, by two of its players, and is resolved after the oracle's extra day; unreported days count as lost. The oracle (`send.ts`) and the demo script pass the album to `report_day` and `claim_refund`; `src/lib/solana/pdas.ts` has `findAlbumPda` / `findMatchPda` for server and browser. 8 LiteSVM tests in `tests/test_stickers.rs` (welcome pack, packs from days and a perfect run, duplicates only, reveal and bad reveals, timeout, cancel, duel, late duel).
 
 ### T35 · Local end-to-end run
 - A script that starts `solana-test-validator` with the program and a test USDC mint, funds players, and runs the web app against it, so the whole flow works without devnet faucets.

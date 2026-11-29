@@ -58,4 +58,30 @@ pub enum UnplugdError {
     InvalidDayLength,
     #[msg("A short day needs a daily limit shorter than the day")]
     LimitLongerThanDay,
+    #[msg("No unopened packs")]
+    NoPacks,
+    #[msg("There is no such sticker")]
+    InvalidSticker,
+    #[msg("Only duplicates can be bet: you always keep one of each sticker")]
+    NotADuplicate,
+    #[msg("Bet between 1 and 5 stickers, and as many as the challenger")]
+    InvalidBet,
+    #[msg("You cannot play against yourself")]
+    SelfMatch,
+    #[msg("This is not your match")]
+    NotYourMatch,
+    #[msg("This match is not open")]
+    MatchNotOpen,
+    #[msg("This match is not waiting for a reveal")]
+    MatchNotAccepted,
+    #[msg("That pick is not allowed in this game")]
+    InvalidPick,
+    #[msg("The reveal does not match the commitment")]
+    BadReveal,
+    #[msg("The challenger can still reveal")]
+    RevealStillOpen,
+    #[msg("A duel needs both players in its challenge, before day 1 is over")]
+    InvalidDuel,
+    #[msg("The duel's challenge is not over yet")]
+    DuelNotOver,
 }

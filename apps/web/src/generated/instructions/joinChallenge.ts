@@ -40,7 +40,11 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
-import { findParticipantPda, findStakeVaultPda } from "../pdas";
+import {
+  findJoinChallengeAlbumPda,
+  findParticipantPda,
+  findStakeVaultPda,
+} from "../pdas";
 import { UNPLUGD_PROGRAM_ADDRESS } from "../programs";
 
 export const JOIN_CHALLENGE_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -66,6 +70,7 @@ export type JoinChallengeInstruction<
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   TAccountSystemProgram extends string | AccountMeta<string> =
     "11111111111111111111111111111111",
+  TAccountAlbum extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -98,6 +103,9 @@ export type JoinChallengeInstruction<
       TAccountSystemProgram extends string
         ? ReadonlyAccount<TAccountSystemProgram>
         : TAccountSystemProgram,
+      TAccountAlbum extends string
+        ? WritableAccount<TAccountAlbum>
+        : TAccountAlbum,
       ...TRemainingAccounts,
     ]
   >;
@@ -143,6 +151,7 @@ export type JoinChallengeAsyncInput<
     InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   user: TAccountUser;
   pool: TAccountPool;
@@ -154,6 +163,8 @@ export type JoinChallengeAsyncInput<
   participant?: TAccountParticipant;
   tokenProgram?: TAccountTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  /** Created with the first challenge, with a welcome pack (T34). */
+  album?: TAccountAlbum;
 };
 
 export async function getJoinChallengeInstructionAsync<
@@ -166,6 +177,7 @@ export async function getJoinChallengeInstructionAsync<
   TAccountParticipant extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: JoinChallengeAsyncInput<
@@ -177,7 +189,8 @@ export async function getJoinChallengeInstructionAsync<
     TAccountStakeVault,
     TAccountParticipant,
     TAccountTokenProgram,
-    TAccountSystemProgram
+    TAccountSystemProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -220,6 +233,10 @@ export async function getJoinChallengeInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountSystemProgram,
       InstructionAccountInputAddress<TAccountSystemProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >
 > {
@@ -268,6 +285,7 @@ export async function getJoinChallengeInstructionAsync<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -309,6 +327,17 @@ export async function getJoinChallengeInstructionAsync<
     accounts.systemProgram.value =
       "11111111111111111111111111111111" as Address<"11111111111111111111111111111111">;
   }
+  if (!accounts.album.value) {
+    accounts.album.value = await findJoinChallengeAlbumPda(
+      {
+        user: getAddressFromResolvedInstructionAccount(
+          "user",
+          accounts.user.value,
+        ),
+      },
+      { programAddress },
+    );
+  }
 
   return Object.freeze({
     accounts: [
@@ -321,6 +350,7 @@ export async function getJoinChallengeInstructionAsync<
       getAccountMeta("participant", accounts.participant),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
       getAccountMeta("systemProgram", accounts.systemProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getJoinChallengeInstructionDataEncoder().encode({}),
     programAddress,
@@ -361,6 +391,10 @@ export async function getJoinChallengeInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountSystemProgram,
       InstructionAccountInputAddress<TAccountSystemProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -377,6 +411,7 @@ export type JoinChallengeInput<
     InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   user: TAccountUser;
   pool: TAccountPool;
@@ -388,6 +423,8 @@ export type JoinChallengeInput<
   participant: TAccountParticipant;
   tokenProgram?: TAccountTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  /** Created with the first challenge, with a welcome pack (T34). */
+  album: TAccountAlbum;
 };
 
 export function getJoinChallengeInstruction<
@@ -400,6 +437,7 @@ export function getJoinChallengeInstruction<
   TAccountParticipant extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: JoinChallengeInput<
@@ -411,7 +449,8 @@ export function getJoinChallengeInstruction<
     TAccountStakeVault,
     TAccountParticipant,
     TAccountTokenProgram,
-    TAccountSystemProgram
+    TAccountSystemProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -453,6 +492,10 @@ export function getJoinChallengeInstruction<
   ResolvedInstructionAccountMeta<
     TAccountSystemProgram,
     InstructionAccountInputAddress<TAccountSystemProgram>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountAlbum,
+    InstructionAccountInputAddress<TAccountAlbum>
   >
 > {
   // Program address.
@@ -500,6 +543,7 @@ export function getJoinChallengeInstruction<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -527,6 +571,7 @@ export function getJoinChallengeInstruction<
       getAccountMeta("participant", accounts.participant),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
       getAccountMeta("systemProgram", accounts.systemProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getJoinChallengeInstructionDataEncoder().encode({}),
     programAddress,
@@ -567,6 +612,10 @@ export function getJoinChallengeInstruction<
     ResolvedInstructionAccountMeta<
       TAccountSystemProgram,
       InstructionAccountInputAddress<TAccountSystemProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -587,6 +636,8 @@ export type ParsedJoinChallengeInstruction<
     participant: TAccountMetas[6];
     tokenProgram: TAccountMetas[7];
     systemProgram: TAccountMetas[8];
+    /** Created with the first challenge, with a welcome pack (T34). */
+    album: TAccountMetas[9];
   };
   data: JoinChallengeInstructionData;
 };
@@ -599,12 +650,12 @@ export function parseJoinChallengeInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedJoinChallengeInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 9) {
+  if (instruction.accounts.length < 10) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 9,
+        expectedAccountMetas: 10,
       },
     );
   }
@@ -626,6 +677,7 @@ export function parseJoinChallengeInstruction<
       participant: getNextAccount(),
       tokenProgram: getNextAccount(),
       systemProgram: getNextAccount(),
+      album: getNextAccount(),
     },
     data: getJoinChallengeInstructionDataDecoder().decode(instruction.data),
   };

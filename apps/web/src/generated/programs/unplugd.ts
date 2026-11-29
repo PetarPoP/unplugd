@@ -35,12 +35,18 @@ import {
   type SelfPlanAndSendFunctions,
 } from "@solana/kit/program-client-core";
 import {
+  getAlbumCodec,
   getChallengeCodec,
+  getMatchCodec,
   getParticipantCodec,
   getPayoutCodec,
   getPoolCodec,
+  type Album,
+  type AlbumArgs,
   type Challenge,
   type ChallengeArgs,
+  type Match,
+  type MatchArgs,
   type Participant,
   type ParticipantArgs,
   type Payout,
@@ -49,48 +55,79 @@ import {
   type PoolArgs,
 } from "../accounts";
 import {
+  getAcceptMatchInstructionAsync,
   getApprovePayoutInstruction,
+  getCancelMatchInstructionAsync,
+  getClaimMatchTimeoutInstructionAsync,
   getClaimRefundInstructionAsync,
   getCreateChallengeInstructionAsync,
+  getCreateMatchInstructionAsync,
   getCreatePoolInstructionAsync,
   getExecutePayoutInstructionAsync,
   getJoinChallengeInstructionAsync,
   getJoinPoolInstruction,
+  getOpenPackInstructionAsync,
   getProposePayoutInstruction,
   getReportDayInstructionAsync,
+  getResolveDuelInstruction,
+  getRevealMatchInstructionAsync,
   getSettleInstruction,
+  parseAcceptMatchInstruction,
   parseApprovePayoutInstruction,
+  parseCancelMatchInstruction,
+  parseClaimMatchTimeoutInstruction,
   parseClaimRefundInstruction,
   parseCreateChallengeInstruction,
+  parseCreateMatchInstruction,
   parseCreatePoolInstruction,
   parseExecutePayoutInstruction,
   parseJoinChallengeInstruction,
   parseJoinPoolInstruction,
+  parseOpenPackInstruction,
   parseProposePayoutInstruction,
   parseReportDayInstruction,
+  parseResolveDuelInstruction,
+  parseRevealMatchInstruction,
   parseSettleInstruction,
+  type AcceptMatchAsyncInput,
   type ApprovePayoutInput,
+  type CancelMatchAsyncInput,
+  type ClaimMatchTimeoutAsyncInput,
   type ClaimRefundAsyncInput,
   type CreateChallengeAsyncInput,
+  type CreateMatchAsyncInput,
   type CreatePoolAsyncInput,
   type ExecutePayoutAsyncInput,
   type JoinChallengeAsyncInput,
   type JoinPoolInput,
+  type OpenPackAsyncInput,
+  type ParsedAcceptMatchInstruction,
   type ParsedApprovePayoutInstruction,
+  type ParsedCancelMatchInstruction,
+  type ParsedClaimMatchTimeoutInstruction,
   type ParsedClaimRefundInstruction,
   type ParsedCreateChallengeInstruction,
+  type ParsedCreateMatchInstruction,
   type ParsedCreatePoolInstruction,
   type ParsedExecutePayoutInstruction,
   type ParsedJoinChallengeInstruction,
   type ParsedJoinPoolInstruction,
+  type ParsedOpenPackInstruction,
   type ParsedProposePayoutInstruction,
   type ParsedReportDayInstruction,
+  type ParsedResolveDuelInstruction,
+  type ParsedRevealMatchInstruction,
   type ParsedSettleInstruction,
   type ProposePayoutInput,
   type ReportDayAsyncInput,
+  type ResolveDuelInput,
+  type RevealMatchAsyncInput,
   type SettleInput,
 } from "../instructions";
 import {
+  findAlbumPda,
+  findCancelMatchAlbumPda,
+  findJoinChallengeAlbumPda,
   findParticipantPda,
   findPoolPda,
   findPoolVaultPda,
@@ -101,7 +138,9 @@ export const UNPLUGD_PROGRAM_ADDRESS =
   "9ihAc5TyXGFkX4jSXwJ5uCMjxR9MNBJa4TodzrL1Reze" as Address<"9ihAc5TyXGFkX4jSXwJ5uCMjxR9MNBJa4TodzrL1Reze">;
 
 export enum UnplugdAccount {
+  Album,
   Challenge,
+  Match,
   Participant,
   Payout,
   Pool,
@@ -115,12 +154,34 @@ export function identifyUnplugdAccount(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([175, 132, 8, 226, 70, 38, 96, 95]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdAccount.Album;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([119, 250, 161, 121, 119, 81, 22, 208]),
       ),
       0,
     )
   ) {
     return UnplugdAccount.Challenge;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([236, 63, 169, 38, 15, 56, 196, 162]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdAccount.Match;
   }
   if (
     containsBytes(
@@ -186,15 +247,22 @@ export function identifyUnplugdEvent(
 }
 
 export enum UnplugdInstruction {
+  AcceptMatch,
   ApprovePayout,
+  CancelMatch,
+  ClaimMatchTimeout,
   ClaimRefund,
   CreateChallenge,
+  CreateMatch,
   CreatePool,
   ExecutePayout,
   JoinChallenge,
   JoinPool,
+  OpenPack,
   ProposePayout,
   ReportDay,
+  ResolveDuel,
+  RevealMatch,
   Settle,
 }
 
@@ -206,12 +274,45 @@ export function identifyUnplugdInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([47, 107, 76, 149, 208, 223, 186, 191]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.AcceptMatch;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([188, 233, 111, 145, 229, 102, 28, 145]),
       ),
       0,
     )
   ) {
     return UnplugdInstruction.ApprovePayout;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([142, 136, 247, 45, 92, 112, 180, 83]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.CancelMatch;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([69, 96, 91, 32, 214, 133, 169, 229]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.ClaimMatchTimeout;
   }
   if (
     containsBytes(
@@ -234,6 +335,17 @@ export function identifyUnplugdInstruction(
     )
   ) {
     return UnplugdInstruction.CreateChallenge;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([107, 2, 184, 145, 70, 142, 17, 165]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.CreateMatch;
   }
   if (
     containsBytes(
@@ -283,6 +395,17 @@ export function identifyUnplugdInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([75, 203, 144, 65, 63, 253, 103, 85]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.OpenPack;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([200, 59, 138, 55, 239, 125, 31, 165]),
       ),
       0,
@@ -305,6 +428,28 @@ export function identifyUnplugdInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([213, 162, 203, 235, 151, 236, 178, 64]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.ResolveDuel;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([16, 81, 253, 12, 1, 55, 100, 253]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.RevealMatch;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([175, 42, 185, 87, 144, 131, 102, 212]),
       ),
       0,
@@ -322,14 +467,26 @@ export type ParsedUnplugdInstruction<
   TProgram extends string = "9ihAc5TyXGFkX4jSXwJ5uCMjxR9MNBJa4TodzrL1Reze",
 > =
   | ({
+      instructionType: UnplugdInstruction.AcceptMatch;
+    } & ParsedAcceptMatchInstruction<TProgram>)
+  | ({
       instructionType: UnplugdInstruction.ApprovePayout;
     } & ParsedApprovePayoutInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.CancelMatch;
+    } & ParsedCancelMatchInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.ClaimMatchTimeout;
+    } & ParsedClaimMatchTimeoutInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.ClaimRefund;
     } & ParsedClaimRefundInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.CreateChallenge;
     } & ParsedCreateChallengeInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.CreateMatch;
+    } & ParsedCreateMatchInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.CreatePool;
     } & ParsedCreatePoolInstruction<TProgram>)
@@ -343,11 +500,20 @@ export type ParsedUnplugdInstruction<
       instructionType: UnplugdInstruction.JoinPool;
     } & ParsedJoinPoolInstruction<TProgram>)
   | ({
+      instructionType: UnplugdInstruction.OpenPack;
+    } & ParsedOpenPackInstruction<TProgram>)
+  | ({
       instructionType: UnplugdInstruction.ProposePayout;
     } & ParsedProposePayoutInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.ReportDay;
     } & ParsedReportDayInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.ResolveDuel;
+    } & ParsedResolveDuelInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.RevealMatch;
+    } & ParsedRevealMatchInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.Settle;
     } & ParsedSettleInstruction<TProgram>);
@@ -357,11 +523,32 @@ export function parseUnplugdInstruction<TProgram extends string>(
 ): ParsedUnplugdInstruction<TProgram> {
   const instructionType = identifyUnplugdInstruction(instruction);
   switch (instructionType) {
+    case UnplugdInstruction.AcceptMatch: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.AcceptMatch,
+        ...parseAcceptMatchInstruction(instruction),
+      };
+    }
     case UnplugdInstruction.ApprovePayout: {
       assertIsInstructionWithAccounts(instruction);
       return {
         instructionType: UnplugdInstruction.ApprovePayout,
         ...parseApprovePayoutInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.CancelMatch: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.CancelMatch,
+        ...parseCancelMatchInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.ClaimMatchTimeout: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.ClaimMatchTimeout,
+        ...parseClaimMatchTimeoutInstruction(instruction),
       };
     }
     case UnplugdInstruction.ClaimRefund: {
@@ -376,6 +563,13 @@ export function parseUnplugdInstruction<TProgram extends string>(
       return {
         instructionType: UnplugdInstruction.CreateChallenge,
         ...parseCreateChallengeInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.CreateMatch: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.CreateMatch,
+        ...parseCreateMatchInstruction(instruction),
       };
     }
     case UnplugdInstruction.CreatePool: {
@@ -406,6 +600,13 @@ export function parseUnplugdInstruction<TProgram extends string>(
         ...parseJoinPoolInstruction(instruction),
       };
     }
+    case UnplugdInstruction.OpenPack: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.OpenPack,
+        ...parseOpenPackInstruction(instruction),
+      };
+    }
     case UnplugdInstruction.ProposePayout: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -418,6 +619,20 @@ export function parseUnplugdInstruction<TProgram extends string>(
       return {
         instructionType: UnplugdInstruction.ReportDay,
         ...parseReportDayInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.ResolveDuel: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.ResolveDuel,
+        ...parseResolveDuelInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.RevealMatch: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.RevealMatch,
+        ...parseRevealMatchInstruction(instruction),
       };
     }
     case UnplugdInstruction.Settle: {
@@ -445,8 +660,12 @@ export type UnplugdPlugin = {
 };
 
 export type UnplugdPluginAccounts = {
+  album: ReturnType<typeof getAlbumCodec> &
+    SelfFetchFunctions<AlbumArgs, Album>;
   challenge: ReturnType<typeof getChallengeCodec> &
     SelfFetchFunctions<ChallengeArgs, Challenge>;
+  match: ReturnType<typeof getMatchCodec> &
+    SelfFetchFunctions<MatchArgs, Match>;
   participant: ReturnType<typeof getParticipantCodec> &
     SelfFetchFunctions<ParticipantArgs, Participant>;
   payout: ReturnType<typeof getPayoutCodec> &
@@ -455,10 +674,25 @@ export type UnplugdPluginAccounts = {
 };
 
 export type UnplugdPluginInstructions = {
+  acceptMatch: (
+    input: AcceptMatchAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getAcceptMatchInstructionAsync> &
+    SelfPlanAndSendFunctions;
   approvePayout: (
     input: ApprovePayoutInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getApprovePayoutInstruction> &
+    SelfPlanAndSendFunctions;
+  cancelMatch: (
+    input: CancelMatchAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getCancelMatchInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  claimMatchTimeout: (
+    input: ClaimMatchTimeoutAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getClaimMatchTimeoutInstructionAsync> &
     SelfPlanAndSendFunctions;
   claimRefund: (
     input: ClaimRefundAsyncInput,
@@ -469,6 +703,11 @@ export type UnplugdPluginInstructions = {
     input: CreateChallengeAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getCreateChallengeInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  createMatch: (
+    input: CreateMatchAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getCreateMatchInstructionAsync> &
     SelfPlanAndSendFunctions;
   createPool: (
     input: CreatePoolAsyncInput,
@@ -489,6 +728,11 @@ export type UnplugdPluginInstructions = {
     input: JoinPoolInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getJoinPoolInstruction> & SelfPlanAndSendFunctions;
+  openPack: (
+    input: OpenPackAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getOpenPackInstructionAsync> &
+    SelfPlanAndSendFunctions;
   proposePayout: (
     input: ProposePayoutInput,
     config?: { programAddress?: Address | HasAddress },
@@ -499,6 +743,15 @@ export type UnplugdPluginInstructions = {
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getReportDayInstructionAsync> &
     SelfPlanAndSendFunctions;
+  resolveDuel: (
+    input: ResolveDuelInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getResolveDuelInstruction> & SelfPlanAndSendFunctions;
+  revealMatch: (
+    input: RevealMatchAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRevealMatchInstructionAsync> &
+    SelfPlanAndSendFunctions;
   settle: (
     input: SettleInput,
     config?: { programAddress?: Address | HasAddress },
@@ -506,10 +759,13 @@ export type UnplugdPluginInstructions = {
 };
 
 export type UnplugdPluginPdas = {
+  album: typeof findAlbumPda;
+  cancelMatchAlbum: typeof findCancelMatchAlbumPda;
   participant: typeof findParticipantPda;
   stakeVault: typeof findStakeVaultPda;
   poolVault: typeof findPoolVaultPda;
   pool: typeof findPoolPda;
+  joinChallengeAlbum: typeof findJoinChallengeAlbumPda;
 };
 
 export type UnplugdPluginRequirements = ClientWithRpc<
@@ -527,16 +783,42 @@ export function unplugdProgram(
     return extendClient(client, {
       unplugd: <UnplugdPlugin>{
         accounts: {
+          album: addSelfFetchFunctions(client, getAlbumCodec()),
           challenge: addSelfFetchFunctions(client, getChallengeCodec()),
+          match: addSelfFetchFunctions(client, getMatchCodec()),
           participant: addSelfFetchFunctions(client, getParticipantCodec()),
           payout: addSelfFetchFunctions(client, getPayoutCodec()),
           pool: addSelfFetchFunctions(client, getPoolCodec()),
         },
         instructions: {
+          acceptMatch: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getAcceptMatchInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           approvePayout: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
               getApprovePayoutInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          cancelMatch: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getCancelMatchInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          claimMatchTimeout: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getClaimMatchTimeoutInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -553,6 +835,14 @@ export function unplugdProgram(
             addSelfPlanAndSendFunctions(
               client,
               getCreateChallengeInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          createMatch: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getCreateMatchInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -589,6 +879,14 @@ export function unplugdProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          openPack: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getOpenPackInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           proposePayout: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -605,6 +903,22 @@ export function unplugdProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          resolveDuel: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getResolveDuelInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          revealMatch: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRevealMatchInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           settle: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -615,6 +929,16 @@ export function unplugdProgram(
             ),
         },
         pdas: {
+          album: (seeds, pdaConfig) =>
+            findAlbumPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          cancelMatchAlbum: (seeds, pdaConfig) =>
+            findCancelMatchAlbumPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
           participant: (seeds, pdaConfig) =>
             findParticipantPda(seeds, {
               programAddress:
@@ -632,6 +956,11 @@ export function unplugdProgram(
             }),
           pool: (seeds, pdaConfig) =>
             findPoolPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          joinChallengeAlbum: (seeds, pdaConfig) =>
+            findJoinChallengeAlbumPda(seeds, {
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),

@@ -71,32 +71,71 @@ export const UNPLUGD_ERROR__ALREADY_REFUNDED = 0x1789; // 6025
 export const UNPLUGD_ERROR__INVALID_DAY_LENGTH = 0x178a; // 6026
 /** LimitLongerThanDay: A short day needs a daily limit shorter than the day */
 export const UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY = 0x178b; // 6027
+/** NoPacks: No unopened packs */
+export const UNPLUGD_ERROR__NO_PACKS = 0x178c; // 6028
+/** InvalidSticker: There is no such sticker */
+export const UNPLUGD_ERROR__INVALID_STICKER = 0x178d; // 6029
+/** NotADuplicate: Only duplicates can be bet: you always keep one of each sticker */
+export const UNPLUGD_ERROR__NOT_A_DUPLICATE = 0x178e; // 6030
+/** InvalidBet: Bet between 1 and 5 stickers, and as many as the challenger */
+export const UNPLUGD_ERROR__INVALID_BET = 0x178f; // 6031
+/** SelfMatch: You cannot play against yourself */
+export const UNPLUGD_ERROR__SELF_MATCH = 0x1790; // 6032
+/** NotYourMatch: This is not your match */
+export const UNPLUGD_ERROR__NOT_YOUR_MATCH = 0x1791; // 6033
+/** MatchNotOpen: This match is not open */
+export const UNPLUGD_ERROR__MATCH_NOT_OPEN = 0x1792; // 6034
+/** MatchNotAccepted: This match is not waiting for a reveal */
+export const UNPLUGD_ERROR__MATCH_NOT_ACCEPTED = 0x1793; // 6035
+/** InvalidPick: That pick is not allowed in this game */
+export const UNPLUGD_ERROR__INVALID_PICK = 0x1794; // 6036
+/** BadReveal: The reveal does not match the commitment */
+export const UNPLUGD_ERROR__BAD_REVEAL = 0x1795; // 6037
+/** RevealStillOpen: The challenger can still reveal */
+export const UNPLUGD_ERROR__REVEAL_STILL_OPEN = 0x1796; // 6038
+/** InvalidDuel: A duel needs both players in its challenge, before day 1 is over */
+export const UNPLUGD_ERROR__INVALID_DUEL = 0x1797; // 6039
+/** DuelNotOver: The duel's challenge is not over yet */
+export const UNPLUGD_ERROR__DUEL_NOT_OVER = 0x1798; // 6040
 
 export type UnplugdError =
   | typeof UNPLUGD_ERROR__ALREADY_APPROVED
   | typeof UNPLUGD_ERROR__ALREADY_MEMBER
   | typeof UNPLUGD_ERROR__ALREADY_REFUNDED
+  | typeof UNPLUGD_ERROR__BAD_REVEAL
   | typeof UNPLUGD_ERROR__CHALLENGE_NOT_OVER
   | typeof UNPLUGD_ERROR__CHALLENGE_NOT_SETTLED
   | typeof UNPLUGD_ERROR__CHALLENGE_SETTLED
   | typeof UNPLUGD_ERROR__DAY_ALREADY_REPORTED
   | typeof UNPLUGD_ERROR__DAY_NOT_OVER
   | typeof UNPLUGD_ERROR__DAY_OUT_OF_RANGE
+  | typeof UNPLUGD_ERROR__DUEL_NOT_OVER
   | typeof UNPLUGD_ERROR__INSUFFICIENT_POOL
   | typeof UNPLUGD_ERROR__INVALID_AMOUNT
+  | typeof UNPLUGD_ERROR__INVALID_BET
   | typeof UNPLUGD_ERROR__INVALID_DAILY_LIMIT
   | typeof UNPLUGD_ERROR__INVALID_DAY_LENGTH
   | typeof UNPLUGD_ERROR__INVALID_DAYS
+  | typeof UNPLUGD_ERROR__INVALID_DUEL
   | typeof UNPLUGD_ERROR__INVALID_GOAL
   | typeof UNPLUGD_ERROR__INVALID_NAME
+  | typeof UNPLUGD_ERROR__INVALID_PICK
+  | typeof UNPLUGD_ERROR__INVALID_STICKER
   | typeof UNPLUGD_ERROR__JOIN_CLOSED
   | typeof UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY
+  | typeof UNPLUGD_ERROR__MATCH_NOT_ACCEPTED
+  | typeof UNPLUGD_ERROR__MATCH_NOT_OPEN
+  | typeof UNPLUGD_ERROR__NO_PACKS
+  | typeof UNPLUGD_ERROR__NOT_A_DUPLICATE
   | typeof UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS
   | typeof UNPLUGD_ERROR__NOT_ORACLE
   | typeof UNPLUGD_ERROR__NOT_POOL_MEMBER
+  | typeof UNPLUGD_ERROR__NOT_YOUR_MATCH
   | typeof UNPLUGD_ERROR__OVERFLOW
   | typeof UNPLUGD_ERROR__PAYOUT_EXECUTED
   | typeof UNPLUGD_ERROR__POOL_FULL
+  | typeof UNPLUGD_ERROR__REVEAL_STILL_OPEN
+  | typeof UNPLUGD_ERROR__SELF_MATCH
   | typeof UNPLUGD_ERROR__STAKE_TOO_SMALL
   | typeof UNPLUGD_ERROR__START_IN_PAST
   | typeof UNPLUGD_ERROR__WRONG_MINT
@@ -108,27 +147,40 @@ if (process.env["NODE_ENV"] !== "production") {
     [UNPLUGD_ERROR__ALREADY_APPROVED]: `Already approved this payout`,
     [UNPLUGD_ERROR__ALREADY_MEMBER]: `Already a member of this pool`,
     [UNPLUGD_ERROR__ALREADY_REFUNDED]: `The refund was already claimed`,
+    [UNPLUGD_ERROR__BAD_REVEAL]: `The reveal does not match the commitment`,
     [UNPLUGD_ERROR__CHALLENGE_NOT_OVER]: `The challenge is not over yet`,
     [UNPLUGD_ERROR__CHALLENGE_NOT_SETTLED]: `The challenge is not settled yet`,
     [UNPLUGD_ERROR__CHALLENGE_SETTLED]: `The challenge is already settled`,
     [UNPLUGD_ERROR__DAY_ALREADY_REPORTED]: `This day was already reported`,
     [UNPLUGD_ERROR__DAY_NOT_OVER]: `This day is not over yet`,
     [UNPLUGD_ERROR__DAY_OUT_OF_RANGE]: `This day is not part of the challenge`,
+    [UNPLUGD_ERROR__DUEL_NOT_OVER]: `The duel's challenge is not over yet`,
     [UNPLUGD_ERROR__INSUFFICIENT_POOL]: `The pool does not hold enough for this payout`,
     [UNPLUGD_ERROR__INVALID_AMOUNT]: `The payout amount must be more than zero`,
+    [UNPLUGD_ERROR__INVALID_BET]: `Bet between 1 and 5 stickers, and as many as the challenger`,
     [UNPLUGD_ERROR__INVALID_DAILY_LIMIT]: `The daily limit must be between 1 and 1440 minutes`,
     [UNPLUGD_ERROR__INVALID_DAY_LENGTH]: `A day lasts whole minutes, between 120 and 86400 seconds`,
     [UNPLUGD_ERROR__INVALID_DAYS]: `A challenge lasts between 1 and 64 days`,
+    [UNPLUGD_ERROR__INVALID_DUEL]: `A duel needs both players in its challenge, before day 1 is over`,
     [UNPLUGD_ERROR__INVALID_GOAL]: `The pool goal must be more than zero`,
     [UNPLUGD_ERROR__INVALID_NAME]: `The pool name is empty or longer than 40 bytes`,
+    [UNPLUGD_ERROR__INVALID_PICK]: `That pick is not allowed in this game`,
+    [UNPLUGD_ERROR__INVALID_STICKER]: `There is no such sticker`,
     [UNPLUGD_ERROR__JOIN_CLOSED]: `Joining is closed after the first day`,
     [UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY]: `A short day needs a daily limit shorter than the day`,
+    [UNPLUGD_ERROR__MATCH_NOT_ACCEPTED]: `This match is not waiting for a reveal`,
+    [UNPLUGD_ERROR__MATCH_NOT_OPEN]: `This match is not open`,
+    [UNPLUGD_ERROR__NO_PACKS]: `No unopened packs`,
+    [UNPLUGD_ERROR__NOT_A_DUPLICATE]: `Only duplicates can be bet: you always keep one of each sticker`,
     [UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS]: `A payout needs approval from more than half of the members`,
     [UNPLUGD_ERROR__NOT_ORACLE]: `Only the challenge's oracle can report days`,
     [UNPLUGD_ERROR__NOT_POOL_MEMBER]: `Only pool members can do this`,
+    [UNPLUGD_ERROR__NOT_YOUR_MATCH]: `This is not your match`,
     [UNPLUGD_ERROR__OVERFLOW]: `Arithmetic overflow`,
     [UNPLUGD_ERROR__PAYOUT_EXECUTED]: `This payout was already executed`,
     [UNPLUGD_ERROR__POOL_FULL]: `The pool is full`,
+    [UNPLUGD_ERROR__REVEAL_STILL_OPEN]: `The challenger can still reveal`,
+    [UNPLUGD_ERROR__SELF_MATCH]: `You cannot play against yourself`,
     [UNPLUGD_ERROR__STAKE_TOO_SMALL]: `The stake must be at least one base unit per day`,
     [UNPLUGD_ERROR__START_IN_PAST]: `The challenge cannot start in the past`,
     [UNPLUGD_ERROR__WRONG_MINT]: `This token is not the pool's token`,

@@ -6,7 +6,9 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./album";
 export * from "./challenge";
+export * from "./match";
 export * from "./participant";
 export * from "./payout";
 export * from "./pool";

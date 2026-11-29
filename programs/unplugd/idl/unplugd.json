@@ -8,6 +8,87 @@
   },
   "instructions": [
     {
+      "name": "accept_match",
+      "docs": [
+        "The opponent bets as many duplicates and makes the call."
+      ],
+      "discriminator": [
+        47,
+        107,
+        76,
+        149,
+        208,
+        223,
+        186,
+        191
+      ],
+      "accounts": [
+        {
+          "name": "opponent",
+          "signer": true,
+          "relations": [
+            "sticker_match"
+          ]
+        },
+        {
+          "name": "album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "opponent"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sticker_match",
+          "writable": true
+        },
+        {
+          "name": "duel_challenge",
+          "docs": [
+            "Duel only: the shared challenge, and the opponent's place in it."
+          ],
+          "optional": true
+        },
+        {
+          "name": "duel_participant",
+          "optional": true
+        }
+      ],
+      "args": [
+        {
+          "name": "stickers",
+          "type": "bytes"
+        },
+        {
+          "name": "pick",
+          "type": "u8"
+        },
+        {
+          "name": "seed",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "approve_payout",
       "discriminator": [
         188,
@@ -54,6 +135,134 @@
                 "kind": "account",
                 "path": "payout.payout_id",
                 "account": "Payout"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancel_match",
+      "docs": [
+        "The challenger takes back a match nobody accepted."
+      ],
+      "discriminator": [
+        142,
+        136,
+        247,
+        45,
+        92,
+        112,
+        180,
+        83
+      ],
+      "accounts": [
+        {
+          "name": "challenger",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "sticker_match"
+          ]
+        },
+        {
+          "name": "album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenger"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sticker_match",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_match_timeout",
+      "docs": [
+        "The opponent wins a match the challenger did not reveal in time."
+      ],
+      "discriminator": [
+        69,
+        96,
+        91,
+        32,
+        214,
+        133,
+        169,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "opponent",
+          "signer": true,
+          "relations": [
+            "sticker_match"
+          ]
+        },
+        {
+          "name": "sticker_match",
+          "writable": true
+        },
+        {
+          "name": "challenger_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.challenger",
+                "account": "Match"
+              }
+            ]
+          }
+        },
+        {
+          "name": "opponent_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "opponent"
               }
             ]
           }
@@ -191,6 +400,32 @@
         },
         {
           "name": "token_program"
+        },
+        {
+          "name": "album",
+          "docs": [
+            "Bonus packs for a challenge without a lost day (T34)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "participant.user",
+                "account": "Participant"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -297,6 +532,102 @@
           "type": {
             "defined": {
               "name": "CreateChallengeArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_match",
+      "docs": [
+        "Challenges another player to a sticker game; the bet (duplicates only) leaves the album."
+      ],
+      "discriminator": [
+        107,
+        2,
+        184,
+        145,
+        70,
+        142,
+        17,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "challenger",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenger"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sticker_match",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenger"
+              },
+              {
+                "kind": "arg",
+                "path": "args.match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "duel_challenge",
+          "docs": [
+            "Duel only: the shared challenge, and the challenger's place in it."
+          ],
+          "optional": true
+        },
+        {
+          "name": "duel_participant",
+          "optional": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "CreateMatchArgs"
             }
           }
         }
@@ -615,6 +946,31 @@
         {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "album",
+          "docs": [
+            "Created with the first challenge, with a welcome pack (T34)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -639,6 +995,58 @@
         {
           "name": "pool",
           "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "open_pack",
+      "docs": [
+        "Opens one unopened pack of stickers (T34)."
+      ],
+      "discriminator": [
+        75,
+        203,
+        144,
+        65,
+        63,
+        253,
+        103,
+        85
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "signer": true,
+          "relations": [
+            "album"
+          ]
+        },
+        {
+          "name": "album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
         }
       ],
       "args": []
@@ -842,6 +1250,32 @@
         },
         {
           "name": "token_program"
+        },
+        {
+          "name": "album",
+          "docs": [
+            "Earns a pack for a day under the limit (T34)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "participant.user",
+                "account": "Participant"
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -852,6 +1286,241 @@
         {
           "name": "minutes",
           "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "resolve_duel",
+      "docs": [
+        "Anyone, after a duel's challenge: fewer lost days wins the stickers."
+      ],
+      "discriminator": [
+        213,
+        162,
+        203,
+        235,
+        151,
+        236,
+        178,
+        64
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone can resolve a duel once its challenge is over."
+          ],
+          "signer": true
+        },
+        {
+          "name": "sticker_match",
+          "writable": true
+        },
+        {
+          "name": "duel_challenge",
+          "relations": [
+            "sticker_match"
+          ]
+        },
+        {
+          "name": "challenger_participant",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  105,
+                  99,
+                  105,
+                  112,
+                  97,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel_challenge"
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.challenger",
+                "account": "Match"
+              }
+            ]
+          }
+        },
+        {
+          "name": "opponent_participant",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  105,
+                  99,
+                  105,
+                  112,
+                  97,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "duel_challenge"
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.opponent",
+                "account": "Match"
+              }
+            ]
+          }
+        },
+        {
+          "name": "challenger_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.challenger",
+                "account": "Match"
+              }
+            ]
+          }
+        },
+        {
+          "name": "opponent_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.opponent",
+                "account": "Match"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reveal_match",
+      "docs": [
+        "The challenger reveals the secret behind the commitment; the winner takes all."
+      ],
+      "discriminator": [
+        16,
+        81,
+        253,
+        12,
+        1,
+        55,
+        100,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "challenger",
+          "signer": true,
+          "relations": [
+            "sticker_match"
+          ]
+        },
+        {
+          "name": "sticker_match",
+          "writable": true
+        },
+        {
+          "name": "challenger_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenger"
+              }
+            ]
+          }
+        },
+        {
+          "name": "opponent_album",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  98,
+                  117,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sticker_match.opponent",
+                "account": "Match"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "secret",
+          "type": "u8"
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
         }
       ]
     },
@@ -888,6 +1557,19 @@
   ],
   "accounts": [
     {
+      "name": "Album",
+      "discriminator": [
+        175,
+        132,
+        8,
+        226,
+        70,
+        38,
+        96,
+        95
+      ]
+    },
+    {
       "name": "Challenge",
       "discriminator": [
         119,
@@ -898,6 +1580,19 @@
         81,
         22,
         208
+      ]
+    },
+    {
+      "name": "Match",
+      "discriminator": [
+        236,
+        63,
+        169,
+        38,
+        15,
+        56,
+        196,
+        162
       ]
     },
     {
@@ -1095,9 +1790,136 @@
       "code": 6027,
       "name": "LimitLongerThanDay",
       "msg": "A short day needs a daily limit shorter than the day"
+    },
+    {
+      "code": 6028,
+      "name": "NoPacks",
+      "msg": "No unopened packs"
+    },
+    {
+      "code": 6029,
+      "name": "InvalidSticker",
+      "msg": "There is no such sticker"
+    },
+    {
+      "code": 6030,
+      "name": "NotADuplicate",
+      "msg": "Only duplicates can be bet: you always keep one of each sticker"
+    },
+    {
+      "code": 6031,
+      "name": "InvalidBet",
+      "msg": "Bet between 1 and 5 stickers, and as many as the challenger"
+    },
+    {
+      "code": 6032,
+      "name": "SelfMatch",
+      "msg": "You cannot play against yourself"
+    },
+    {
+      "code": 6033,
+      "name": "NotYourMatch",
+      "msg": "This is not your match"
+    },
+    {
+      "code": 6034,
+      "name": "MatchNotOpen",
+      "msg": "This match is not open"
+    },
+    {
+      "code": 6035,
+      "name": "MatchNotAccepted",
+      "msg": "This match is not waiting for a reveal"
+    },
+    {
+      "code": 6036,
+      "name": "InvalidPick",
+      "msg": "That pick is not allowed in this game"
+    },
+    {
+      "code": 6037,
+      "name": "BadReveal",
+      "msg": "The reveal does not match the commitment"
+    },
+    {
+      "code": 6038,
+      "name": "RevealStillOpen",
+      "msg": "The challenger can still reveal"
+    },
+    {
+      "code": 6039,
+      "name": "InvalidDuel",
+      "msg": "A duel needs both players in its challenge, before day 1 is over"
+    },
+    {
+      "code": 6040,
+      "name": "DuelNotOver",
+      "msg": "The duel's challenge is not over yet"
     }
   ],
   "types": [
+    {
+      "name": "Album",
+      "docs": [
+        "One player's stickers. Earned by staying under the limit, won and lost in matches."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "packs",
+            "docs": [
+              "Unopened packs."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "packs_opened",
+            "type": "u32"
+          },
+          {
+            "name": "counts",
+            "docs": [
+              "How many of each sticker the player owns."
+            ],
+            "type": {
+              "array": [
+                "u16",
+                36
+              ]
+            }
+          },
+          {
+            "name": "last_pack",
+            "docs": [
+              "The stickers of the last opened pack, for the reveal on screen."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "matches_won",
+            "type": "u32"
+          },
+          {
+            "name": "matches_played",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
     {
       "name": "Challenge",
       "type": {
@@ -1243,6 +2065,49 @@
       }
     },
     {
+      "name": "CreateMatchArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "match_id",
+            "type": "u64"
+          },
+          {
+            "name": "game",
+            "type": {
+              "defined": {
+                "name": "MatchGame"
+              }
+            }
+          },
+          {
+            "name": "opponent",
+            "type": "pubkey"
+          },
+          {
+            "name": "stickers",
+            "docs": [
+              "Sticker ids to bet; each must be a duplicate in the challenger's album."
+            ],
+            "type": "bytes"
+          },
+          {
+            "name": "commitment",
+            "docs": [
+              "sha256(secret || salt); ignored in a duel."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "DayReported",
       "docs": [
         "Emitted by every `report_day`, so the minutes of each day stay readable",
@@ -1277,6 +2142,163 @@
               "Base units moved to the pool; 0 under the limit."
             ],
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Match",
+      "docs": [
+        "A bet of duplicates between two players. The winner takes all; a draw gives each their own back."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "challenger",
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent",
+            "type": "pubkey"
+          },
+          {
+            "name": "match_id",
+            "type": "u64"
+          },
+          {
+            "name": "game",
+            "type": {
+              "defined": {
+                "name": "MatchGame"
+              }
+            }
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": {
+                "name": "MatchState"
+              }
+            }
+          },
+          {
+            "name": "challenger_stickers",
+            "type": "bytes"
+          },
+          {
+            "name": "opponent_stickers",
+            "type": "bytes"
+          },
+          {
+            "name": "commitment",
+            "docs": [
+              "sha256(secret || salt) from the challenger; unused in a duel."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "opponent_pick",
+            "docs": [
+              "The opponent's call, guess or throw."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "opponent_seed",
+            "docs": [
+              "The opponent's random bytes; with the challenger's salt they make the",
+              "randomness, so neither side can see the result before both committed."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "duel_challenge",
+            "docs": [
+              "The shared challenge of a duel; default otherwise."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "accepted_at",
+            "type": "i64"
+          },
+          {
+            "name": "winner",
+            "docs": [
+              "Pubkey::default() for a draw or until done."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "docs": [
+              "What happened, for the screen: see `games::resolve`."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MatchGame",
+      "docs": [
+        "The schoolyard games, played with duplicates."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "SarenoJednako"
+          },
+          {
+            "name": "PoleCijele"
+          },
+          {
+            "name": "Bliza"
+          },
+          {
+            "name": "Duel"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MatchState",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Accepted"
+          },
+          {
+            "name": "Done"
           }
         ]
       }

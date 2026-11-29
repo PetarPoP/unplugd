@@ -7,4 +7,6 @@
  */
 
 export * from "./challengeState";
+export * from "./matchGame";
+export * from "./matchState";
 export * from "./mode";

@@ -28,6 +28,7 @@ import {
 import idl from '../../../../../programs/unplugd/idl/unplugd.json'
 import { decodeChallenge, decodePool, findParticipantPda, getReportDayInstructionAsync } from '../../generated'
 import { PROGRAM_ADDRESS, RPC_URL } from '../../lib/solana/config'
+import { findAlbumPda } from '../../lib/solana/pdas'
 import type { DayReport } from './report'
 
 export type SendResult =
@@ -156,7 +157,7 @@ async function sendAndConfirm(rpc: Rpc, signer: KeyPairSigner, report: DayReport
   const config = { programAddress: PROGRAM_ADDRESS }
   const [participant] = await findParticipantPda({ challenge: report.challenge, user: report.user }, config)
   const instruction = await getReportDayInstructionAsync(
-    { oracle: signer, pool, challenge: report.challenge, participant, mint, day: report.day, minutes: report.minutes },
+    { oracle: signer, pool, challenge: report.challenge, participant, album: await findAlbumPda(report.user), mint, day: report.day, minutes: report.minutes },
     config,
   )
   const { value: blockhash } = await rpc.getLatestBlockhash().send()

@@ -69,6 +69,7 @@ export type ClaimRefundInstruction<
   TAccountPoolVault extends string | AccountMeta<string> = string,
   TAccountTokenProgram extends string | AccountMeta<string> =
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  TAccountAlbum extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -101,6 +102,9 @@ export type ClaimRefundInstruction<
       TAccountTokenProgram extends string
         ? ReadonlyAccount<TAccountTokenProgram>
         : TAccountTokenProgram,
+      TAccountAlbum extends string
+        ? WritableAccount<TAccountAlbum>
+        : TAccountAlbum,
       ...TRemainingAccounts,
     ]
   >;
@@ -143,6 +147,7 @@ export type ClaimRefundAsyncInput<
   TAccountPoolVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   user: TAccountUser;
   pool: TAccountPool;
@@ -153,6 +158,8 @@ export type ClaimRefundAsyncInput<
   stakeVault?: TAccountStakeVault;
   poolVault?: TAccountPoolVault;
   tokenProgram?: TAccountTokenProgram;
+  /** Bonus packs for a challenge without a lost day (T34). */
+  album: TAccountAlbum;
 };
 
 export async function getClaimRefundInstructionAsync<
@@ -165,6 +172,7 @@ export async function getClaimRefundInstructionAsync<
   TAccountStakeVault extends InstructionAccountInput,
   TAccountPoolVault extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: ClaimRefundAsyncInput<
@@ -176,7 +184,8 @@ export async function getClaimRefundInstructionAsync<
     TAccountUserToken,
     TAccountStakeVault,
     TAccountPoolVault,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -219,6 +228,10 @@ export async function getClaimRefundInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >
 > {
@@ -267,6 +280,7 @@ export async function getClaimRefundInstructionAsync<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -327,6 +341,7 @@ export async function getClaimRefundInstructionAsync<
       getAccountMeta("stakeVault", accounts.stakeVault),
       getAccountMeta("poolVault", accounts.poolVault),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getClaimRefundInstructionDataEncoder().encode({}),
     programAddress,
@@ -367,6 +382,10 @@ export async function getClaimRefundInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -382,6 +401,7 @@ export type ClaimRefundInput<
   TAccountPoolVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   user: TAccountUser;
   pool: TAccountPool;
@@ -392,6 +412,8 @@ export type ClaimRefundInput<
   stakeVault: TAccountStakeVault;
   poolVault: TAccountPoolVault;
   tokenProgram?: TAccountTokenProgram;
+  /** Bonus packs for a challenge without a lost day (T34). */
+  album: TAccountAlbum;
 };
 
 export function getClaimRefundInstruction<
@@ -404,6 +426,7 @@ export function getClaimRefundInstruction<
   TAccountStakeVault extends InstructionAccountInput,
   TAccountPoolVault extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: ClaimRefundInput<
@@ -415,7 +438,8 @@ export function getClaimRefundInstruction<
     TAccountUserToken,
     TAccountStakeVault,
     TAccountPoolVault,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -457,6 +481,10 @@ export function getClaimRefundInstruction<
   ResolvedInstructionAccountMeta<
     TAccountTokenProgram,
     InstructionAccountInputAddress<TAccountTokenProgram>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountAlbum,
+    InstructionAccountInputAddress<TAccountAlbum>
   >
 > {
   // Program address.
@@ -504,6 +532,7 @@ export function getClaimRefundInstruction<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -527,6 +556,7 @@ export function getClaimRefundInstruction<
       getAccountMeta("stakeVault", accounts.stakeVault),
       getAccountMeta("poolVault", accounts.poolVault),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getClaimRefundInstructionDataEncoder().encode({}),
     programAddress,
@@ -567,6 +597,10 @@ export function getClaimRefundInstruction<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -586,6 +620,8 @@ export type ParsedClaimRefundInstruction<
     stakeVault: TAccountMetas[6];
     poolVault: TAccountMetas[7];
     tokenProgram: TAccountMetas[8];
+    /** Bonus packs for a challenge without a lost day (T34). */
+    album: TAccountMetas[9];
   };
   data: ClaimRefundInstructionData;
 };
@@ -598,12 +634,12 @@ export function parseClaimRefundInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedClaimRefundInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 9) {
+  if (instruction.accounts.length < 10) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 9,
+        expectedAccountMetas: 10,
       },
     );
   }
@@ -625,6 +661,7 @@ export function parseClaimRefundInstruction<
       stakeVault: getNextAccount(),
       poolVault: getNextAccount(),
       tokenProgram: getNextAccount(),
+      album: getNextAccount(),
     },
     data: getClaimRefundInstructionDataDecoder().decode(instruction.data),
   };

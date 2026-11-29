@@ -36,6 +36,15 @@ pub struct JoinChallenge<'info> {
     pub participant: Account<'info, Participant>,
     pub token_program: Interface<'info, TokenInterface>,
     pub system_program: Program<'info, System>,
+    /// Created with the first challenge, with a welcome pack (T34).
+    #[account(
+        init_if_needed,
+        payer = user,
+        space = 8 + Album::INIT_SPACE,
+        seeds = [ALBUM_SEED, user.key().as_ref()],
+        bump,
+    )]
+    pub album: Box<Account<'info, Album>>,
 }
 
 pub fn handle_join_challenge(ctx: Context<JoinChallenge>) -> Result<()> {
@@ -75,5 +84,11 @@ pub fn handle_join_challenge(ctx: Context<JoinChallenge>) -> Result<()> {
         refunded: false,
         bump: ctx.bumps.participant,
     });
+    let album = &mut ctx.accounts.album;
+    if album.user == Pubkey::default() {
+        album.user = user;
+        album.bump = ctx.bumps.album;
+        album.add_packs(WELCOME_PACKS)?;
+    }
     Ok(())
 }

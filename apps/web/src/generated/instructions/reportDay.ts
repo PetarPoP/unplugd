@@ -64,6 +64,7 @@ export type ReportDayInstruction<
   TAccountPoolVault extends string | AccountMeta<string> = string,
   TAccountTokenProgram extends string | AccountMeta<string> =
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  TAccountAlbum extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
@@ -94,6 +95,9 @@ export type ReportDayInstruction<
       TAccountTokenProgram extends string
         ? ReadonlyAccount<TAccountTokenProgram>
         : TAccountTokenProgram,
+      TAccountAlbum extends string
+        ? WritableAccount<TAccountAlbum>
+        : TAccountAlbum,
       ...TRemainingAccounts,
     ]
   >;
@@ -145,6 +149,7 @@ export type ReportDayAsyncInput<
   TAccountPoolVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   oracle: TAccountOracle;
   pool: TAccountPool;
@@ -154,6 +159,8 @@ export type ReportDayAsyncInput<
   stakeVault?: TAccountStakeVault;
   poolVault?: TAccountPoolVault;
   tokenProgram?: TAccountTokenProgram;
+  /** Earns a pack for a day under the limit (T34). */
+  album: TAccountAlbum;
   day: ReportDayInstructionDataArgs["day"];
   minutes: ReportDayInstructionDataArgs["minutes"];
 };
@@ -167,6 +174,7 @@ export async function getReportDayInstructionAsync<
   TAccountStakeVault extends InstructionAccountInput,
   TAccountPoolVault extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: ReportDayAsyncInput<
@@ -177,7 +185,8 @@ export async function getReportDayInstructionAsync<
     TAccountMint,
     TAccountStakeVault,
     TAccountPoolVault,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -216,6 +225,10 @@ export async function getReportDayInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >
 > {
@@ -259,6 +272,7 @@ export async function getReportDayInstructionAsync<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -306,6 +320,7 @@ export async function getReportDayInstructionAsync<
       getAccountMeta("stakeVault", accounts.stakeVault),
       getAccountMeta("poolVault", accounts.poolVault),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getReportDayInstructionDataEncoder().encode(
       args as ReportDayInstructionDataArgs,
@@ -344,6 +359,10 @@ export async function getReportDayInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -358,6 +377,7 @@ export type ReportDayInput<
   TAccountPoolVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput =
     InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput = InstructionAccountInput,
 > = {
   oracle: TAccountOracle;
   pool: TAccountPool;
@@ -367,6 +387,8 @@ export type ReportDayInput<
   stakeVault: TAccountStakeVault;
   poolVault: TAccountPoolVault;
   tokenProgram?: TAccountTokenProgram;
+  /** Earns a pack for a day under the limit (T34). */
+  album: TAccountAlbum;
   day: ReportDayInstructionDataArgs["day"];
   minutes: ReportDayInstructionDataArgs["minutes"];
 };
@@ -380,6 +402,7 @@ export function getReportDayInstruction<
   TAccountStakeVault extends InstructionAccountInput,
   TAccountPoolVault extends InstructionAccountInput,
   TAccountTokenProgram extends InstructionAccountInput,
+  TAccountAlbum extends InstructionAccountInput,
   TProgramAddress extends Address = typeof UNPLUGD_PROGRAM_ADDRESS,
 >(
   input: ReportDayInput<
@@ -390,7 +413,8 @@ export function getReportDayInstruction<
     TAccountMint,
     TAccountStakeVault,
     TAccountPoolVault,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountAlbum
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -428,6 +452,10 @@ export function getReportDayInstruction<
   ResolvedInstructionAccountMeta<
     TAccountTokenProgram,
     InstructionAccountInputAddress<TAccountTokenProgram>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountAlbum,
+    InstructionAccountInputAddress<TAccountAlbum>
   >
 > {
   // Program address.
@@ -470,6 +498,7 @@ export function getReportDayInstruction<
       isSigner: false,
       isWritable: false,
     },
+    album: { value: input.album ?? null, isSigner: false, isWritable: true },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -495,6 +524,7 @@ export function getReportDayInstruction<
       getAccountMeta("stakeVault", accounts.stakeVault),
       getAccountMeta("poolVault", accounts.poolVault),
       getAccountMeta("tokenProgram", accounts.tokenProgram),
+      getAccountMeta("album", accounts.album),
     ],
     data: getReportDayInstructionDataEncoder().encode(
       args as ReportDayInstructionDataArgs,
@@ -533,6 +563,10 @@ export function getReportDayInstruction<
     ResolvedInstructionAccountMeta<
       TAccountTokenProgram,
       InstructionAccountInputAddress<TAccountTokenProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAlbum,
+      InstructionAccountInputAddress<TAccountAlbum>
     >
   >);
 }
@@ -551,6 +585,8 @@ export type ParsedReportDayInstruction<
     stakeVault: TAccountMetas[5];
     poolVault: TAccountMetas[6];
     tokenProgram: TAccountMetas[7];
+    /** Earns a pack for a day under the limit (T34). */
+    album: TAccountMetas[8];
   };
   data: ReportDayInstructionData;
 };
@@ -563,12 +599,12 @@ export function parseReportDayInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedReportDayInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 8) {
+  if (instruction.accounts.length < 9) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 8,
+        expectedAccountMetas: 9,
       },
     );
   }
@@ -589,6 +625,7 @@ export function parseReportDayInstruction<
       stakeVault: getNextAccount(),
       poolVault: getNextAccount(),
       tokenProgram: getNextAccount(),
+      album: getNextAccount(),
     },
     data: getReportDayInstructionDataDecoder().decode(instruction.data),
   };

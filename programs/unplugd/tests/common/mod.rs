@@ -115,6 +115,14 @@ pub fn participant_pda(challenge: &Pubkey, user: &Pubkey) -> Pubkey {
     pda(&[PARTICIPANT_SEED, challenge.as_ref(), user.as_ref()])
 }
 
+pub fn album_pda(user: &Pubkey) -> Pubkey {
+    pda(&[ALBUM_SEED, user.as_ref()])
+}
+
+pub fn match_pda(challenger: &Pubkey, match_id: u64) -> Pubkey {
+    pda(&[MATCH_SEED, challenger.as_ref(), &match_id.to_le_bytes()])
+}
+
 pub fn payout_pda(pool: &Pubkey, payout_id: u64) -> Pubkey {
     pda(&[PAYOUT_SEED, pool.as_ref(), &payout_id.to_le_bytes()])
 }
@@ -174,6 +182,7 @@ pub fn join_challenge_ix(user: &Pubkey, pool: &Pubkey, challenge: &Pubkey, mint:
             user_token: *user_token,
             stake_vault: stake_vault_pda(challenge),
             participant: participant_pda(challenge, user),
+            album: album_pda(user),
             token_program: spl_token::ID,
             system_program: system_program::ID,
         },
@@ -188,6 +197,7 @@ pub fn report_day_ix(oracle: &Pubkey, pool: &Pubkey, challenge: &Pubkey, user: &
             pool: *pool,
             challenge: *challenge,
             participant: participant_pda(challenge, user),
+            album: album_pda(user),
             mint: *mint,
             stake_vault: stake_vault_pda(challenge),
             pool_vault: pool_vault_pda(pool),
@@ -208,6 +218,7 @@ pub fn claim_refund_ix(user: &Pubkey, pool: &Pubkey, challenge: &Pubkey, mint: &
             pool: *pool,
             challenge: *challenge,
             participant: participant_pda(challenge, user),
+            album: album_pda(user),
             mint: *mint,
             user_token: *user_token,
             stake_vault: stake_vault_pda(challenge),
@@ -269,4 +280,104 @@ pub fn pool_with_challenge(env: &mut Env, oracle: Pubkey) -> (Pubkey, Pubkey) {
     let start = now(&env.svm);
     send(&mut env.svm, create_challenge_ix(&creator, &pool, &env.mint, args(1, start, oracle)), &env.creator).unwrap();
     (pool, challenge_pda(&pool, 1))
+}
+
+// ---- Stickers (T34) ----
+
+pub fn open_pack_ix(user: &Pubkey) -> Instruction {
+    use anchor_lang::{prelude::SlotHashes, solana_program::sysvar::SysvarId};
+    ix(
+        unplugd::instruction::OpenPack {},
+        unplugd::accounts::OpenPack { user: *user, album: album_pda(user), slot_hashes: SlotHashes::id() },
+    )
+}
+
+/// `duel`: the shared challenge, for a duel.
+pub fn create_match_ix(challenger: &Pubkey, args: unplugd::CreateMatchArgs, duel: Option<&Pubkey>) -> Instruction {
+    let sticker_match = match_pda(challenger, args.match_id);
+    ix(
+        unplugd::instruction::CreateMatch { args },
+        unplugd::accounts::CreateMatch {
+            challenger: *challenger,
+            album: album_pda(challenger),
+            sticker_match,
+            duel_challenge: duel.copied(),
+            duel_participant: duel.map(|c| participant_pda(c, challenger)),
+            system_program: system_program::ID,
+        },
+    )
+}
+
+pub fn accept_match_ix(opponent: &Pubkey, sticker_match: &Pubkey, stickers: Vec<u8>, pick: u8, duel: Option<&Pubkey>) -> Instruction {
+    ix(
+        unplugd::instruction::AcceptMatch { stickers, pick, seed: [9; 32] },
+        unplugd::accounts::AcceptMatch {
+            opponent: *opponent,
+            album: album_pda(opponent),
+            sticker_match: *sticker_match,
+            duel_challenge: duel.copied(),
+            duel_participant: duel.map(|c| participant_pda(c, opponent)),
+        },
+    )
+}
+
+pub fn reveal_match_ix(challenger: &Pubkey, opponent: &Pubkey, sticker_match: &Pubkey, secret: u8, salt: [u8; 32]) -> Instruction {
+    ix(
+        unplugd::instruction::RevealMatch { secret, salt },
+        unplugd::accounts::RevealMatch {
+            challenger: *challenger,
+            sticker_match: *sticker_match,
+            challenger_album: album_pda(challenger),
+            opponent_album: album_pda(opponent),
+        },
+    )
+}
+
+pub fn cancel_match_ix(challenger: &Pubkey, sticker_match: &Pubkey) -> Instruction {
+    ix(
+        unplugd::instruction::CancelMatch {},
+        unplugd::accounts::CancelMatch { challenger: *challenger, album: album_pda(challenger), sticker_match: *sticker_match },
+    )
+}
+
+pub fn claim_match_timeout_ix(opponent: &Pubkey, challenger: &Pubkey, sticker_match: &Pubkey) -> Instruction {
+    ix(
+        unplugd::instruction::ClaimMatchTimeout {},
+        unplugd::accounts::ClaimMatchTimeout {
+            opponent: *opponent,
+            sticker_match: *sticker_match,
+            challenger_album: album_pda(challenger),
+            opponent_album: album_pda(opponent),
+        },
+    )
+}
+
+pub fn resolve_duel_ix(caller: &Pubkey, sticker_match: &Pubkey, challenge: &Pubkey, challenger: &Pubkey, opponent: &Pubkey) -> Instruction {
+    ix(
+        unplugd::instruction::ResolveDuel {},
+        unplugd::accounts::ResolveDuel {
+            caller: *caller,
+            sticker_match: *sticker_match,
+            duel_challenge: *challenge,
+            challenger_participant: participant_pda(challenge, challenger),
+            opponent_participant: participant_pda(challenge, opponent),
+            challenger_album: album_pda(challenger),
+            opponent_album: album_pda(opponent),
+        },
+    )
+}
+
+/// Writes sticker counts straight into an album, to set up a match.
+pub fn set_stickers(svm: &mut LiteSVM, user: &Pubkey, counts: &[(u8, u16)]) {
+    use anchor_lang::AccountSerialize;
+    let address = album_pda(user);
+    let mut album: Album = read(svm, &address);
+    for &(id, n) in counts {
+        album.counts[usize::from(id)] = n;
+    }
+    let mut account = svm.get_account(&address).unwrap();
+    let mut data = Vec::new();
+    album.try_serialize(&mut data).unwrap();
+    account.data[..data.len()].copy_from_slice(&data);
+    svm.set_account(address, account).unwrap();
 }

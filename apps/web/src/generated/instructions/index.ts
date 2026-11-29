@@ -6,13 +6,20 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./acceptMatch";
 export * from "./approvePayout";
+export * from "./cancelMatch";
+export * from "./claimMatchTimeout";
 export * from "./claimRefund";
 export * from "./createChallenge";
+export * from "./createMatch";
 export * from "./createPool";
 export * from "./executePayout";
 export * from "./joinChallenge";
 export * from "./joinPool";
+export * from "./openPack";
 export * from "./proposePayout";
 export * from "./reportDay";
+export * from "./resolveDuel";
+export * from "./revealMatch";
 export * from "./settle";

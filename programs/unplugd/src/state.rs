@@ -163,3 +163,119 @@ pub struct Payout {
     pub executed: bool,
     pub bump: u8,
 }
+
+// ---- Sličice: the sticker album (T34). Stickers are never money. ----
+
+pub const ALBUM_SEED: &[u8] = b"album";
+pub const MATCH_SEED: &[u8] = b"match";
+
+/// Stickers in the album: ids 0..24 common, 24..33 rare, 33..36 shiny.
+pub const STICKER_COUNT: usize = 36;
+pub const COMMON_STICKERS: u8 = 24;
+pub const RARE_STICKERS: u8 = 9;
+pub const SHINY_STICKERS: u8 = 3;
+pub const STICKERS_PER_PACK: usize = 4;
+/// The pack every new player gets with their album.
+pub const WELCOME_PACKS: u16 = 1;
+/// Extra packs at `claim_refund` for a challenge without a single lost day.
+pub const PERFECT_RUN_PACKS: u16 = 2;
+/// Most stickers one side can bet in a match.
+pub const MAX_MATCH_STICKERS: usize = 5;
+/// How long the challenger has to reveal after the opponent accepts; then the opponent wins.
+pub const REVEAL_SECONDS: i64 = SECONDS_PER_DAY as i64;
+
+/// One player's stickers. Earned by staying under the limit, won and lost in matches.
+#[account]
+#[derive(InitSpace)]
+pub struct Album {
+    pub user: Pubkey,
+    /// Unopened packs.
+    pub packs: u16,
+    pub packs_opened: u32,
+    /// How many of each sticker the player owns.
+    pub counts: [u16; STICKER_COUNT],
+    /// The stickers of the last opened pack, for the reveal on screen.
+    pub last_pack: [u8; STICKERS_PER_PACK],
+    pub matches_won: u32,
+    pub matches_played: u32,
+    pub bump: u8,
+}
+
+impl Album {
+    /// Takes stickers out of the album for a bet. Only duplicates: the player
+    /// always keeps at least one of each sticker.
+    pub fn take_duplicates(&mut self, stickers: &[u8]) -> Result<()> {
+        for &id in stickers {
+            let count = self.counts.get_mut(usize::from(id)).ok_or(crate::error::UnplugdError::InvalidSticker)?;
+            require!(*count >= 2, crate::error::UnplugdError::NotADuplicate);
+            *count -= 1;
+        }
+        Ok(())
+    }
+
+    pub fn give(&mut self, stickers: &[u8]) -> Result<()> {
+        for &id in stickers {
+            let count = self.counts.get_mut(usize::from(id)).ok_or(crate::error::UnplugdError::InvalidSticker)?;
+            *count = count.checked_add(1).ok_or(crate::error::UnplugdError::Overflow)?;
+        }
+        Ok(())
+    }
+
+    pub fn add_packs(&mut self, packs: u16) -> Result<()> {
+        self.packs = self.packs.checked_add(packs).ok_or(crate::error::UnplugdError::Overflow)?;
+        Ok(())
+    }
+}
+
+/// The schoolyard games, played with duplicates.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
+pub enum MatchGame {
+    /// Two stickers are flipped; the opponent calls "same" (0) or "mixed" (1).
+    SarenoJednako,
+    /// The challenger hides an even (0) or odd (1) stack; the opponent guesses.
+    PoleCijele,
+    /// Both throw at a wall at a hidden distance with a power of 1..=100; closer wins.
+    Bliza,
+    /// Whoever loses fewer days in a shared challenge wins.
+    Duel,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
+pub enum MatchState {
+    /// Waiting for the opponent.
+    Open,
+    /// Waiting for the challenger's reveal (or the duel's end).
+    Accepted,
+    Done,
+}
+
+/// A bet of duplicates between two players. The winner takes all; a draw gives each their own back.
+#[account]
+#[derive(InitSpace)]
+pub struct Match {
+    pub challenger: Pubkey,
+    pub opponent: Pubkey,
+    pub match_id: u64,
+    pub game: MatchGame,
+    pub state: MatchState,
+    #[max_len(MAX_MATCH_STICKERS)]
+    pub challenger_stickers: Vec<u8>,
+    #[max_len(MAX_MATCH_STICKERS)]
+    pub opponent_stickers: Vec<u8>,
+    /// sha256(secret || salt) from the challenger; unused in a duel.
+    pub commitment: [u8; 32],
+    /// The opponent's call, guess or throw.
+    pub opponent_pick: u8,
+    /// The opponent's random bytes; with the challenger's salt they make the
+    /// randomness, so neither side can see the result before both committed.
+    pub opponent_seed: [u8; 32],
+    /// The shared challenge of a duel; default otherwise.
+    pub duel_challenge: Pubkey,
+    pub created_at: i64,
+    pub accepted_at: i64,
+    /// Pubkey::default() for a draw or until done.
+    pub winner: Pubkey,
+    /// What happened, for the screen: see `games::resolve`.
+    pub outcome: [u8; 4],
+    pub bump: u8,
+}

@@ -248,6 +248,8 @@ screens are in `src/components/StatusScreens.tsx`.
 | `Participant` | `["participant", challenge, user]` | staked, lost, reported days and lost days (bitmaps, bit d = day d), refunded |
 | `stake_vault` | `["stake_vault", challenge]` | token account with the stakes |
 | `Payout` | `["payout", pool, payout_id]` | recipient token account, amount, approvals, executed |
+| `Album` | `["album", user]` | sticker counts (36 stickers), unopened packs, last pack, matches won / played |
+| `Match` | `["match", challenger, match_id]` | game, both bets (sticker ids), commitment, opponent's pick and seed, duel challenge, winner, outcome |
 
 - Limits (in `state.rs`): pool name up to 40 bytes, up to 16 members,
   challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days, a day
@@ -257,7 +259,12 @@ screens are in `src/components/StatusScreens.tsx`.
 - Instructions: `create_pool`, `join_pool`, `create_challenge`,
   `join_challenge` (pays the stake), `report_day` (signed by the
   oracle), `settle` / `claim_refund` (after the end), `propose_payout`,
-  `approve_payout` (majority of members), `execute_payout`.
+  `approve_payout` (majority of members), `execute_payout`. Stickers:
+  `open_pack`, `create_match`, `accept_match`, `reveal_match`,
+  `cancel_match`, `claim_match_timeout`, `resolve_duel`.
+- Stickers (sličice) are never money: no instruction turns them into
+  tokens. A day under the limit earns a pack, and only duplicates can be
+  bet, so a player never loses a sticker from the album itself.
 - SOT mode rule: daily loss = `stake / number_of_days`. Every day over
   the limit, that amount moves from `stake_vault` to `pool_vault`. The
   player gets the rest back at the end.

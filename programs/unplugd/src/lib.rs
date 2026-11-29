@@ -1,5 +1,7 @@
 pub mod error;
+pub mod games;
 pub mod instructions;
+mod matches;
 pub mod state;
 mod transfer;
 
@@ -59,5 +61,40 @@ pub mod unplugd {
     /// Anyone, once more than half of the members approved.
     pub fn execute_payout(ctx: Context<ExecutePayout>) -> Result<()> {
         instructions::execute_payout::handle_execute_payout(ctx)
+    }
+
+    /// Opens one unopened pack of stickers (T34).
+    pub fn open_pack(ctx: Context<OpenPack>) -> Result<()> {
+        instructions::open_pack::handle_open_pack(ctx)
+    }
+
+    /// Challenges another player to a sticker game; the bet (duplicates only) leaves the album.
+    pub fn create_match(ctx: Context<CreateMatch>, args: CreateMatchArgs) -> Result<()> {
+        instructions::create_match::handle_create_match(ctx, args)
+    }
+
+    /// The opponent bets as many duplicates and makes the call.
+    pub fn accept_match(ctx: Context<AcceptMatch>, stickers: Vec<u8>, pick: u8, seed: [u8; 32]) -> Result<()> {
+        instructions::accept_match::handle_accept_match(ctx, stickers, pick, seed)
+    }
+
+    /// The challenger reveals the secret behind the commitment; the winner takes all.
+    pub fn reveal_match(ctx: Context<RevealMatch>, secret: u8, salt: [u8; 32]) -> Result<()> {
+        instructions::reveal_match::handle_reveal_match(ctx, secret, salt)
+    }
+
+    /// The challenger takes back a match nobody accepted.
+    pub fn cancel_match(ctx: Context<CancelMatch>) -> Result<()> {
+        instructions::cancel_match::handle_cancel_match(ctx)
+    }
+
+    /// The opponent wins a match the challenger did not reveal in time.
+    pub fn claim_match_timeout(ctx: Context<ClaimMatchTimeout>) -> Result<()> {
+        instructions::claim_match_timeout::handle_claim_match_timeout(ctx)
+    }
+
+    /// Anyone, after a duel's challenge: fewer lost days wins the stickers.
+    pub fn resolve_duel(ctx: Context<ResolveDuel>) -> Result<()> {
+        instructions::resolve_duel::handle_resolve_duel(ctx)
     }
 }
