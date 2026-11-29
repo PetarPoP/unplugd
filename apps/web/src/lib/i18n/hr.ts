@@ -258,7 +258,7 @@ const hr: Messages = {
     sent: (p) => `Izazov poslan: ${p.name}`,
     min: (n) => `${n} min`,
     stickers: (n) => `${n} ${Math.abs(n) === 1 ? 'sličica' : Math.abs(n) >= 2 && Math.abs(n) <= 4 ? 'sličice' : 'sličica'}`,
-    inboxTitle: (p) => `${p.name} te izazvao`,
+    inboxTitle: (p) => `Izazov od igrača ${p.name}`,
     inboxBody: 'Vrijeme na ekranu: tko danas ima manje minuta, uzima sličicu drugome.',
     accept: 'Prihvati',
     decline: 'Odbij',

@@ -62,15 +62,20 @@ function MinutesLeft({ challenge, size, now }: { challenge: Challenge; size: Siz
   const left = useMyLeftToday(challenge, now)
   const over = left !== null && left < 0
   // Over the limit, the big number is how far over.
-  const minutes = useCountUp(Math.abs(left ?? 0))
+  const minutes = useCountUp(Math.abs(left ?? challenge.dailyLimitMin))
   return (
     <>
       <Label>{over ? t.home.overToday : t.home.leftToday}</Label>
-      <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${over ? 'text-danger' : ''} ${s.big}`}>
-        {left === null ? '—' : over ? `+${minutes}` : minutes}
+      {/* Before the phone's first minutes, the whole limit is left; a dash at this size read as a bar. */}
+      <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${over ? 'text-danger' : ''} ${left === null ? 'text-muted' : ''} ${s.big}`}>
+        {over ? `+${minutes}` : minutes}
         <span className={`font-bold tracking-normal text-muted ${s.unit}`}> {t.common.min}</span>
       </span>
-      {left !== null && <LimitBar percentLeft={Math.max(0, Math.round((left / challenge.dailyLimitMin) * 100))} {...(s.bar ?? {})} />}
+      {left === null ? (
+        <span className="text-sm text-muted">{t.home.noMinutesYet}</span>
+      ) : (
+        <LimitBar percentLeft={Math.max(0, Math.round((left / challenge.dailyLimitMin) * 100))} {...(s.bar ?? {})} />
+      )}
     </>
   )
 }
