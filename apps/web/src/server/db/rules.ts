@@ -41,3 +41,12 @@ export function startOf(daySeconds: number, nextMidnight: unknown, now: number):
   const valid = isIntIn(nextMidnight, now + 1, now + SECONDS_PER_DAY)
   return valid ? nextMidnight : now + SHORT_DAY_START_DELAY_S
 }
+
+/**
+ * When a free challenge's results become final: like the program's oracle, the
+ * phone gets one more day after the last one to report (catching up on missed
+ * days). Day reports, duels and the history all close at this moment.
+ */
+export function reportingClosesAt(c: { start: number; days: number; day_seconds: number }): number {
+  return c.start + (c.days + 1) * c.day_seconds
+}

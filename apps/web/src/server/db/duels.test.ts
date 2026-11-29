@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { answerDuel, resolveSotDuels, sendDuel } from './duels'
+import { reportingClosesAt } from './rules'
 import type { ChallengeRow, D1Statement, Db, DuelRow } from './store'
 
 const START = 1_800_000_000
@@ -138,7 +139,8 @@ describe('resolveSotDuels', () => {
 
   it('counts a report still missing when reporting closes as the whole day, so not reporting loses', async () => {
     const { db, duels } = await accepted()
-    const closed = challenge.start + 2 * challenge.day_seconds
+    // Only when reporting closes for the whole challenge: a late report for day 1 can still arrive before.
+    const closed = reportingClosesAt(challenge)
     await resolveSotDuels(db, duels, reports(4), challenge, closed - 1)
     expect(duels[0]?.result).toBeNull()
     await resolveSotDuels(db, duels, reports(4), challenge, closed)
@@ -147,7 +149,7 @@ describe('resolveSotDuels', () => {
 
   it('makes it a draw when neither phone reported the day', async () => {
     const { db, duels } = await accepted()
-    await resolveSotDuels(db, duels, reports(), challenge, challenge.start + 2 * challenge.day_seconds)
+    await resolveSotDuels(db, duels, reports(), challenge, reportingClosesAt(challenge))
     expect(JSON.parse(duels[0]?.result ?? 'null').winner).toBe('draw')
   })
 

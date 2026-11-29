@@ -3,6 +3,7 @@
 // every amount is 0.
 import type { DbGame } from '../../server/db/api'
 import { expiresAt, runningDay } from '../../server/db/duels'
+import { reportingClosesAt } from '../../server/db/rules'
 import type { DuelRow } from '../../server/db/store'
 import type { DuelGame, GameResult } from '../games/types'
 import type { Challenge, DayResult, Duel, Invite, Player, Pool } from '../data/types'
@@ -22,7 +23,7 @@ export interface FreeGame {
 export function freeHistory(game: DbGame, playerId: string, nowSec: number): DayResult[] {
   const { challenge, reports } = game
   const current = Math.floor((nowSec - challenge.start) / challenge.day_seconds)
-  const closed = nowSec >= challenge.start + (challenge.days + 1) * challenge.day_seconds
+  const closed = nowSec >= reportingClosesAt(challenge)
   const mine = new Map(reports.filter((r) => r.player_id === playerId).map((r) => [r.day, r.minutes]))
   const joinedAt = game.members.find((m) => m.player_id === playerId)?.joined_at ?? 0
   return Array.from({ length: challenge.days }, (_, d) => {

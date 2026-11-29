@@ -1,8 +1,10 @@
 // Daily 1v1 duels (T44): the rules, on top of the queries in store.ts. A duel
 // belongs to a challenge day. Accepting only changes the status; a screen-time
-// duel is decided once both phones reported that day.
+// duel is decided once both phones reported that day, or when the challenge's
+// reporting closes (a missing report then counts as the whole day).
 import { resolveSot } from '../../lib/games/sot'
 import type { DuelGame } from '../../lib/games/types'
+import { reportingClosesAt } from './rules'
 import { answerPending, getDuel, insertDuel, isMember, setDuelResult, type ChallengeRow, type Db, type DuelRow, type ReportRow } from './store'
 
 export type DuelErrorCode = 'already-dueled-today' | 'not-a-member' | 'not-yours' | 'expired' | 'not-pending' | 'not-running' | 'bad-game' | 'not-found'
@@ -69,7 +71,7 @@ export async function answerDuel(db: Db, a: Answer): Promise<void> {
 }
 
 /**
- * The minutes of both players on the duel's day: once both phones reported it,
+ * or once the challenge's reporting closed (`reportingClosesAt`, as for day reports). Then a
  * or once reporting closed (a day after it ended, as for the oracle). Then a
  * missing report counts as the whole day on the phone, as a day never reported
  * counts as over the limit (AGENTS.md §6.3), so not reporting never dodges a loss.
@@ -78,7 +80,7 @@ function minutesOf(duel: DuelRow, reports: ReportRow[], challenge: ChallengeRow,
   const of = (player: string) => reports.find((r) => r.player_id === player && r.day === duel.day)?.minutes
   const [from, to] = [of(duel.from_player), of(duel.to_player)]
   if (from !== undefined && to !== undefined) return [from, to]
-  const reportingClosed = now >= challenge.start + (duel.day + 2) * challenge.day_seconds
+  const reportingClosed = now >= reportingClosesAt(challenge)
   if (!reportingClosed) return null
   const wholeDay = challenge.day_seconds / 60
   return [from ?? wholeDay, to ?? wholeDay]

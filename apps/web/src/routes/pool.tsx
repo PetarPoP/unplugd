@@ -50,8 +50,9 @@ function Ledger({ players, perDay, free }: { players: Player[]; perDay: bigint |
     <section aria-label={t.pool.playersAria} className="rounded-3xl bg-card px-3.5 pt-3.5 pb-1.5">
       <h2 className="mx-1 mt-0 mb-1.5 font-display text-[22px] font-bold">{free ? t.pool.whoWentOver : t.pool.whoPaid}</h2>
       <ul className="stagger m-0 list-none p-0">
+        {/* Keep the numbers in one column: rows without a duel button leave its space, if any row has one. */}
         {players.map((p) => (
-          <LedgerRow key={p.id} player={p} perDay={perDay} />
+          <LedgerRow key={p.id} player={p} perDay={perDay} reserve={players.some((q) => q.canDuel) && !p.canDuel} />
         ))}
       </ul>
     </section>
@@ -59,7 +60,7 @@ function Ledger({ players, perDay, free }: { players: Player[]; perDay: bigint |
 }
 
 /** `perDay` null: free play, where the days over are the score. */
-function LedgerRow({ player: p, perDay }: { player: Player; perDay: bigint | null }) {
+function LedgerRow({ player: p, perDay, reserve }: { player: Player; perDay: bigint | null; reserve: boolean }) {
   const { t, usdc } = useI18n()
   return (
     <li className="flex items-center gap-3 px-1 py-2">
@@ -68,7 +69,7 @@ function LedgerRow({ player: p, perDay }: { player: Player; perDay: bigint | nul
         <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
         <span className="text-xs text-muted">{t.pool.lostOn(p.lostDays)}</span>
       </span>
-      <span className={`flex flex-col items-end ${p.isMe ? 'mr-14' : ''}`}>
+      <span className={`flex flex-col items-end ${reserve ? 'mr-14' : ''}`}>
         <span className="font-display text-xl font-bold text-danger">{perDay === null ? p.daysOver : `+${usdc(p.paidToPool)}`}</span>
         {perDay !== null && p.daysOver > 0 && <span className="text-[11px] text-muted">{t.pool.each(usdc(perDay))}</span>}
       </span>

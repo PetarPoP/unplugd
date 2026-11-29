@@ -2,6 +2,7 @@
 // sent on-chain. Same answers as the oracle (src/server/oracle/endpoint.ts), so
 // the Android app needs no new rules: 200 done, 400 never, 503 later.
 import type { DayReport } from '../oracle/report'
+import { reportingClosesAt } from './rules'
 import { getChallenge, insertReport, isMember, type ChallengeRow, type Db } from './store'
 
 export type StoreResult =
@@ -15,7 +16,7 @@ function checkDay(challenge: ChallengeRow, day: number, now: number): StoreResul
   const dayEnd = challenge.start + (day + 1) * challenge.day_seconds
   if (now < dayEnd) return { ok: false, reason: 'later', error: 'DayNotOver', retryAfter: dayEnd - now + 1 }
   // Like the program: the phone gets one more day after the last one, then the results are final.
-  const closes = challenge.start + (challenge.days + 1) * challenge.day_seconds
+  const closes = reportingClosesAt(challenge)
   if (now >= closes) return { ok: false, reason: 'rejected', error: 'ReportingClosed' }
   return null
 }
