@@ -1,4 +1,4 @@
-// Wiki race rows (T47, migrations/0004_wiki_races.sql). Queries only; the rules
+// Wiki race rows (T47, migrations/0005_wiki_races.sql). Queries only; the rules
 // are in src/lib/games/wiki.ts and races.ts.
 import type { WikiLang } from '../../lib/games/types'
 import type { Race, Runner } from '../../lib/games/wiki'
