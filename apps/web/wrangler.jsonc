@@ -1,0 +1,13 @@
+// The web app as a Cloudflare Worker (T21). Deploy with `pnpm deploy` in
+// apps/web; see the README. Values that are not secret (RPC URL, program,
+// mint, oracle address) come from the VITE_* env at build time. The oracle's
+// secret key is a Worker secret: `wrangler secret put ORACLE_SECRET_KEY`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "unplugd",
+  "compatibility_date": "2026-11-29",
+  // The oracle reads ORACLE_SECRET_KEY from process.env.
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "observability": { "enabled": true }
+}

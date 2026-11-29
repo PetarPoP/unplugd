@@ -26,6 +26,28 @@ when the day can never be sent (e.g. `DayAlreadyReported`,
 `not-a-participant`), because the phone then drops it; 503 with
 `Retry-After` for the rest (a day not over yet, the RPC, the key).
 
+### Deploy (Cloudflare Workers)
+
+The app runs as a Cloudflare Worker: the Cloudflare Vite plugin builds it
+(`vite.config.ts`) and `wrangler.jsonc` describes it. Live at
+https://unplugd.pop-sites.workers.dev.
+
+```sh
+pnpm exec wrangler login   # once, in apps/web
+pnpm cf-deploy             # vite build && wrangler deploy
+```
+
+- The `VITE_*` values (RPC URL, program ID, USDC mint, oracle address) are
+  read at **build** time from `.env` in the repo root (see `.env.example`)
+  and end up in the page, so they are public by nature. For the demo, put
+  a Helius (or similar) devnet RPC URL in your local `.env` as
+  `VITE_SOLANA_RPC_URL` before deploying; never commit `.env`.
+- The oracle's key is a Worker secret, set once from `sec`:
+  `sec get unplugd-oracle | pnpm exec wrangler secret put ORACLE_SECRET_KEY`.
+  Without it, `POST /api/sot/report` answers 503 and the phone keeps the
+  days queued.
+- `pnpm preview` runs the built Worker locally (workerd) on port 4173.
+
 ### Testing on a phone
 
 `pnpm dev` works on a phone on the same Wi-Fi (`http://<your-ip>:3000`),
