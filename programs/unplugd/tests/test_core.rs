@@ -95,6 +95,7 @@ fn create_challenge_checks_the_rules_and_membership() {
     try_args(|a| a.days = 0, UnplugdError::InvalidDays);
     try_args(|a| a.days = MAX_DAYS + 1, UnplugdError::InvalidDays);
     try_args(|a| a.stake = 13, UnplugdError::StakeTooSmall);
+    try_args(|a| a.stake = 1, UnplugdError::StakeTooSmall);
     try_args(|a| a.start -= 1, UnplugdError::StartInPast);
     try_args(|a| a.day_seconds = MIN_DAY_SECONDS - 1, UnplugdError::InvalidDayLength);
     try_args(|a| a.day_seconds = SECONDS_PER_DAY + 1, UnplugdError::InvalidDayLength);

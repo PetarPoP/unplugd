@@ -296,3 +296,29 @@ fn a_short_day_challenge_runs_on_its_own_clock() {
     warp(&mut env.svm, 1);
     send(&mut env.svm, settle_ix(&creator, &challenge), &env.creator).unwrap();
 }
+
+#[test]
+fn free_play_runs_without_money() {
+    let mut env = setup();
+    let oracle = Keypair::new();
+    env.svm.airdrop(&oracle.pubkey(), 1_000_000_000).unwrap();
+    let creator = env.creator.pubkey();
+    send(&mut env.svm, create_pool_ix(&creator, &env.mint, 1, "Just for fun", 10 * USDC), &env.creator).unwrap();
+    let pool = pool_pda(&creator, 1);
+    let free = CreateChallengeArgs { stake: 0, days: 2, ..args(1, now(&env.svm), oracle.pubkey()) };
+    send(&mut env.svm, create_challenge_ix(&creator, &pool, &env.mint, free), &env.creator).unwrap();
+    let challenge = challenge_pda(&pool, 1);
+    send(&mut env.svm, join_challenge_ix(&creator, &pool, &challenge, &env.mint, &env.creator_token), &env.creator).unwrap();
+
+    warp(&mut env.svm, DAY);
+    let over = report_day_ix(&oracle.pubkey(), &pool, &challenge, &creator, &env.mint, 0, 600);
+    send(&mut env.svm, over, &oracle).unwrap();
+    let participant: Participant = read(&env.svm, &participant_pda(&challenge, &creator));
+    assert_eq!((participant.lost_days, participant.lost), (0b1, 0), "the day counts, no money moves");
+
+    warp(&mut env.svm, 2 * DAY);
+    send(&mut env.svm, settle_ix(&creator, &challenge), &env.creator).unwrap();
+    send(&mut env.svm, claim_refund_ix(&creator, &pool, &challenge, &env.mint, &env.creator_token), &env.creator).unwrap();
+    assert_eq!(balance(&env.svm, &env.creator_token), 100 * USDC);
+    assert_eq!(balance(&env.svm, &pool_vault_pda(&pool)), 0);
+}
