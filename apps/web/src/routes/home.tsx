@@ -15,6 +15,7 @@ import { useNow } from '../lib/useNow'
 import { tellAppAboutChallenges } from '../lib/androidApp'
 import { refreshResources } from '../lib/solana/resource'
 import { formatMinutes } from '../lib/format'
+import { isStale, rankCrew } from '../lib/crewRank'
 import { isFreePlay } from '../lib/challengeForm'
 import { daysOverAtEnd, placesByOver } from '../lib/results'
 import { useI18n } from '../lib/i18n'
@@ -111,10 +112,10 @@ function AskNickname() {
   return <NicknameSheet current={null} startOpen />
 }
 
-const LIVE_REFRESH_MS = 60_000
+const LIVE_REFRESH_MS = 30_000
 
 /**
- * The crew's minutes change while Home is open: load the game again every minute,
+ * The crew's minutes change while Home is open: load the game again every 30 s,
  * and when the page comes back. Only free games have live minutes (T43), so a
  * staked one does not hit the RPC for nothing.
  */
@@ -308,8 +309,8 @@ function HistoryDots({ challenge }: { challenge: Challenge }) {
   )
 }
 
-function minutesColor(p: Player) {
-  if (p.leftTodayMin === null) return 'text-muted'
+function minutesColor(p: Player, now: number) {
+  if (p.leftTodayMin === null || isStale(p, now)) return 'text-muted'
   if (p.leftTodayMin < 0) return 'text-danger'
   if (p.leftTodayMin < 30) return 'text-amber'
   return 'text-green'
@@ -321,8 +322,7 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
   const now = useNow()
   const myLeft = useMyLeftToday(challenge, now)
   const crew = useCrew().map((p) => (p.isMe ? { ...p, leftTodayMin: myLeft } : p))
-  // Most minutes left first; players without minutes yet go last.
-  const ranked = [...crew].sort((a, b) => (b.leftTodayMin ?? -Infinity) - (a.leftTodayMin ?? -Infinity) || 0)
+  const ranked = rankCrew(crew, now)
   return (
     <section aria-label={t.home.teamToday} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2 lg:rounded-[28px] lg:px-[18px] lg:pt-[18px]">
       <div className="flex items-center justify-between px-1 pb-2">
@@ -361,7 +361,7 @@ function CrewRow({ player: p, rank, now, stickers }: { player: Player; rank: num
         </span>
         <span className={`text-xs ${over ? 'text-danger' : 'text-muted'}`}>{statusLine(p, now, t)}</span>
       </span>
-      <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe || !p.canDuel ? 'mr-14' : ''}`}>{formatMinutes(p.leftTodayMin)}</span>
+      <span className={`font-display text-[22px] font-bold ${minutesColor(p, now)} ${p.isMe || !p.canDuel ? 'mr-14' : ''}`}>{formatMinutes(p.leftTodayMin)}</span>
       {!p.isMe && p.canDuel && <DuelButton player={p} />}
     </li>
   )
