@@ -129,6 +129,7 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
     settleAfter: dayStart(challenge, challenge.days + 1),
     refund: refundOf(challenge, me),
     oracle: challenge.oracle,
+    daySeconds: challenge.daySeconds,
   }
 }
 

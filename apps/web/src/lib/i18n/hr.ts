@@ -45,6 +45,7 @@ const hr: Messages = {
   home: {
     dayOf: (day, days) => `DAN ${day} / ${days}`,
     leftToday: 'PREOSTALO DANAS',
+    overToday: 'DANAS PREKO LIMITA',
     limitLeft: (pct) => `Preostalo ${pct} posto dnevnog limita`,
     history: (lost, won, day, left) =>
       `Izazov: ${lost} izgubljena dana, ${won} pobjede, danas dan ${day}, još ${left} dana`,

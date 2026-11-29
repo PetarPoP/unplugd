@@ -7,6 +7,8 @@ import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen
 import { TodayPanel } from '../components/TodayPanel'
 import { useEffect, useMemo, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
+import { useMyLeftToday } from '../lib/todayMinutes'
+import { useNow } from '../lib/useNow'
 import { tellAppAboutChallenge } from '../lib/androidApp'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
@@ -130,8 +132,11 @@ function minutesColor(p: Player) {
 
 function TeamToday({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
+  // The chain does not know today's minutes; mine come from the Android app (T32).
+  const myLeft = useMyLeftToday(challenge, useNow())
+  const crew = useCrew().map((p) => (p.isMe ? { ...p, leftTodayMin: myLeft } : p))
   // Most minutes left first; players without minutes yet go last.
-  const ranked = [...useCrew()].sort((a, b) => (b.leftTodayMin ?? -Infinity) - (a.leftTodayMin ?? -Infinity) || 0)
+  const ranked = [...crew].sort((a, b) => (b.leftTodayMin ?? -Infinity) - (a.leftTodayMin ?? -Infinity) || 0)
   return (
     <section aria-label={t.home.teamToday} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2 lg:rounded-[28px] lg:px-[18px] lg:pt-[18px]">
       <div className="flex items-center justify-between px-1 pb-2">
