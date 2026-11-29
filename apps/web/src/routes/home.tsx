@@ -5,14 +5,15 @@ import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen, StreakPill } from '../components/ui'
 import { TodayPanel } from '../components/TodayPanel'
-import { useEffect, useMemo, type CSSProperties } from 'react'
+import { ChallengeSwitcher, InviteButton } from '../components/Crew'
+import { Suspense, useEffect, useMemo, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
-import { tellAppAboutChallenge } from '../lib/androidApp'
+import { tellAppAboutChallenges } from '../lib/androidApp'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
+import { type Challenge, type Player, useCrew, useMyChallenge, useMyChallenges, usePool } from '../lib/data'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -29,15 +30,12 @@ function Home() {
   const challenge = useMyChallenge()
   // A refund just claimed in this tab: Home lost the challenge, so say where the money went.
   const claimed = useMemo(() => (challenge ? null : takeClaim()), [challenge])
-  // The creator never passes /j/<code>; tell the Android app here, while the challenge
-  // can still be reported (the app drops finished ones, so sending those would bounce).
-  const code = challenge?.reportable ? challenge.inviteCode : undefined
-  useEffect(() => {
-    if (code) tellAppAboutChallenge(code)
-  }, [code])
   if (!challenge) return <EmptyState kind="challenge" note={claimed === null ? undefined : t.home.claimed(usdc(claimed))} />
   return (
     <>
+      <Suspense fallback={null}>
+        <ReportAll current={challenge} />
+      </Suspense>
       <div className="lg:hidden">
         <HomeMobile challenge={challenge} />
       </div>
@@ -48,32 +46,84 @@ function Home() {
   )
 }
 
-function HomeMobile({ challenge }: { challenge: Challenge }) {
+/**
+ * The phone must report every challenge the player is in, not only the one on
+ * screen: tell the app about the running ones it does not track yet. Only while
+ * a challenge can still be reported (the app drops finished ones, so those would bounce).
+ */
+function ReportAll({ current }: { current: Challenge }) {
+  const challenges = useMyChallenges()
+  const ids = useMemo(() => {
+    const now = Date.now() / 1000
+    const running = challenges.filter((c) => now < c.start + (c.days + 1) * c.daySeconds).map((c) => c.id)
+    return current.reportable ? [current.inviteCode, ...running] : running
+  }, [challenges, current])
+  useEffect(() => tellAppAboutChallenges(ids), [ids])
+  return null
+}
+
+/** Free play takes new players until the last day ends; a stake only on day 1 (the program's rule). */
+function joinOpen(challenge: Challenge, free: boolean) {
+  const now = Date.now() / 1000
+  return now < (free ? challenge.endsAt : challenge.startsAt + challenge.daySeconds)
+}
+
+/** The challenge's name (tap: switch challenges), its day, and the invite and settings buttons. */
+function MobileHeader({ challenge, name, free }: { challenge: Challenge; name: string; free: boolean }) {
   const { t } = useI18n()
+  const finished = Date.now() / 1000 >= challenge.endsAt
+  const subtitle = finished ? t.crew.finished : hasStarted(challenge) ? t.home.dayOf(challenge.day, challenge.days) : t.crew.upcoming
+  return (
+    <header className="flex items-center justify-between gap-2">
+      <ChallengeSwitcher code={challenge.inviteCode} name={name} subtitle={subtitle} />
+      <div className="flex shrink-0 gap-2">
+        <StreakPill days={challenge.streak} />
+        {challenge.stake > 0n && <BalancePill amount={challenge.myBalance} />}
+        <InviteButton code={challenge.inviteCode} name={name} open={joinOpen(challenge, free)} />
+        <IconLink to="/settings" label={t.nav.settings}>
+          <SettingsIcon size={20} />
+        </IconLink>
+      </div>
+    </header>
+  )
+}
+
+function HomeMobile({ challenge }: { challenge: Challenge }) {
+  const pool = usePool()
+  const free = pool?.address === ''
+  const name = pool?.goalLabel ?? challenge.mode
+  const finished = Date.now() / 1000 >= challenge.endsAt
   return (
     <Screen className="gap-[18px] px-5 pt-[18px] pb-[104px]">
-      <header className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[13px] font-bold tracking-[1px] text-muted">
-          {hasStarted(challenge) && t.home.dayOf(challenge.day, challenge.days)}
-        </span>
-        <div className="flex gap-2">
-          <StreakPill days={challenge.streak} />
-          {challenge.stake > 0n && <BalancePill amount={challenge.myBalance} />}
-          <IconLink to="/settings" label={t.nav.settings}>
-            <SettingsIcon size={20} />
-          </IconLink>
-        </div>
-      </header>
+      <MobileHeader challenge={challenge} name={name} free={free} />
 
       <section className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
         <TodayPanel challenge={challenge} size="mobile" />
         <HistoryDots challenge={challenge} />
       </section>
 
+      {finished && free && <PlayAgain code={challenge.inviteCode} name={name} />}
       <TeamToday challenge={challenge} />
       <PoolCard />
       <BottomNav />
     </Screen>
+  )
+}
+
+/** A finished free challenge: the same crew straight into a new one. */
+function PlayAgain({ code, name }: { code: string; name: string }) {
+  const { t } = useI18n()
+  return (
+    <section className="flex flex-col gap-2 rounded-3xl bg-lime p-4 text-on-accent">
+      <span className="text-[15px]">{t.crew.playAgainNote(name)}</span>
+      <Link
+        to="/challenge/new"
+        search={{ crewFrom: code }}
+        className="flex min-h-12 items-center justify-center rounded-full bg-on-accent font-display text-lg font-extrabold text-lime"
+      >
+        {t.crew.playAgain}
+      </Link>
+    </section>
   )
 }
 
@@ -170,7 +220,8 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
 function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
   const { t, usdc } = useI18n()
   const pool = usePool()
-  if (!pool) return null
+  // Free play (T40) has no money, so there is nothing to save up for.
+  if (!pool || pool.address === '') return null
   return (
     <Link to="/pool" className="flex min-h-16 items-center gap-3.5 rounded-[22px] bg-lime-soft px-[18px] text-ink">
       {showIcon && (

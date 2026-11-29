@@ -103,6 +103,7 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T39 | Site links open the Android app (App Links; written, phone check pending) | `feat/app-links` | P1 | T24, T21 | Pop |
 | T40 | ~~Database for everything but money; free play without a wallet~~ (done) | `feat/db-backend` | P0 | T38 | punff |
 | T41 | Staked challenges: settle on-chain once at the end (no per-day `report_day`) | `program/settle-once` | P1 | T40 | |
+| T42 | ~~Switch challenges, invite anytime, play again with the same crew~~ (done) | `feat/crew-flow` | P0 | T40 | punff |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -297,3 +298,12 @@ Decided with the team: the blockchain only holds money (stakes, the pool, payout
 
 ### T41 · Settle staked challenges once at the end
 - Replace the per-day `report_day` with one oracle-signed transaction per player after the last day (lost days from the database): lost stake to the pool, the rest back. Fewer transactions, and the program no longer needs every day.
+
+### T42 · Switch challenges, invite anytime, play again (done)
+Testing on phones showed the crew flow was broken: Pool's "add people" button opened *new challenge*, the invite link was shown once right after creating, a newly created challenge could not be reached, and joining closed after day 1 (10 minutes in a demo).
+- **Switcher** (`src/components/Crew.tsx`): Home's top left is the challenge's name with ▾; it opens a sheet (native `<dialog>`) with every challenge the player is in, running, starting soon and finished, with crew sizes, and *New challenge*. The pick is kept per device (`src/lib/currentChallenge.ts`); a new or joined challenge becomes the current one.
+- **Invite anytime**: an invite button on Home and Pool opens a sheet with the link (copy, share). Free challenges take new players until the last day ends; days that ended before someone joined do not count against them (`freeHistory`). Staked ones keep the program's day-1 rule, and the sheet says so.
+- **Play again with this crew**: a finished free challenge offers it; the new challenge gets everyone from the old one (`crewFrom`, `copyMembers`), no new invites.
+- The page tells the Android app about every running challenge the player is in, not just the one on screen (one per launch).
+- Free challenges hide Home's pool card (no money, nothing to save).
+- Checked in the browser on the local database: two challenges, switching between them, the invite sheet, a late joiner on day 2, Pool's button opening the invite sheet; light and dark.

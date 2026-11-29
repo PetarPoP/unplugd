@@ -1,5 +1,6 @@
 // The page's calls to the game database (T38), with the phone's session.
-import { createFreeChallenge, getFreeInvite, getMyGame, joinFreeChallenge } from '../../server/db/api'
+import { createFreeChallenge, getFreeInvite, getMyChallenges, getMyGame, joinFreeChallenge, type ChallengeSummary } from '../../server/db/api'
+import { currentChallengeId, pickChallenge } from '../currentChallenge'
 import type { CreatedChallenge, Invite, NewChallenge } from '../data/types'
 import { nextLocalMidnight } from '../solana/game'
 import { invalidateResources } from '../solana/resource'
@@ -9,14 +10,19 @@ import { toFreeGame, toFreeInvite, type FreeGame } from './map'
 const nowSec = () => Math.floor(Date.now() / 1000)
 
 export async function loadFreeGame(): Promise<FreeGame | null> {
-  const game = await getMyGame({ data: { session: await sessionToken() } })
+  const game = await getMyGame({ data: { session: await sessionToken(), challengeId: currentChallengeId() } })
   return game ? toFreeGame(game, nowSec()) : null
+}
+
+/** Every free challenge the player is in, newest first. */
+export async function loadMyChallenges(): Promise<ChallengeSummary[]> {
+  return getMyChallenges({ data: { session: await sessionToken() } })
 }
 
 /** Free play: no wallet, no transaction. Resolves with the invite code. */
 export async function createFree(input: NewChallenge): Promise<CreatedChallenge> {
   try {
-    return await createFreeChallenge({
+    const created = await createFreeChallenge({
       data: {
         session: await sessionToken(),
         goalLabel: input.goalLabel,
@@ -25,8 +31,12 @@ export async function createFree(input: NewChallenge): Promise<CreatedChallenge>
         days: input.days,
         daySeconds: input.daySeconds,
         nextMidnight: nextLocalMidnight(),
+        crewFrom: input.crewFrom,
       },
     })
+    // The new challenge is the one Home shows next.
+    pickChallenge(created.inviteCode)
+    return created
   } finally {
     invalidateResources()
   }
@@ -41,6 +51,7 @@ export async function loadFreeInvite(code: string): Promise<Invite | null> {
 export async function joinFree(code: string): Promise<void> {
   try {
     await joinFreeChallenge({ data: { session: await sessionToken(), code } })
+    pickChallenge(code)
   } finally {
     invalidateResources()
   }

@@ -20,11 +20,14 @@ export function freeHistory(game: DbGame, playerId: string, nowSec: number): Day
   const current = Math.floor((nowSec - challenge.start) / challenge.day_seconds)
   const closed = nowSec >= challenge.start + (challenge.days + 1) * challenge.day_seconds
   const mine = new Map(reports.filter((r) => r.player_id === playerId).map((r) => [r.day, r.minutes]))
+  const joinedAt = game.members.find((m) => m.player_id === playerId)?.joined_at ?? 0
   return Array.from({ length: challenge.days }, (_, d) => {
     if (d === current) return 'today'
     if (d > current) return 'future'
     const minutes = mine.get(d)
-    if (minutes === undefined) return closed ? 'lost' : 'future'
+    // A day that was over before the player joined does not count either way.
+    const beforeJoining = challenge.start + (d + 1) * challenge.day_seconds <= joinedAt
+    if (minutes === undefined) return closed && !beforeJoining ? 'lost' : 'future'
     return minutes > challenge.daily_limit_min ? 'lost' : 'won'
   })
 }

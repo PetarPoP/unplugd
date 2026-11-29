@@ -111,6 +111,8 @@ export interface NewChallenge {
   goal: bigint
   /** Length of one day in seconds: 86 400, or a short demo day (T33). */
   daySeconds: number
+  /** "Play again with this crew": everyone in this free challenge joins the new one. */
+  crewFrom?: string
 }
 
 export interface CreatedChallenge {

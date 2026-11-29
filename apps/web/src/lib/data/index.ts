@@ -26,13 +26,17 @@ import {
   proposePayout,
   type Game,
 } from '../solana/game'
-import { createFree, joinFree, loadFreeGame, loadFreeInvite } from '../db/client'
+import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges } from '../db/client'
+import { currentChallengeId } from '../currentChallenge'
+import type { ChallengeSummary } from '../../server/db/api'
 import { toStats } from '../solana/map'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
 import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
 export type * from './types'
+export type { ChallengeSummary } from '../../server/db/api'
+export { pickChallenge } from '../currentChallenge'
 export { FreePlayUnavailableError, isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
 /** Makes every data hook load again (after a transaction, or when a challenge changes phase). */
 export { invalidateResources as reloadData } from '../solana/resource'
@@ -46,13 +50,35 @@ function useWalletAddress() {
   return address
 }
 
-/** The free challenge (T38) while it runs, else the wallet's on-chain one, else the last free one. */
+/** The free challenge (T40) the player picked or that runs, else the wallet's on-chain one, else the last free one. */
 function useGame(): (Game & { minutes?: Map<number, number> }) | null {
   const address = useWalletAddress()
-  return useResource(`game:${address ?? ''}`, async () => {
+  const picked = currentChallengeId()
+  return useResource(`game:${address ?? ''}:${picked ?? ''}`, async () => {
     const [free, staked] = await Promise.all([freeOrNull(loadFreeGame()), address ? loadGame(address) : null])
-    if (free?.challenge.reportable) return free
+    if (free && (free.challenge.inviteCode === picked || free.challenge.reportable)) return free
+    if (staked && picked === staked.challenge.inviteCode) return staked
     return staked ?? free
+  })
+}
+
+/** Every challenge the player is in, for the switcher: the free ones, and the wallet's on-chain one. */
+export function useMyChallenges(): ChallengeSummary[] {
+  const address = useWalletAddress()
+  const staked = useGame()
+  return useResource(`challenges:${address ?? ''}`, async () => {
+    const free = (await freeOrNull(loadMyChallenges())) ?? []
+    const onChain = staked && staked.pool.address !== '' ? staked.challenge : null
+    if (!onChain || free.some((c) => c.id === onChain.inviteCode)) return free
+    const own: ChallengeSummary = {
+      id: onChain.inviteCode,
+      goalLabel: staked?.pool.goalLabel ?? '',
+      days: onChain.days,
+      daySeconds: onChain.daySeconds,
+      start: onChain.startsAt,
+      members: staked?.crew.length ?? 1,
+    }
+    return [own, ...free]
   })
 }
 

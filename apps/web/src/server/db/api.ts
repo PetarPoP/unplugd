@@ -7,8 +7,10 @@ import { verifySession } from './session'
 import {
   addMember,
   challengesOf,
+  copyMembers,
   getChallenge,
   insertChallenge,
+  isMember,
   membersOf,
   reportsOf,
   upsertPlayer,
@@ -53,17 +55,49 @@ function withSession<T>(input: unknown): WithSession<T> {
   return input as WithSession<T>
 }
 
-/** The player's running free challenge (until the extra reporting day ends), or null. A free challenge has nothing to claim, so once over it simply leaves Home. */
+/** Free play can be joined until the last day ends; days that ended before someone joined do not count (src/lib/db/map.ts). */
+const joinableUntil = (c: ChallengeRow) => c.start + c.days * c.day_seconds
+/** Reports are taken one more day; after that a challenge is finished. */
+const runsUntil = (c: ChallengeRow) => c.start + (c.days + 1) * c.day_seconds
+
+/**
+ * The challenge Home shows: the one the player picked (`challengeId`, if they
+ * are in it), else the newest running one. A finished one only when picked.
+ */
 export const getMyGame = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => withSession(input))
+  .validator((input: unknown) => withSession<{ challengeId?: string }>(input))
   .handler(async ({ data }): Promise<DbGame | null> => {
     const id = await player(data.session)
     const all = await challengesOf(await db(), id)
-    const now = nowSec()
-    const current = all.find((c) => now < c.start + (c.days + 1) * c.day_seconds)
+    const picked = all.find((c) => c.id === data.challengeId)
+    const current = picked ?? all.find((c) => nowSec() < runsUntil(c))
     return current ? gameOf(current, id) : null
   })
 
+/** One row of the switcher. */
+export interface ChallengeSummary {
+  id: string
+  goalLabel: string
+  days: number
+  daySeconds: number
+  start: number
+  members: number
+}
+
+/** Every free challenge the player is in, newest first (the switcher on Home). */
+export const getMyChallenges = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => withSession(input))
+  .handler(async ({ data }): Promise<ChallengeSummary[]> => {
+    const id = await player(data.session)
+    return (await challengesOf(await db(), id)).map((c) => ({
+      id: c.id,
+      goalLabel: c.goal_label,
+      days: c.days,
+      daySeconds: c.day_seconds,
+      start: c.start,
+      members: c.member_count,
+    }))
+  })
 
 /** A random id in the same base58 form as a Solana address, so the phone's checks accept it as a challenge. */
 function newChallengeId(): string {
@@ -71,10 +105,13 @@ function newChallengeId(): string {
 }
 
 export const createFreeChallenge = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => withSession<NewFreeChallenge & { nextMidnight: number }>(input))
+  .validator((input: unknown) => withSession<NewFreeChallenge & { nextMidnight: number; crewFrom?: string }>(input))
   .handler(async ({ data }) => {
     const id = await player(data.session)
     const goal = checkNew(data)
+    // "Play again with this crew": only from a challenge the player is in.
+    const crewFrom = data.crewFrom ? await getChallenge(await db(), String(data.crewFrom)) : null
+    if (crewFrom && !(await isMember(await db(), crewFrom.id, id))) throw new Error('You are not in that crew.')
     const now = nowSec()
     const challenge: ChallengeRow = {
       id: newChallengeId(),
@@ -89,15 +126,16 @@ export const createFreeChallenge = createServerFn({ method: 'POST' })
     }
     await insertChallenge(await db(), challenge)
     await addMember(await db(), challenge.id, id, now)
+    if (crewFrom) await copyMembers(await db(), crewFrom.id, challenge.id, now)
     return { inviteCode: challenge.id }
   })
 
-/** The challenge of an invite code while joining is open (until day 1 ends), else null. */
+/** The challenge of an invite code while it can be joined (until its last day ends), else null. */
 export const getFreeInvite = createServerFn({ method: 'POST' })
   .validator((input: unknown) => withSession<{ code: string }>(input))
   .handler(async ({ data }): Promise<DbGame | null> => {
     const challenge = await getChallenge(await db(), String(data.code ?? ''))
-    if (!challenge || nowSec() >= challenge.start + challenge.day_seconds) return null
+    if (!challenge || nowSec() >= joinableUntil(challenge)) return null
     const me = (await verifySession(data.session, nowSec())) ?? ''
     return gameOf(challenge, me)
   })
@@ -107,7 +145,7 @@ export const joinFreeChallenge = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const id = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.code ?? ''))
-    if (!challenge || nowSec() >= challenge.start + challenge.day_seconds) throw new Error('This invite has expired or does not exist.')
+    if (!challenge || nowSec() >= joinableUntil(challenge)) throw new Error('This invite has expired or does not exist.')
     await addMember(await db(), challenge.id, id, nowSec())
     return { ok: true }
   })
