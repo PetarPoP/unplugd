@@ -37,6 +37,15 @@ export async function findChallengePda(pool: Address, challengeId: bigint): Prom
   return pda
 }
 
+/** Payout proposal `payoutId` of a pool: `["payout", pool, payout_id]`. */
+export async function findPayoutPda(pool: Address, payoutId: bigint): Promise<Address> {
+  const [pda] = await getProgramDerivedAddress({
+    programAddress: PROGRAM_ADDRESS,
+    seeds: [getUtf8Encoder().encode('payout'), getAddressEncoder().encode(pool), getU64Encoder().encode(payoutId)],
+  })
+  return pda
+}
+
 /** A random id for a new pool or challenge, so two players never pick the same PDA. */
 export function randomId(): bigint {
   const bytes = crypto.getRandomValues(new Uint8Array(8))

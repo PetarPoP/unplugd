@@ -51,7 +51,9 @@ target and a real / 10-minute demo day choice, and checks the form
 against the program's rules before the wallet opens (T12), Home shows
 the countdown to day 1, the minutes left while it runs, and after the
 last day the refund with a Claim button (`settle` + `claim_refund`);
-the desktop header shows the streak and balance again (T13).
+the desktop header shows the streak and balance again (T13), Pool shows
+the real pool (goal, collected, paid out) and lets the crew propose,
+vote on and pay out payouts (T14).
 
 ## Overview
 
@@ -70,7 +72,7 @@ the desktop header shows the streak and balance again (T13).
 | T11 | ~~Start screen: real onboarding and wallet~~ (done) | `feat/screen-start` | P0 | T05 | Pop |
 | T12 | ~~New SOT challenge: real transaction~~ (done) | `feat/screen-new-challenge` | P0 | T10 | Pop |
 | T13 | ~~Home: real data~~ (done) | `feat/screen-home` | P0 | T10 | Pop |
-| T14 | Pool: real data and payout voting | `feat/screen-pool` | P1 | T10 | |
+| T14 | ~~Pool: real data and payout voting~~ (done) | `feat/screen-pool` | P1 | T10 | Pop |
 | T15 | ~~Crew invite link (`/j/<code>`)~~ (done) | `feat/invite-link` | P1 | T12 | Pop |
 | T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
@@ -178,6 +180,7 @@ and dark.
 - T12 passes `VITE_ORACLE_ADDRESS` as `oracle` to `create_challenge`, so the server (T29) can report the days.
 - T12 done: the form asks for the pool target and the day length (real days, or 10-minute demo days with a limit under 10 minutes), and `formProblem` (`src/lib/challengeForm.ts`, tested) checks the program's rules (name 1–40 bytes, limit, 1–64 days, stake ≥ days) before the wallet opens. Not enough USDC and no wallet show translated messages. Checked by simulating `create_pool` + `create_challenge` on devnet for both day lengths; the full send with `join_challenge` needs a funded browser wallet and was not run.
 - T13 done: Home follows the challenge in time (`TodayPanel`): before day 1 a countdown, while it runs the minutes left (T32 fills them), after the last day the refund and, once the oracle's extra day is over, a Claim button that sends `settle` (if nobody has) + `claim_refund` (`useClaimRefund`). `refundOf` in `map.ts` computes the same sum as the program (tested). The desktop header shows the streak and balance again, client-only and silent when the challenge cannot be read. Challenges in the pre-T33 account layout are skipped instead of breaking Home. Checked against devnet with a read-only test wallet of the one existing participant (its challenge is old-layout, so Home shows "No challenge yet"); the four phases were checked with a local stub that is not committed. Claim was not sent: it needs a finished challenge and a wallet that signs.
+- T14 done: Pool is read-only for the goal (the program has no instruction to change it) and shows what is in the pool now (collected − paid out). Payouts (`src/components/Payouts.tsx`): every `Payout` of the pool (PDA `["payout", pool, id]`, `findPayoutPda`) with the receiving wallet, votes against the majority (`approvalsNeeded` = more than half, like `is_majority`, tested), Vote (`approve_payout`, plus `execute_payout` in the same transaction when that vote makes the majority) and Pay out for a payout that already has one; members propose an amount up to what is in the pool to any member's USDC account (`propose_payout`). Checked with a local stub (not committed) and a read-only test wallet; no payout was sent on devnet, because that needs a pool with money and wallets that sign.
 
 ### T20 · Devnet faucet step
 - If the user has no SOL or USDC on devnet, show how to get them (airdrop for SOL, Circle faucet for USDC).

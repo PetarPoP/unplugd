@@ -12,10 +12,21 @@
 // chain does not know is null: today's minutes (from the phone, T24) and the
 // minutes per day (from the oracle, T29). Players are named by their address.
 import { client } from '../solana/client'
-import { claimRefund, createChallenge, joinChallenge, loadGame, loadInvite, type Game } from '../solana/game'
+import {
+  approvePayout,
+  claimRefund,
+  createChallenge,
+  executePayout,
+  joinChallenge,
+  loadGame,
+  loadInvite,
+  loadPayouts,
+  proposePayout,
+  type Game,
+} from '../solana/game'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
-import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from './types'
+import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
 export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
@@ -88,3 +99,28 @@ export function useClaimRefund(): (inviteCode: string) => Promise<void> {
 export function useJoinChallenge(): (code: string) => Promise<void> {
   return joinChallenge
 }
+
+/** The payout proposals of the current crew pool, newest first; empty without a pool. */
+export function usePayouts(): Payout[] {
+  const address = useWalletAddress()
+  const pool = usePool()
+  return useResource(`payouts:${pool?.address ?? ''}:${address ?? ''}`, () =>
+    pool ? loadPayouts(pool.address, address) : Promise.resolve([]),
+  )
+}
+
+/** Proposes paying an amount from the pool to a member's USDC account (`propose_payout`). */
+export function useProposePayout(): (pool: string, recipient: string, amount: bigint) => Promise<void> {
+  return proposePayout
+}
+
+/** Votes for a payout, and pays it out when the vote makes a majority (`approve_payout` + `execute_payout`). */
+export function useApprovePayout(): (pool: string, payout: string) => Promise<void> {
+  return approvePayout
+}
+
+/** Pays out a payout that already has a majority (`execute_payout`). */
+export function useExecutePayout(): (pool: string, payout: string) => Promise<void> {
+  return executePayout
+}
+

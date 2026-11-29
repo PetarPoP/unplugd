@@ -1,9 +1,10 @@
 import { address, type Address, getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder } from '@solana/kit'
 import { describe, expect, it } from 'vitest'
-import { ChallengeState, Mode, type Challenge, type Participant } from '../../generated'
+import { ChallengeState, Mode, type Challenge, type Participant, type Payout } from '../../generated'
 import { PROGRAM_ADDRESS } from './config'
-import { findChallengePda } from './program'
+import { findChallengePda, findPayoutPda } from './program'
 import {
+  approvalsNeeded,
   dayStart,
   dayIndex,
   history,
@@ -13,6 +14,7 @@ import {
   refundOf,
   streak,
   toChallenge,
+  toPayout,
   toPlayer,
   toWeek,
   toneFor,
@@ -165,6 +167,36 @@ describe('readChallenge', () => {
       space: 114n,
     }
     expect(readChallenge(account)).toBeNull()
+  })
+})
+
+describe('payouts', () => {
+  it('needs more than half of the members, like is_majority', () => {
+    expect([1, 2, 3, 4, 5].map(approvalsNeeded)).toEqual([1, 2, 2, 3, 3])
+  })
+
+  it('counts the votes and knows if I voted', () => {
+    const payout: Payout = {
+      discriminator: new Uint8Array(8),
+      pool: OTHER,
+      payoutId: 0n,
+      proposer: ME,
+      recipient: OTHER,
+      amount: 5_000_000n,
+      approvals: [ME],
+      executed: false,
+      bump: 255,
+    }
+    expect(toPayout(OTHER, payout, 4, ME, ME)).toMatchObject({ approvals: 1, needed: 3, approvedByMe: true, executed: false, recipient: ME })
+    expect(toPayout(OTHER, payout, 4, null, OTHER).approvedByMe).toBe(false)
+  })
+
+  it('derives the payout PDA from the pool and the payout id', async () => {
+    const [expected] = await getProgramDerivedAddress({
+      programAddress: PROGRAM_ADDRESS,
+      seeds: [getUtf8Encoder().encode('payout'), getAddressEncoder().encode(OTHER), getU64Encoder().encode(3n)],
+    })
+    expect(await findPayoutPda(OTHER, 3n)).toBe(expected)
   })
 })
 

@@ -1,27 +1,33 @@
 // Reads and writes of the unplugd program for the data hooks (T10).
-import { TOKEN_PROGRAM_ADDRESS, fetchMaybeToken, findAssociatedTokenPda } from '@solana-program/token'
+import { TOKEN_PROGRAM_ADDRESS, fetchAllMaybeToken, fetchMaybeToken, findAssociatedTokenPda } from '@solana-program/token'
 import { address, fetchEncodedAccounts, type Address, type Instruction, type TransactionSigner } from '@solana/kit'
 import {
   ChallengeState,
+  fetchAllMaybePayout,
   fetchMaybeChallenge,
+  fetchPayout,
   fetchPool,
   findPoolPda,
   getCreateChallengeInstructionAsync,
+  getApprovePayoutInstruction,
   getCreatePoolInstructionAsync,
+  getExecutePayoutInstructionAsync,
   getJoinChallengeInstructionAsync,
   getClaimRefundInstructionAsync,
   getJoinPoolInstruction,
   getSettleInstruction,
+  getProposePayoutInstruction,
 } from '../../generated'
 import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
-import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
+import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { dayStart, pickCurrent, readChallenge, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
+import { approvalsNeeded, dayStart, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool, toWeek } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
   findParticipantsOfUser,
+  findPayoutPda,
   oracleAddress,
   programConfig,
   randomId,
@@ -73,7 +79,7 @@ export async function loadGame(user: Address): Promise<Game | null> {
   const now = nowSec()
   return {
     challenge: toChallenge(challenge.address, challenge.data, participant.data, now),
-    pool: toPool(pool.data),
+    pool: toPool(pool.address, pool.data),
     crew: crew.map((p) => toPlayer(p.data, user)),
     week: toWeek(challenge.data, participant.data, now),
   }
@@ -280,4 +286,68 @@ export async function joinChallenge(code: string): Promise<void> {
     ),
   )
   await send(instructions)
+}
+
+/** Every payout proposal of a pool, newest first. */
+export async function loadPayouts(poolAddress: string, me: Address | null): Promise<Payout[]> {
+  const pool = await fetchPool(client.rpc, address(poolAddress))
+  const ids = Array.from({ length: Number(pool.data.payoutCount) }, (_, i) => BigInt(i))
+  const addresses = await Promise.all(ids.map((id) => findPayoutPda(pool.address, id)))
+  const payouts = (await fetchAllMaybePayout(client.rpc, addresses)).flatMap((p) => (p.exists ? [p] : []))
+  // The payout names a token account; show the wallet that owns it.
+  const recipients = await fetchAllMaybeToken(
+    client.rpc,
+    payouts.map((p) => p.data.recipient),
+  )
+  return payouts
+    .map((p, i) => {
+      const token = recipients[i]
+      const owner = token?.exists ? token.data.owner : null
+      return toPayout(p.address, p.data, pool.data.members.length, owner, me)
+    })
+    .reverse()
+}
+
+/** Proposes paying `amount` from the pool to `recipient`'s USDC account; the proposer's vote counts. */
+export async function proposePayout(poolAddress: string, recipient: string, amount: bigint): Promise<void> {
+  const signer = walletSigner()
+  const pool = await fetchPool(client.rpc, address(poolAddress))
+  const payout = await findPayoutPda(pool.address, pool.data.payoutCount)
+  const recipientToken = await usdcAccount(address(recipient))
+  await send([
+    getProposePayoutInstruction(
+      { proposer: signer, pool: pool.address, payout, recipient: recipientToken, amount },
+      programConfig,
+    ),
+  ])
+}
+
+/** Adds the wallet's vote, and pays out right away when that makes a majority. */
+export async function approvePayout(poolAddress: string, payoutAddress: string): Promise<void> {
+  const signer = walletSigner()
+  const [pool, payout] = await Promise.all([
+    fetchPool(client.rpc, address(poolAddress)),
+    fetchPayout(client.rpc, address(payoutAddress)),
+  ])
+  const instructions: Instruction[] = [
+    getApprovePayoutInstruction({ member: signer, pool: pool.address, payout: payout.address }, programConfig),
+  ]
+  if (approvalsNeeded(pool.data.members.length) <= payout.data.approvals.length + 1) {
+    instructions.push(await executeInstruction(signer, pool.address, payout.address, payout.data.recipient))
+  }
+  await send(instructions)
+}
+
+/** Pays out a payout that already has a majority (e.g. after a member left the vote at that). */
+export async function executePayout(poolAddress: string, payoutAddress: string): Promise<void> {
+  const signer = walletSigner()
+  const payout = await fetchPayout(client.rpc, address(payoutAddress))
+  await send([await executeInstruction(signer, address(poolAddress), payout.address, payout.data.recipient)])
+}
+
+function executeInstruction(signer: TransactionSigner, pool: Address, payout: Address, recipient: Address) {
+  return getExecutePayoutInstructionAsync(
+    { caller: signer, pool, payout, mint: USDC_MINT, recipient, tokenProgram: TOKEN_PROGRAM_ADDRESS },
+    programConfig,
+  )
 }
