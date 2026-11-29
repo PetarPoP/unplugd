@@ -149,11 +149,14 @@ function InviteTerms({ invite }: { invite: Invite }) {
     { label: t.invite.dailyLimit, value: formatMinutes(invite.dailyLimitMin) },
     {
       label: t.invite.stake,
-      value: (
-        <>
-          <CountUsdc amount={invite.stake} /> <span className="text-sm text-muted">USDC</span>
-        </>
-      ),
+      value:
+        invite.stake === 0n ? (
+          t.newChallenge.free
+        ) : (
+          <>
+            <CountUsdc amount={invite.stake} /> <span className="text-sm text-muted">USDC</span>
+          </>
+        ),
     },
     { label: t.invite.duration, value: `${invite.days} ${t.common.days(invite.days)}` },
   ]

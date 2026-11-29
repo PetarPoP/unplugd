@@ -109,7 +109,9 @@ function ClaimButton({ challenge }: { challenge: Challenge }) {
 
   return (
     <div className="flex w-full max-w-[340px] flex-col items-center gap-2">
-      {challenge.refund === 0n && <p className="m-0 text-sm text-ink-soft">{t.home.nothingBack}</p>}
+      {challenge.refund === 0n && (
+        <p className="m-0 text-sm text-ink-soft">{challenge.stake === 0n ? t.home.freeDone : t.home.nothingBack}</p>
+      )}
       <button
         type="button"
         onClick={() => void run()}

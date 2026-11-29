@@ -67,6 +67,7 @@ const en = {
     claiming: 'Confirm in your wallet…',
     claimFailed: (reason: string) => `Could not claim: ${reason}`,
     nothingBack: 'Nothing left to claim: the whole stake went to the pool.',
+    freeDone: 'Free play: nothing was at stake, so there is nothing to claim.',
     close: 'Close the challenge',
   },
   newChallenge: {
@@ -106,6 +107,10 @@ const en = {
       after: goal ? ` and it goes to the pool for: ${goal}.` : '.',
     }),
     lock: (amount: string) => `Lock ${amount} USDC and start`,
+    freeTitle: 'Free play.',
+    freeBody: 'Nobody stakes anything and nothing goes to the pool. Good for trying it out or a demo.',
+    startFree: 'Start for free',
+    free: 'Free play',
     confirming: 'Confirm in your wallet…',
     failed: (reason: string) => `Could not start the challenge: ${reason}`,
     inviteTitle: 'Invite your crew',
@@ -287,6 +292,7 @@ const en = {
     notConnected: 'Connect your wallet first',
     notConnectedBody: 'This needs your Solana wallet. Connect it on the start screen or in Settings.',
     notEnoughUsdc: 'Not enough test USDC for the stake. Settings shows where to get some.',
+    freePlayUnavailable: 'Free play is not switched on yet: the unplugd program on devnet still needs a stake. Set a stake for now.',
   },
 }
 

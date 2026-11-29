@@ -66,6 +66,7 @@ const hr: Messages = {
     claiming: 'Potvrdi u novčaniku…',
     claimFailed: (reason) => `Preuzimanje nije uspjelo: ${reason}`,
     nothingBack: 'Nema ništa za preuzeti: cijeli ulog je otišao u pool.',
+    freeDone: 'Besplatna igra: ništa nije bilo uloženo, pa nema ništa za preuzeti.',
     close: 'Zatvori izazov',
   },
   newChallenge: {
@@ -105,6 +106,10 @@ const hr: Messages = {
       after: goal ? ` i to ide u pool za: ${goal}.` : '.',
     }),
     lock: (amount) => `Zaključaj ${amount} USDC i kreni`,
+    freeTitle: 'Besplatna igra.',
+    freeBody: 'Nitko ništa ne ulaže i ništa ne ide u pool. Dobro za probu ili demo.',
+    startFree: 'Kreni besplatno',
+    free: 'Besplatna igra',
     confirming: 'Potvrdi u novčaniku…',
     failed: (reason) => `Izazov nije pokrenut: ${reason}`,
     inviteTitle: 'Pozovi ekipu',
@@ -285,6 +290,7 @@ const hr: Messages = {
     notConnected: 'Prvo poveži novčanik',
     notConnectedBody: 'Za ovo treba tvoj Solana novčanik. Poveži ga na početnom ekranu ili u Postavkama.',
     notEnoughUsdc: 'Nemaš dovoljno testnog USDC-a za ulog. U Postavkama piše gdje ga nabaviti.',
+    freePlayUnavailable: 'Besplatna igra još nije uključena: unplugd program na devnetu i dalje traži ulog. Zasad postavi ulog.',
   },
 }
 

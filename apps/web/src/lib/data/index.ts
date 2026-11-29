@@ -32,7 +32,7 @@ import { useWallet } from '../solana/wallet'
 import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
 export type * from './types'
-export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
+export { FreePlayUnavailableError, isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
 /** Makes every data hook load again (after a transaction, or when a challenge changes phase). */
 export { invalidateResources as reloadData } from '../solana/resource'
 export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
