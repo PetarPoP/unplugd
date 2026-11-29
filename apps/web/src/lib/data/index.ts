@@ -46,10 +46,22 @@ function useWalletAddress() {
   return address
 }
 
-/** A free challenge from the game database (T38) first, then the wallet's on-chain one. */
+/** The free challenge (T38) while it runs, else the wallet's on-chain one, else the last free one. */
 function useGame(): (Game & { minutes?: Map<number, number> }) | null {
   const address = useWalletAddress()
-  return useResource(`game:${address ?? ''}`, async () => (await loadFreeGame()) ?? (address ? loadGame(address) : null))
+  return useResource(`game:${address ?? ''}`, async () => {
+    const [free, staked] = await Promise.all([freeOrNull(loadFreeGame()), address ? loadGame(address) : null])
+    if (free?.challenge.reportable) return free
+    return staked ?? free
+  })
+}
+
+/** The game database being down must not take on-chain play with it. */
+function freeOrNull<T>(load: Promise<T | null>): Promise<T | null> {
+  return load.catch((error: unknown) => {
+    console.warn('[unplugd] game database unavailable', error)
+    return null
+  })
 }
 
 /** The challenge the connected wallet is playing, or null. */
@@ -89,7 +101,7 @@ export function useCreateChallenge(): (input: NewChallenge) => Promise<CreatedCh
 /** The challenge behind an invite code (free first, then on-chain), or null when it is unknown or joining has closed. */
 export function useInvite(code: string): Invite | null {
   const address = useWalletAddress()
-  return useResource(`invite:${code}:${address ?? ''}`, async () => (await loadFreeInvite(code)) ?? loadInvite(code, address))
+  return useResource(`invite:${code}:${address ?? ''}`, async () => (await freeOrNull(loadFreeInvite(code))) ?? loadInvite(code, address))
 }
 
 /** After the challenge: settles it if needed and pays back what is left of the stake (`settle` + `claim_refund`). */
@@ -99,18 +111,17 @@ export function useClaimRefund(): (inviteCode: string) => Promise<void> {
 
 /** Joins the challenge of an invite code and pays the stake (`join_pool` if needed + `join_challenge`). */
 export function useJoinChallenge(): (code: string) => Promise<void> {
-  return async (code) => ((await loadFreeInvite(code)) ? joinFree(code) : joinChallenge(code))
+  return async (code) => ((await freeOrNull(loadFreeInvite(code))) ? joinFree(code) : joinChallenge(code))
 }
 
-/** The player behind this phone (T38) and the nickname the crew sees. */
-export { loadMe, setMyName } from '../db/client'
 
 /** The payout proposals of the current crew pool, newest first; empty without a pool. */
 export function usePayouts(): Payout[] {
   const address = useWalletAddress()
   const pool = usePool()
   return useResource(`payouts:${pool?.address ?? ''}:${address ?? ''}`, () =>
-    pool ? loadPayouts(pool.address, address) : Promise.resolve([]),
+    // A free challenge (T40) has no on-chain pool, so nothing to pay out.
+    pool?.address ? loadPayouts(pool.address, address) : Promise.resolve([]),
   )
 }
 

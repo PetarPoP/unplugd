@@ -1,10 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { type ReactNode, useEffect, useState } from 'react'
 import { InstallCard } from '../components/InstallApp'
 import { LanguageSwitch, ThemeSwitch } from '../components/PrefSwitches'
 import { WalletCard } from '../components/Wallet'
 import { BackButton, MonoLabel, Screen } from '../components/ui'
+import { isInAndroidApp } from '../lib/androidApp'
 import { useI18n } from '../lib/i18n'
+import { currentDevice } from '../lib/session'
 
 export const Route = createFileRoute('/settings')({ component: Settings })
 
@@ -14,6 +16,30 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
       <span className="text-ink-soft">{label}</span>
       <span className="font-semibold">{value}</span>
     </div>
+  )
+}
+
+/**
+ * Staked challenges report for the wallet, so the phone must be linked to it
+ * (T31). Free play needs no link (T40), so the app no longer opens the link
+ * page by itself: this is the way there. Only inside the Android app.
+ */
+function LinkPhone() {
+  const { t } = useI18n()
+  const [device, setDevice] = useState<string | null>(null)
+  useEffect(() => {
+    if (isInAndroidApp()) void currentDevice().then(setDevice)
+  }, [])
+  if (!device) return null
+  return (
+    <Link
+      to="/link-device"
+      search={{ device, rejected: undefined, tracked: undefined }}
+      className="flex flex-col gap-0.5 rounded-3xl bg-card px-[18px] py-3.5 text-sm"
+    >
+      <span className="font-semibold">{t.settings.linkPhone}</span>
+      <span className="text-ink-soft">{t.settings.linkPhoneNote}</span>
+    </Link>
   )
 }
 
@@ -44,6 +70,7 @@ function Settings() {
       <section className="flex flex-col gap-2">
         <MonoLabel>{t.settings.wallet}</MonoLabel>
         <WalletCard />
+        <LinkPhone />
       </section>
 
       <section className="flex flex-col gap-2">

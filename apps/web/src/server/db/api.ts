@@ -1,7 +1,6 @@
 // Server functions of the game database (T38): free play needs no wallet, the
 // phone's session is the login. Every call checks the session itself.
 import { createServerFn } from '@tanstack/react-start'
-
 import { getAddressDecoder, type Address } from '@solana/kit'
 import { MAX_DAYS, MIN_DAY_SECONDS, SECONDS_PER_DAY } from '../../lib/solana/limits'
 import { verifySession } from './session'
@@ -12,7 +11,6 @@ import {
   insertChallenge,
   membersOf,
   reportsOf,
-  setName,
   upsertPlayer,
   type ChallengeRow,
   type Db,
@@ -21,7 +19,6 @@ import {
 } from './store'
 
 const MAX_GOAL_BYTES = 40
-const MAX_NAME_BYTES = 16
 /** A short-day challenge starts this soon, so the crew can join before day 1 ends. */
 const SHORT_DAY_START_DELAY_S = 60
 
@@ -54,25 +51,11 @@ async function gameOf(challenge: ChallengeRow, me: string): Promise<DbGame> {
 }
 
 type WithSession<T = object> = T & { session: string }
-const withSession = <T>(input: unknown) => input as WithSession<T>
-
-export const getMe = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => withSession(input))
-  .handler(async ({ data }) => {
-    const id = await player(data.session)
-    const name = await upsertPlayer(await db(), id, nowSec())
-    return { id, name }
-  })
-
-export const saveName = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => withSession<{ name: string }>(input))
-  .handler(async ({ data }) => {
-    const id = await player(data.session)
-    const name = String(data.name ?? '').trim()
-    if (bytes(name) < 1 || bytes(name) > MAX_NAME_BYTES) throw new Error(`A name is 1 to ${MAX_NAME_BYTES} characters.`)
-    await setName(await db(), id, name)
-    return { id, name }
-  })
+/** Only checks the shape that every call needs; each handler checks its own fields. */
+function withSession<T>(input: unknown): WithSession<T> {
+  if (typeof input !== 'object' || input === null) throw new Error('Bad request.')
+  return input as WithSession<T>
+}
 
 /** The player's current challenge: the newest one not over yet, else the newest one. */
 export const getMyGame = createServerFn({ method: 'POST' })
@@ -93,24 +76,31 @@ export interface NewFreeChallenge {
   daySeconds: number
 }
 
+const isIntIn = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+
+/** The same rules as the program's `create_challenge` (T33), so a free challenge plays like a staked one. */
+function checkSchedule({ days, daySeconds, dailyLimitMin }: NewFreeChallenge) {
+  if (!isIntIn(days, 1, MAX_DAYS)) throw new Error(`A challenge lasts 1 to ${MAX_DAYS} days.`)
+  const realDay = daySeconds === SECONDS_PER_DAY
+  if (!realDay && (!isIntIn(daySeconds, MIN_DAY_SECONDS, SECONDS_PER_DAY) || daySeconds % 60 !== 0)) throw new Error('Invalid day length.')
+  // A short day needs a limit it can go over.
+  const maxLimit = realDay ? 1440 : daySeconds / 60 - 1
+  if (!isIntIn(dailyLimitMin, 1, maxLimit)) throw new Error('The daily limit must fit in a day.')
+}
+
 function checkNew(input: NewFreeChallenge) {
   const goal = String(input.goalLabel ?? '').trim()
   if (bytes(goal) < 1 || bytes(goal) > MAX_GOAL_BYTES) throw new Error(`Name what you are saving for, in up to ${MAX_GOAL_BYTES} characters.`)
-  const { days, daySeconds, dailyLimitMin } = input
-  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) throw new Error(`A challenge lasts 1 to ${MAX_DAYS} days.`)
-  const realDay = daySeconds === SECONDS_PER_DAY
-  if (!realDay && (!Number.isInteger(daySeconds) || daySeconds < MIN_DAY_SECONDS || daySeconds % 60 !== 0)) throw new Error('Invalid day length.')
-  const dayMinutes = daySeconds / 60
-  if (!Number.isInteger(dailyLimitMin) || dailyLimitMin < 1 || dailyLimitMin > 1440 || (!realDay && dailyLimitMin >= dayMinutes)) {
-    throw new Error('The daily limit must fit in a day.')
-  }
+  checkSchedule(input)
   return goal
 }
 
 /** Day 1 of a real challenge starts at the player's next local midnight (sent by the page), a demo one a minute from now. */
 function startOf(daySeconds: number, nextMidnight: number, now: number) {
   if (daySeconds !== SECONDS_PER_DAY) return now + SHORT_DAY_START_DELAY_S
-  return nextMidnight > now && nextMidnight <= now + SECONDS_PER_DAY ? nextMidnight : now + SHORT_DAY_START_DELAY_S
+  const valid = Number.isInteger(nextMidnight) && nextMidnight > now && nextMidnight <= now + SECONDS_PER_DAY
+  return valid ? nextMidnight : now + SHORT_DAY_START_DELAY_S
 }
 
 /** A random id in the same base58 form as a Solana address, so the phone's checks accept it as a challenge. */
@@ -142,7 +132,7 @@ export const createFreeChallenge = createServerFn({ method: 'POST' })
 
 /** The challenge of an invite code while joining is open (until day 1 ends), else null. */
 export const getFreeInvite = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input as { code: string; session?: string })
+  .validator((input: unknown) => withSession<{ code: string }>(input))
   .handler(async ({ data }): Promise<DbGame | null> => {
     const challenge = await getChallenge(await db(), String(data.code ?? ''))
     if (!challenge || nowSec() >= challenge.start + challenge.day_seconds) return null

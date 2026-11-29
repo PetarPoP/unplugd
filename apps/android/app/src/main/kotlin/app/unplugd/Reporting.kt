@@ -25,6 +25,8 @@ data class ChallengeSchedule(
   val days: Int,
   val settled: Boolean = false,
   val daySeconds: Long = DAY_MILLIS / 1000,
+  /** A free challenge from the site's database (T38), not an on-chain one. */
+  val free: Boolean = false,
 ) {
   val dayMillis: Long get() = daySeconds * 1000
 }
@@ -123,5 +125,6 @@ fun parseFreeSchedule(json: String): ChallengeSchedule {
     days = body.getInt("days"),
     settled = body.optBoolean("settled", false),
     daySeconds = body.getLong("daySeconds"),
+    free = true,
   )
 }

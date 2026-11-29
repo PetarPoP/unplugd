@@ -1,5 +1,5 @@
 // The page's calls to the game database (T38), with the phone's session.
-import { createFreeChallenge, getFreeInvite, getMe, getMyGame, joinFreeChallenge, saveName } from '../../server/db/api'
+import { createFreeChallenge, getFreeInvite, getMyGame, joinFreeChallenge } from '../../server/db/api'
 import type { CreatedChallenge, Invite, NewChallenge } from '../data/types'
 import { nextLocalMidnight } from '../solana/game'
 import { invalidateResources } from '../solana/resource'
@@ -41,18 +41,6 @@ export async function loadFreeInvite(code: string): Promise<Invite | null> {
 export async function joinFree(code: string): Promise<void> {
   try {
     await joinFreeChallenge({ data: { session: await sessionToken(), code } })
-  } finally {
-    invalidateResources()
-  }
-}
-
-export async function loadMe(): Promise<{ id: string; name: string | null }> {
-  return getMe({ data: { session: await sessionToken() } })
-}
-
-export async function setMyName(name: string): Promise<void> {
-  try {
-    await saveName({ data: { session: await sessionToken(), name } })
   } finally {
     invalidateResources()
   }

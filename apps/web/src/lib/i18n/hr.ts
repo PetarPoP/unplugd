@@ -235,6 +235,8 @@ const hr: Messages = {
     network: 'Mreža',
     about: 'O aplikaciji',
     version: 'Verzija',
+    linkPhone: 'Poveži ovaj mobitel s novčanikom',
+    linkPhoneNote: 'Samo za izazove s ulogom: mobitel tada javlja za tvoj novčanik. Za igru bez uloga ne treba.',
     app: 'Aplikacija',
   },
   wallet: {

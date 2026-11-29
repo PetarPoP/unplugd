@@ -5,7 +5,7 @@ export interface D1Statement {
   bind(...values: unknown[]): D1Statement
   first<T>(): Promise<T | null>
   all<T>(): Promise<{ results: T[] }>
-  run(): Promise<unknown>
+  run(): Promise<{ meta?: { changes?: number } }>
 }
 export interface Db {
   prepare(sql: string): D1Statement
@@ -95,14 +95,10 @@ export async function isMember(db: Db, challengeId: string, playerId: string): P
 
 /** Stores a finished day; a day already reported keeps its first value (false). */
 export async function insertReport(db: Db, report: { challengeId: string; playerId: string; day: number; minutes: number; now: number }) {
-  const existing = await db
-    .prepare('SELECT 1 AS one FROM day_reports WHERE challenge_id = ? AND player_id = ? AND day = ?')
-    .bind(report.challengeId, report.playerId, report.day)
-    .first()
-  if (existing) return false
-  await db
-    .prepare('INSERT INTO day_reports (challenge_id, player_id, day, minutes, reported_at) VALUES (?, ?, ?, ?, ?)')
+  // One statement, so two copies of a report sent at once cannot both pass a check and then collide.
+  const result = await db
+    .prepare('INSERT INTO day_reports (challenge_id, player_id, day, minutes, reported_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
     .bind(report.challengeId, report.playerId, report.day, report.minutes, report.now)
     .run()
-  return true
+  return (result.meta?.changes ?? 0) > 0
 }

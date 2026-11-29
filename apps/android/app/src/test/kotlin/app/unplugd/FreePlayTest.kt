@@ -27,7 +27,7 @@ class FreePlayTest {
   @Test
   fun `a free challenge's schedule comes from the site`() {
     assertEquals(
-      ChallengeSchedule(start = 1_800_000_000, days = 3, settled = false, daySeconds = 600),
+      ChallengeSchedule(start = 1_800_000_000, days = 3, settled = false, daySeconds = 600, free = true),
       parseFreeSchedule("""{"start":1800000000,"days":3,"daySeconds":600,"settled":false}"""),
     )
   }

@@ -31,10 +31,15 @@ function write(key: string, value: string) {
   }
 }
 
+/** Who made the saved session: 'app' (the phone's key) or 'browser'. */
+const SOURCE_KEY = 'unplugd-session-source'
+
 /** The app's session from this launch's URL, kept for later pages. Call on the first render. */
 export function rememberSession() {
   const fromUrl = new URLSearchParams(window.location.search).get(SESSION_PARAM)
-  if (fromUrl) write(SESSION_KEY, fromUrl)
+  if (!fromUrl) return
+  write(SESSION_KEY, fromUrl)
+  write(SOURCE_KEY, 'app')
 }
 
 function issuedAt(token: string): number {
@@ -53,19 +58,23 @@ async function browserSession(): Promise<string> {
   const signature = await signBytes(keyPair.privateKey, new TextEncoder().encode(sessionMessage(device, issued)))
   const token = `${device}.${issued}.${toBase64Url(new Uint8Array(signature))}`
   write(SESSION_KEY, token)
+  write(SOURCE_KEY, 'browser')
   return token
 }
 
-/** The session token for server calls: the phone's, else this browser's own. */
+/**
+ * The session token for server calls: the phone's, else this browser's own.
+ * The app's is never replaced (Chrome and the app share this storage): the app
+ * renews it on every launch.
+ */
 export async function sessionToken(): Promise<string> {
   const saved = read(SESSION_KEY)
-  const fresh = saved && Math.floor(Date.now() / 1000) - issuedAt(saved) < BROWSER_SESSION_SECONDS
-  // A saved session from the app is renewed by the app on each launch; a browser one here.
-  if (saved && (fresh || read(BROWSER_SEED_KEY) === null)) return saved
+  if (saved && read(SOURCE_KEY) === 'app') return saved
+  if (saved && Math.floor(Date.now() / 1000) - issuedAt(saved) < BROWSER_SESSION_SECONDS) return saved
   return browserSession()
 }
 
-/** The player id (device address) of a session token. */
-export function playerOf(token: string): string {
-  return token.split('.')[0] ?? ''
+/** The player id (the device address) of the current session, for the link page. */
+export async function currentDevice(): Promise<string> {
+  return (await sessionToken()).split('.')[0] ?? ''
 }
