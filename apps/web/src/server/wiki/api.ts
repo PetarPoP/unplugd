@@ -59,9 +59,9 @@ export const getWikiRace = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<WikiRaceView> => {
     const me = await player(data.session)
     const ctx = await context()
-    const before = await raceOf(ctx.db, duelIdOf(data), me)
-    await resolveWikiDuels(ctx.db, [before.duel], ctx.now)
-    const { duel, race, side, me: mine, them } = before
+    const { duel, race, side, me: mine, them } = await raceOf(ctx.db, duelIdOf(data), me)
+    // Sets `duel.result` when the race was decided since the last call.
+    await resolveWikiDuels(ctx.db, [duel], ctx.now)
     return {
       duelId: duel.id,
       side,

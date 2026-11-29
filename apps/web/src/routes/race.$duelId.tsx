@@ -97,7 +97,6 @@ function Stage({ view, now, refresh }: { view: WikiRaceView; now: number; refres
   if (view.result) return <Result view={view} result={view.result} name={name} />
   if (view.status === 'declined') return <Notice text={t.wiki.declined} />
   if (now >= view.deadline) return <Notice text={t.wiki.expired} />
-  if (view.status === 'pending') return <Lobby view={view} name={name} note={t.wiki.waitingAccept({ name })} />
   if (view.startAt === null) return <Lobby view={view} name={name} refresh={refresh} />
   if (now < view.startAt) return <Countdown view={view} seconds={view.startAt - now} />
   if (view.me.finishedAt !== null) return <Notice text={`${t.wiki.arrived} ${t.wiki.waitingResult}`} />
@@ -127,7 +126,7 @@ function Endpoints({ view }: { view: WikiRaceView }) {
   )
 }
 
-function Lobby({ view, name, note, refresh }: { view: WikiRaceView; name: string; note?: string; refresh?: () => Promise<void> }) {
+function Lobby({ view, name, refresh }: { view: WikiRaceView; name: string; refresh: () => Promise<void> }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -137,7 +136,7 @@ function Lobby({ view, name, note, refresh }: { view: WikiRaceView; name: string
     setError(null)
     try {
       await sayReady(view.duelId)
-      await refresh?.()
+      await refresh()
     } catch (e) {
       setError(raceErrorText(t, e))
     } finally {
@@ -145,12 +144,19 @@ function Lobby({ view, name, note, refresh }: { view: WikiRaceView; name: string
     }
   }
 
-  const waiting = note ?? (view.me.ready ? t.wiki.waitingFor({ name }) : view.them.ready ? t.wiki.themReady({ name }) : undefined)
+  const accepted = view.status === 'accepted'
+  const waiting = !accepted
+    ? t.wiki.waitingAccept({ name })
+    : view.me.ready
+      ? t.wiki.waitingFor({ name })
+      : view.them.ready
+        ? t.wiki.themReady({ name })
+        : undefined
   return (
     <>
       <Endpoints view={view} />
       <p className="m-0 text-[15px] text-ink-soft">{t.wiki.readyBody}</p>
-      <PrimaryCta tone="lavender" onClick={() => void ready()} disabled={busy || view.me.ready || !refresh} note={error ?? waiting}>
+      <PrimaryCta tone="lavender" onClick={() => void ready()} disabled={busy || view.me.ready || !accepted} note={error ?? waiting}>
         {t.wiki.ready}
       </PrimaryCta>
     </>
