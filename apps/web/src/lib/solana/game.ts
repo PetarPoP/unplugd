@@ -26,6 +26,8 @@ import {
   randomId,
   readableError,
 } from './program'
+import { formProblem } from '../challengeForm'
+import { SECONDS_PER_DAY } from './limits'
 import { invalidateResources } from './resource'
 
 const nowSec = () => Math.floor(Date.now() / 1000)
@@ -145,17 +147,18 @@ export function nextLocalMidnight(now = new Date()): number {
   return Math.floor(midnight.getTime() / 1000)
 }
 
-export const SECONDS_PER_DAY = 86_400
-/** A short-day challenge starts this soon, so everyone has time to join before day 1 is over. */
-const SHORT_DAY_START_DELAY_S = 60
+/**
+ * A short-day challenge starts this soon. The program rejects a start in the
+ * past, so this covers a slow wallet approval and a phone clock that is off,
+ * and it gives the crew time to join.
+ */
+const SHORT_DAY_START_DELAY_S = 3 * 60
 
-/** Real days start at the next local midnight, short demo days a minute from now. */
+/** Real days start at the next local midnight, short demo days three minutes from now. */
 export function challengeStart(daySeconds: number, now = new Date()): number {
   if (daySeconds === SECONDS_PER_DAY) return nextLocalMidnight(now)
   return Math.floor(now.getTime() / 1000) + SHORT_DAY_START_DELAY_S
 }
-
-const MAX_NAME_BYTES = 40
 
 export interface ChallengeTransaction {
   instructions: Instruction[]
@@ -173,12 +176,11 @@ export async function createChallengeInstructions(
   userToken: Address,
   now = new Date(),
 ): Promise<ChallengeTransaction> {
+  // The form checks the same rules and explains them; this only guards other callers.
+  const problem = formProblem(input)
+  if (problem) throw new Error(`Invalid challenge: ${problem}`)
   const name = input.goalLabel.trim()
-  const nameBytes = new TextEncoder().encode(name).length
-  if (nameBytes === 0 || nameBytes > MAX_NAME_BYTES) {
-    throw new Error(`Name what you are saving for, in up to ${MAX_NAME_BYTES} characters.`)
-  }
-  const daySeconds = input.daySeconds ?? SECONDS_PER_DAY
+  const { daySeconds } = input
   const poolId = randomId()
   const challengeId = randomId()
   const [pool] = await findPoolPda({ creator: signer.address, poolId }, programConfig)
@@ -186,8 +188,7 @@ export async function createChallengeInstructions(
   const accounts = { mint: USDC_MINT, tokenProgram: TOKEN_PROGRAM_ADDRESS }
   const instructions = [
     await getCreatePoolInstructionAsync(
-      // Without a target (the demo script), the pool aims at one stake.
-      { ...accounts, creator: signer, poolId, name, goal: input.goal ?? input.stake },
+      { ...accounts, creator: signer, poolId, name, goal: input.goal },
       programConfig,
     ),
     await getCreateChallengeInstructionAsync(

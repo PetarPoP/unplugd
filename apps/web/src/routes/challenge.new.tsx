@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
-import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, MAX_DAYS, type FormProblem } from '../lib/challengeForm'
+import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, type FormProblem } from '../lib/challengeForm'
 import { useCreateChallenge } from '../lib/data'
 import { errorText } from '../lib/errorText'
 import { useI18n } from '../lib/i18n'
@@ -10,7 +10,7 @@ import type { Messages } from '../lib/i18n/en'
 import { formatMinutes } from '../lib/format'
 import { inviteLabel, inviteUrl } from '../lib/invite'
 import { usdc as toUnits } from '../lib/solana/amount'
-import { SECONDS_PER_DAY } from '../lib/solana/game'
+import { MAX_DAYS, SECONDS_PER_DAY } from '../lib/solana/limits'
 
 export const Route = createFileRoute('/challenge/new')({ component: NewChallenge })
 
@@ -25,10 +25,12 @@ function problemText(problem: FormProblem, t: Messages, dayMinutes: number): str
 
 type Status = { pending: true } | { error: string } | null
 
-/** The line above the button: the wallet step, the last error, or what to fix. */
+/** The line above the button: the wallet step, what to fix in the form, or the last error. */
 function ctaNote(status: Status, problem: FormProblem | null, t: Messages, dayMinutes: number): string | null {
-  if (status) return 'pending' in status ? t.newChallenge.confirming : t.newChallenge.failed(status.error)
-  return problem ? problemText(problem, t, dayMinutes) : null
+  if (status && 'pending' in status) return t.newChallenge.confirming
+  // A field edited after a failed send matters more than the old error.
+  if (problem) return problemText(problem, t, dayMinutes)
+  return status ? t.newChallenge.failed(status.error) : null
 }
 
 function NewChallenge() {
@@ -47,7 +49,7 @@ function NewChallenge() {
   const navigate = useNavigate()
 
   const stakeUnits = toUnits(stake)
-  const perDay = days > 0 ? stakeUnits / BigInt(days) : 0n
+  const perDay = Number.isInteger(days) && days > 0 ? stakeUnits / BigInt(days) : 0n
   const summary = t.newChallenge.summary(formatMinutes(hours * 60 + minutes), usdc(perDay), goal)
   const form = { goalLabel: goal, dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, goal: toUnits(target), days, daySeconds }
   const problem = formProblem(form)

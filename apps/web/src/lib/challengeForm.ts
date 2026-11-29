@@ -1,23 +1,14 @@
 // Checks for the New challenge form, the same rules create_pool and
 // create_challenge enforce on-chain, so the user sees them before signing.
-import { SECONDS_PER_DAY } from './solana/game'
+import type { NewChallenge } from './data/types'
+import { MAX_DAYS, MAX_NAME_BYTES, MAX_U64, SECONDS_PER_DAY } from './solana/limits'
 
-export const MAX_DAYS = 64
-export const MAX_NAME_BYTES = 40
 /** A demo day: long enough to watch, short enough to see a whole challenge (T33). */
 export const DEMO_DAY_SECONDS = 10 * 60
 /** The limit the form switches to for demo days. */
 export const DEMO_LIMIT_MIN = 5
 
-export interface ChallengeForm {
-  goalLabel: string
-  dailyLimitMin: number
-  stake: bigint
-  /** Pool target in base units. */
-  goal: bigint
-  days: number
-  daySeconds: number
-}
+export type ChallengeForm = Pick<NewChallenge, 'goalLabel' | 'dailyLimitMin' | 'stake' | 'goal' | 'days' | 'daySeconds'>
 
 export type FormProblem = 'name' | 'nameTooLong' | 'limit' | 'limitDemo' | 'days' | 'stake' | 'goal'
 
@@ -43,6 +34,6 @@ export function formProblem(form: ChallengeForm): FormProblem | null {
   if (problem) return problem
   if (!inRange(form.days, 1, MAX_DAYS)) return 'days'
   // The daily loss is stake / days, so it must be at least one base unit.
-  if (form.stake < BigInt(form.days)) return 'stake'
-  return form.goal <= 0n ? 'goal' : null
+  if (form.stake < BigInt(form.days) || form.stake > MAX_U64) return 'stake'
+  return form.goal > 0n && form.goal <= MAX_U64 ? null : 'goal'
 }

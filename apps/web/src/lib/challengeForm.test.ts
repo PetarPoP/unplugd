@@ -44,5 +44,8 @@ describe('formProblem', () => {
   it('needs at least one base unit lost per day, and a pool target', () => {
     expect(formProblem({ ...valid, stake: 13n })).toBe('stake')
     expect(formProblem({ ...valid, goal: 0n })).toBe('goal')
+    // Both are u64 on-chain.
+    expect(formProblem({ ...valid, goal: 2n ** 64n })).toBe('goal')
+    expect(formProblem({ ...valid, stake: 2n ** 64n })).toBe('stake')
   })
 })
