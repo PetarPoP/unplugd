@@ -26,6 +26,7 @@ import {
   proposePayout,
   type Game,
 } from '../solana/game'
+import { createFree, joinFree, loadFreeGame, loadFreeInvite } from '../db/client'
 import { toStats } from '../solana/map'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
@@ -45,9 +46,10 @@ function useWalletAddress() {
   return address
 }
 
-function useGame(): Game | null {
+/** A free challenge from the game database (T38) first, then the wallet's on-chain one. */
+function useGame(): (Game & { minutes?: Map<number, number> }) | null {
   const address = useWalletAddress()
-  return useResource(`game:${address ?? ''}`, () => (address ? loadGame(address) : Promise.resolve(null)))
+  return useResource(`game:${address ?? ''}`, async () => (await loadFreeGame()) ?? (address ? loadGame(address) : null))
 }
 
 /** The challenge the connected wallet is playing, or null. */
@@ -68,25 +70,26 @@ export function useCrew(): Player[] {
 /** The wallet's challenge day by day, with the minutes the oracle reported (`DayReported` events). */
 export function useStats(challenge: Challenge): ChallengeStats {
   const address = useWalletAddress()
+  const free = useGame()?.minutes
   const minutes = useResource(`days:${challenge.inviteCode}:${address ?? ''}`, () =>
-    address ? loadDayReports(challenge, address) : Promise.resolve(new Map<number, number>()),
+    free ? Promise.resolve(free) : address ? loadDayReports(challenge, address) : Promise.resolve(new Map<number, number>()),
   )
   return toStats(challenge.history, minutes)
 }
 
 /**
- * Creates the pool and the challenge and pays the stake (`create_pool` +
- * `create_challenge` + `join_challenge`, one transaction). Resolves with the
- * invite code.
+ * Free play (stake 0, T38) goes to the game database, with no wallet. A
+ * stake creates the pool and the challenge and pays it (`create_pool` +
+ * `create_challenge` + `join_challenge`, one transaction). Resolves with the invite code.
  */
 export function useCreateChallenge(): (input: NewChallenge) => Promise<CreatedChallenge> {
-  return createChallenge
+  return (input) => (input.stake === 0n ? createFree(input) : createChallenge(input))
 }
 
-/** The challenge behind an invite code, or null when the code is unknown or joining has closed. */
+/** The challenge behind an invite code (free first, then on-chain), or null when it is unknown or joining has closed. */
 export function useInvite(code: string): Invite | null {
   const address = useWalletAddress()
-  return useResource(`invite:${code}:${address ?? ''}`, () => loadInvite(code, address))
+  return useResource(`invite:${code}:${address ?? ''}`, async () => (await loadFreeInvite(code)) ?? loadInvite(code, address))
 }
 
 /** After the challenge: settles it if needed and pays back what is left of the stake (`settle` + `claim_refund`). */
@@ -96,8 +99,11 @@ export function useClaimRefund(): (inviteCode: string) => Promise<void> {
 
 /** Joins the challenge of an invite code and pays the stake (`join_pool` if needed + `join_challenge`). */
 export function useJoinChallenge(): (code: string) => Promise<void> {
-  return joinChallenge
+  return async (code) => ((await loadFreeInvite(code)) ? joinFree(code) : joinChallenge(code))
 }
+
+/** The player behind this phone (T38) and the nickname the crew sees. */
+export { loadMe, setMyName } from '../db/client'
 
 /** The payout proposals of the current crew pool, newest first; empty without a pool. */
 export function usePayouts(): Payout[] {

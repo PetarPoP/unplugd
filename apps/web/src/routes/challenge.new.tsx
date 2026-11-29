@@ -91,8 +91,8 @@ function NewChallenge() {
           <h1 className="m-0 font-display text-[28px] font-bold">{t.newChallenge.title}</h1>
         </header>
 
-        {/* Without a wallet the form cannot start; connect right here instead of hunting for Settings. */}
-        {wallet.ready && !wallet.address && <ConnectWallet />}
+        {/* A stake needs a wallet; connect right here instead of hunting for Settings. Free play needs none. */}
+        {!free && wallet.ready && !wallet.address && <ConnectWallet />}
 
         <div role="group" aria-label={t.newChallenge.playMode} className="relative grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
           <SlideThumb count={2} index={mode === 'solo' ? 0 : 1} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />

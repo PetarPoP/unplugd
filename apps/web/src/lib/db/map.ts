@@ -1,0 +1,90 @@
+// A free challenge from the game database (T38) -> the shapes the screens read
+// (src/lib/data/types.ts), the same ones the on-chain client makes. No money:
+// every amount is 0.
+import type { DbGame } from '../../server/db/api'
+import type { Challenge, DayResult, Invite, Player, Pool } from '../data/types'
+import { streak, toneFor } from '../solana/map'
+import { shortAddress } from '../solana/wallet'
+
+export interface FreeGame {
+  challenge: Challenge
+  pool: Pool
+  crew: Player[]
+  /** My reported minutes by day (0-based), for Stats. */
+  minutes: Map<number, number>
+}
+
+/** One entry per day for one player: reported days by their minutes; unreported ones count as lost once reporting closed. */
+export function freeHistory(game: DbGame, playerId: string, nowSec: number): DayResult[] {
+  const { challenge, reports } = game
+  const current = Math.floor((nowSec - challenge.start) / challenge.day_seconds)
+  const closed = nowSec >= challenge.start + (challenge.days + 1) * challenge.day_seconds
+  const mine = new Map(reports.filter((r) => r.player_id === playerId).map((r) => [r.day, r.minutes]))
+  return Array.from({ length: challenge.days }, (_, d) => {
+    if (d === current) return 'today'
+    if (d > current) return 'future'
+    const minutes = mine.get(d)
+    if (minutes === undefined) return closed ? 'lost' : 'future'
+    return minutes > challenge.daily_limit_min ? 'lost' : 'won'
+  })
+}
+
+function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: number): Player {
+  const id = member.player_id
+  const name = member.name ?? shortAddress(id)
+  return {
+    id,
+    name,
+    accusative: name,
+    initial: name.charAt(0).toUpperCase(),
+    tone: toneFor(id),
+    isMe: id === game.me,
+    leftTodayMin: null,
+    daysOver: freeHistory(game, id, nowSec).filter((d) => d === 'lost').length,
+    paidToPool: 0n,
+  }
+}
+
+export function toFreeGame(game: DbGame, nowSec: number): FreeGame {
+  const { challenge: c } = game
+  const days = freeHistory(game, game.me, nowSec)
+  const current = Math.floor((nowSec - c.start) / c.day_seconds)
+  const endsAt = c.start + c.days * c.day_seconds
+  const settleAfter = endsAt + c.day_seconds
+  const challenge: Challenge = {
+    mode: 'SOT',
+    day: Math.min(Math.max(current + 1, 1), c.days),
+    days: c.days,
+    streak: streak(days),
+    dailyLimitMin: c.daily_limit_min,
+    stake: 0n,
+    perDay: 0n,
+    lostByMe: 0n,
+    myBalance: 0n,
+    leftTodayMin: null,
+    history: days,
+    inviteCode: c.id,
+    reportable: nowSec < settleAfter,
+    startsAt: c.start,
+    endsAt,
+    settleAfter,
+    refund: 0n,
+    oracle: '',
+    daySeconds: c.day_seconds,
+  }
+  const pool: Pool = { address: '', name: c.goal_label, goalLabel: c.goal_label, collected: 0n, goal: 0n, paidOut: 0n, members: [] }
+  const minutes = new Map(game.reports.filter((r) => r.player_id === game.me).map((r) => [r.day, r.minutes]))
+  return { challenge, pool, crew: game.members.map((m) => toPlayer(game, m, nowSec)), minutes }
+}
+
+export function toFreeInvite(game: DbGame, nowSec: number): Invite {
+  const { challenge: c } = game
+  return {
+    poolName: c.goal_label,
+    goalLabel: c.goal_label,
+    dailyLimitMin: c.daily_limit_min,
+    stake: 0n,
+    days: c.days,
+    members: game.members.map((m) => toPlayer(game, m, nowSec)),
+  }
+}

@@ -1,5 +1,5 @@
 // Checks a day report sent by the Android app (T24) before the oracle
-// signs `report_day`. No database: the wallet's device-link signature
+// signs `report_day` (staked) or stores the day (free play, T38). The wallet's device-link signature
 // travels with every report, so the server keeps no state. Replaying a
 // report changes nothing, because the program accepts each day once.
 import {
@@ -65,13 +65,15 @@ async function isSignedBy(signer: Address, signature: SignatureBytes, message: s
   return verifySignature(key, signature, encoder.encode(message))
 }
 
-type ParsedBody = DayReport & { linkSignature: SignatureBytes; signature: SignatureBytes }
+type ParsedBody = DayReport & { linkSignature: SignatureBytes | null; signature: SignatureBytes }
 
 function parseBody(body: unknown): ParsedBody | null {
   if (typeof body !== 'object' || body === null) return null
   const fields = body as Record<keyof DayReportBody, unknown>
   const { wallet, device, challenge, day, minutes } = fields
-  const linkSignature = decodeSignature(fields.linkSignature)
+  // A phone reporting for itself (free play, T38) names its own key as the wallet and needs no link.
+  const selfReport = wallet === device
+  const linkSignature = selfReport ? null : decodeSignature(fields.linkSignature)
   const signature = decodeSignature(fields.signature)
   const valid =
     isAddressString(wallet) &&
@@ -79,7 +81,7 @@ function parseBody(body: unknown): ParsedBody | null {
     isAddressString(challenge) &&
     isIntInRange(day, MAX_DAYS - 1) &&
     isIntInRange(minutes, MINUTES_PER_DAY)
-  if (!valid || !linkSignature || !signature) return null
+  if (!valid || (!selfReport && !linkSignature) || !signature) return null
   return { user: wallet, device, challenge, day, minutes, linkSignature, signature }
 }
 
@@ -88,7 +90,7 @@ export async function verifyDayReport(body: unknown): Promise<VerifyResult> {
   if (!parsed) return { ok: false, error: 'invalid-body' }
   const { linkSignature, signature, ...report } = parsed
 
-  if (!(await isSignedBy(report.user, linkSignature, deviceLinkMessage(report.user, report.device)))) {
+  if (linkSignature && !(await isSignedBy(report.user, linkSignature, deviceLinkMessage(report.user, report.device)))) {
     return { ok: false, error: 'bad-link-signature' }
   }
   const reportMessage = dayReportMessage(report.user, report.challenge, report.day, report.minutes)

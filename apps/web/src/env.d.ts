@@ -9,3 +9,11 @@ interface ImportMetaEnv {
   /** Public key of the oracle that signs report_day (T29); the secret stays on the server. */
   readonly VITE_ORACLE_ADDRESS?: string
 }
+
+/** The Worker's bindings (wrangler.jsonc): the game database (T38) and the oracle's secret. */
+declare module 'cloudflare:workers' {
+  export const env: {
+    DB: import('./server/db/store').Db
+    ORACLE_SECRET_KEY?: string
+  }
+}

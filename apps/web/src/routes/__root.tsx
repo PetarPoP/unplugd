@@ -7,6 +7,7 @@ import { PrefsProvider } from '../lib/i18n'
 import en from '../lib/i18n/en'
 import { THEME_COOKIE } from '../lib/prefs'
 import { rememberAppLaunch } from '../lib/androidApp'
+import { rememberSession } from '../lib/session'
 import { setupPwa } from '../lib/pwa'
 import { client, registerMobileWallet } from '../lib/solana/client'
 import { registerTestWallet } from '../lib/solana/testWallet'
@@ -50,6 +51,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   // Devnet only (SOLANA_CHAIN): play without a wallet app.
   useEffect(registerTestWallet, [])
   useEffect(rememberAppLaunch, [])
+  useEffect(rememberSession, [])
   return (
     <html lang={prefs.locale} className={prefs.theme === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
       <head>
