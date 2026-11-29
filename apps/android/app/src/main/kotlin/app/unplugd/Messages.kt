@@ -21,3 +21,7 @@ fun sessionToken(key: DeviceKey, issued: Long): String {
   val signature = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(key.sign(sessionMessage(key.address, issued)))
   return "${key.address}.$issued.$signature"
 }
+
+/** Live minutes so far in the running day (T43), shown to the crew. Must match `liveMessage` in messages.ts. */
+fun liveMessage(device: String, challenge: String, day: Int, minutes: Int, at: Long): String =
+  "unplugd live v1\ndevice: $device\nchallenge: $challenge\nday: $day\nminutes: $minutes\nat: $at"

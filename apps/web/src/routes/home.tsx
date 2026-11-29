@@ -5,15 +5,18 @@ import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen, StreakPill } from '../components/ui'
 import { TodayPanel } from '../components/TodayPanel'
+import { NicknameSheet } from '../components/Nickname'
 import { ChallengeSwitcher, InviteButton } from '../components/Crew'
-import { Suspense, useEffect, useMemo, type CSSProperties } from 'react'
+import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
 import { tellAppAboutChallenges } from '../lib/androidApp'
+import { refreshResources } from '../lib/solana/resource'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Challenge, type Player, useCrew, useMyChallenge, useMyChallenges, usePool } from '../lib/data'
+import type { Messages } from '../lib/i18n/en'
+import { type Challenge, type Player, useCrew, useMyChallenge, useMyChallenges, useMyName, usePool } from '../lib/data'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -59,7 +62,66 @@ function ReportAll({ current }: { current: Challenge }) {
     return current.reportable ? [current.inviteCode, ...running] : running
   }, [challenges, current])
   useEffect(() => tellAppAboutChallenges(ids), [ids])
-  return null
+  useLiveRefresh(current.stake === 0n)
+  return <AskNickname />
+}
+
+const NICKNAME_ASKED_KEY = 'unplugd-nickname-asked'
+
+// Storage can be blocked (private mode); then the prompt just shows each time.
+function readAsked(): boolean {
+  try {
+    return localStorage.getItem(NICKNAME_ASKED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markAsked() {
+  try {
+    localStorage.setItem(NICKNAME_ASKED_KEY, '1')
+  } catch {
+    // Nothing to keep it in; asking again next time is fine.
+  }
+}
+
+/**
+ * A player without a nickname is asked once, on Home: the crew sees it instead
+ * of an address (T43). Closing it is an answer too; Settings can still set one.
+ */
+function AskNickname() {
+  const me = useMyName()
+  // Read after mounting: the server has no localStorage, so the first render matches it.
+  const [asked, setAsked] = useState(true)
+  useEffect(() => setAsked(readAsked()), [])
+  const ask = !asked && me !== null && me.name === null
+  useEffect(() => {
+    if (ask) markAsked()
+  }, [ask])
+  if (!ask) return null
+  return <NicknameSheet current={null} startOpen />
+}
+
+const LIVE_REFRESH_MS = 60_000
+
+/**
+ * The crew's minutes change while Home is open: load the game again every minute,
+ * and when the page comes back. Only free games have live minutes (T43), so a
+ * staked one does not hit the RPC for nothing.
+ */
+function useLiveRefresh(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void refreshResources('game:', 'challenges:')
+    }
+    const id = setInterval(refresh, LIVE_REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [enabled])
 }
 
 /** Free play takes new players until the last day ends; a stake only on day 1 (the program's rule). */
@@ -183,7 +245,8 @@ function minutesColor(p: Player) {
 function TeamToday({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
   // The chain does not know today's minutes; mine come from the Android app (T32).
-  const myLeft = useMyLeftToday(challenge, useNow())
+  const now = useNow()
+  const myLeft = useMyLeftToday(challenge, now)
   const crew = useCrew().map((p) => (p.isMe ? { ...p, leftTodayMin: myLeft } : p))
   // Most minutes left first; players without minutes yet go last.
   const ranked = [...crew].sort((a, b) => (b.leftTodayMin ?? -Infinity) - (a.leftTodayMin ?? -Infinity) || 0)
@@ -195,30 +258,40 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
       </div>
       <ol className="stagger m-0 flex list-none flex-col p-0">
         {ranked.map((p, i) => (
-          <li key={p.id} className={`flex items-center gap-3 px-1 py-2 ${p.isMe ? 'rounded-2xl bg-track' : ''}`}>
-            <span className={`w-[18px] font-display text-lg font-bold ${i === 0 ? 'text-amber' : 'text-muted'}`}>
-              {i + 1}
-            </span>
-            <Avatar initial={p.initial} tone={p.tone} />
-            <span className="flex flex-1 flex-col">
-              <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
-              <span className={`text-xs ${p.leftTodayMin !== null && p.leftTodayMin < 0 ? 'text-danger' : 'text-muted'}`}>
-                {p.leftTodayMin === null ? t.home.noMinutesYet : p.leftTodayMin < 0 ? t.home.overLimit : t.home.leftTodayShort}
-              </span>
-            </span>
-            <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe ? 'mr-14' : ''}`}>
-              {formatMinutes(p.leftTodayMin)}
-            </span>
-            {!p.isMe && <DuelButton player={p} />}
-          </li>
+          <CrewRow key={p.id} player={p} rank={i + 1} now={now} />
         ))}
       </ol>
     </section>
   )
 }
 
+/** "2 min left · 3 min ago": the status under a crew member's name. */
+function statusLine(p: Player, now: number, t: Messages): string {
+  const over = p.leftTodayMin !== null && p.leftTodayMin < 0
+  const status = p.leftTodayMin === null ? t.home.noMinutesYet : over ? t.home.overLimit : t.home.leftTodayShort
+  // How fresh someone else's minutes are (T43); mine are fresh from the app.
+  return !p.isMe && p.liveAt ? `${status} · ${t.home.updatedAgo(Math.floor((now - p.liveAt) / 60))}` : status
+}
+
+function CrewRow({ player: p, rank, now }: { player: Player; rank: number; now: number }) {
+  const { t } = useI18n()
+  const over = p.leftTodayMin !== null && p.leftTodayMin < 0
+  return (
+    <li className={`flex items-center gap-3 px-1 py-2 ${p.isMe ? 'rounded-2xl bg-track' : ''}`}>
+      <span className={`w-[18px] font-display text-lg font-bold ${rank === 1 ? 'text-amber' : 'text-muted'}`}>{rank}</span>
+      <Avatar initial={p.initial} tone={p.tone} />
+      <span className="flex flex-1 flex-col">
+        <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
+        <span className={`text-xs ${over ? 'text-danger' : 'text-muted'}`}>{statusLine(p, now, t)}</span>
+      </span>
+      <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe ? 'mr-14' : ''}`}>{formatMinutes(p.leftTodayMin)}</span>
+      {!p.isMe && <DuelButton player={p} />}
+    </li>
+  )
+}
+
 function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
-  const { t, usdc } = useI18n()
+  const { t } = useI18n()
   const pool = usePool()
   // Free play (T40) has no money, so there is nothing to save up for.
   if (!pool || pool.address === '') return null
@@ -235,11 +308,7 @@ function PoolCard({ showIcon = true }: { showIcon?: boolean }) {
       </span>
       <span className="font-display text-xl font-bold">
         <CountUsdc amount={pool.collected} />
-        <span className="text-[15px] text-muted">
-          {' '}
-          / {usdc(pool.goal)}
-          {showIcon ? '' : ' USDC'}
-        </span>
+        <span className="text-[15px] text-muted"> USDC</span>
       </span>
     </Link>
   )

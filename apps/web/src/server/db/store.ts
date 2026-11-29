@@ -119,3 +119,30 @@ export async function insertReport(db: Db, report: { challengeId: string; player
     .run()
   return (result.meta?.changes ?? 0) > 0
 }
+
+export interface LiveRow {
+  player_id: string
+  day: number
+  minutes: number
+  updated_at: number
+}
+
+/** Keeps the newest measurement of the day; an older one arriving late changes nothing. */
+export async function upsertLive(db: Db, row: LiveRow & { challenge_id: string }): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO live_minutes (challenge_id, player_id, day, minutes, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (challenge_id, player_id, day) DO UPDATE SET minutes = excluded.minutes, updated_at = excluded.updated_at
+       WHERE excluded.updated_at > live_minutes.updated_at`,
+    )
+    .bind(row.challenge_id, row.player_id, row.day, row.minutes, row.updated_at)
+    .run()
+}
+
+export async function liveOf(db: Db, challengeId: string): Promise<LiveRow[]> {
+  const { results } = await db
+    .prepare('SELECT player_id, day, minutes, updated_at FROM live_minutes WHERE challenge_id = ?')
+    .bind(challengeId)
+    .all<LiveRow>()
+  return results
+}

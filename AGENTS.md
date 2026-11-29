@@ -336,6 +336,12 @@ check-in (see README, "Where SOT comes from").
 - A phone without a wallet link reports free challenges for itself (its own
   key as the wallet). On-chain challenges still need the link, and their days
   wait until it exists.
+- **Live minutes** (T43): every 15 minutes and on each app open, the phone
+  sends today's minutes so far for every running free challenge to
+  `POST /api/sot/live`, signed by the device key (`liveMessage`). They are
+  only shown to the crew; a day's result still comes from its report after it
+  ends. Home refreshes them every minute without a loading state
+  (`refreshResources`).
 - New tables or columns: a new numbered file in `apps/web/migrations/`,
   never an edit of an applied one. `pnpm db:migrate` locally; `pnpm cf-deploy`
   applies them remotely.

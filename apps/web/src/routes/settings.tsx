@@ -1,10 +1,12 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, Suspense, useEffect, useState } from 'react'
+import { NicknameSheet } from '../components/Nickname'
 import { InstallCard } from '../components/InstallApp'
 import { LanguageSwitch, ThemeSwitch } from '../components/PrefSwitches'
 import { WalletCard } from '../components/Wallet'
 import { BackButton, MonoLabel, Screen } from '../components/ui'
 import { isInAndroidApp } from '../lib/androidApp'
+import { useMyName } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { currentDevice } from '../lib/session'
 
@@ -43,6 +45,27 @@ function LinkPhone() {
   )
 }
 
+/** The nickname the crew sees (T43); hidden when the game database is unreachable. */
+function Nickname() {
+  const { t } = useI18n()
+  const me = useMyName()
+  if (!me) return null
+  return (
+    <section className="flex flex-col gap-2">
+      <MonoLabel>{t.crew.nickname}</MonoLabel>
+      <NicknameSheet
+        current={me.name}
+        trigger={(open) => (
+          <button onClick={open} className="flex items-center justify-between rounded-3xl bg-card px-[18px] py-3.5 text-left">
+            <span className="font-display text-xl font-bold">{me.name ?? '—'}</span>
+            <span className="text-sm font-semibold text-violet">{t.crew.change}</span>
+          </button>
+        )}
+      />
+    </section>
+  )
+}
+
 function Settings() {
   const { t } = useI18n()
   return (
@@ -51,6 +74,10 @@ function Settings() {
         <BackButton />
         <h1 className="m-0 font-display text-[28px] font-bold">{t.settings.title}</h1>
       </header>
+
+      <Suspense fallback={null}>
+        <Nickname />
+      </Suspense>
 
       <section className="flex flex-col gap-2">
         <MonoLabel>{t.settings.language}</MonoLabel>

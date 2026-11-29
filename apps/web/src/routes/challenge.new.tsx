@@ -39,6 +39,9 @@ function ctaNote(status: Status, problem: FormProblem | null, t: Messages, dayMi
   return status ? t.newChallenge.failed(status.error) : null
 }
 
+/** There is no pool target any more (T43); create_pool still wants one above 0, so it gets the smallest. */
+const NO_TARGET = 1n
+
 function NewChallenge() {
   const { t, usdc } = useI18n()
   const [mode, setMode] = useState<Mode>('team')
@@ -47,7 +50,6 @@ function NewChallenge() {
   const [minutes, setMinutes] = useState(0)
   const [stake, setStake] = useState(50)
   const [days, setDays] = useState(14)
-  const [target, setTarget] = useState(200)
   const createChallenge = useCreateChallenge()
   const { crewFrom } = Route.useSearch()
   const wallet = useWallet()
@@ -59,8 +61,8 @@ function NewChallenge() {
   const stakeUnits = toUnits(stake)
   const perDay = Number.isInteger(days) && days > 0 ? stakeUnits / BigInt(days) : 0n
   const free = isFreePlay(stakeUnits)
-  const summary = t.newChallenge.summary(formatMinutes(hours * 60 + minutes), usdc(perDay), goal)
-  const form = { goalLabel: goal, dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, goal: toUnits(target), days, daySeconds }
+  const summary = t.newChallenge.summary(formatMinutes(hours * 60 + minutes), usdc(perDay))
+  const form = { goalLabel: goal, dailyLimitMin: hours * 60 + minutes, stake: stakeUnits, goal: NO_TARGET, days, daySeconds }
   const problem = formProblem(form)
   const pending = status !== null && 'pending' in status
 
@@ -99,6 +101,21 @@ function NewChallenge() {
 
         {/* A stake needs a wallet; connect right here instead of hunting for Settings. Free play needs none. */}
         {!free && wallet.ready && !wallet.address && <ConnectWallet />}
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="goal">
+            <MonoLabel>{t.newChallenge.goal}</MonoLabel>
+          </label>
+          <input
+            id="goal"
+            type="text"
+            placeholder={t.newChallenge.goalPlaceholder}
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            enterKeyHint="next"
+            className="h-[60px] w-full rounded-[22px] bg-card px-[18px] font-display text-[24px] font-bold text-ink outline-none placeholder:text-muted/60"
+          />
+        </div>
 
         <div role="group" aria-label={t.newChallenge.playMode} className="relative grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
           <SlideThumb count={2} index={mode === 'solo' ? 0 : 1} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />
@@ -147,24 +164,6 @@ function NewChallenge() {
         </div>
 
         <DayLength value={daySeconds} onChange={chooseDayLength} />
-
-        <section aria-label={t.nav.pool} className="flex flex-col gap-3 rounded-3xl bg-card p-4">
-          <label htmlFor="goal">
-            <MonoLabel className="text-violet">{t.newChallenge.goal}</MonoLabel>
-          </label>
-          <input
-            id="goal"
-            type="text"
-            placeholder={t.newChallenge.goalPlaceholder}
-            value={goal}
-            onChange={(e) => setGoal(e.target.value)}
-            className="h-[52px] w-full rounded-2xl bg-canvas px-4 font-display text-[22px] font-bold text-ink outline-none"
-          />
-          <label htmlFor="target">
-            <MonoLabel className="text-violet">{t.newChallenge.target}</MonoLabel>
-          </label>
-          <NumberField id="target" value={target} onChange={setTarget} unit="USDC" min={1} surface="bg-canvas" />
-        </section>
 
         {free ? (
           <p className="m-0 rounded-2xl bg-lime-soft p-3 text-center text-[15px] leading-normal text-ink">

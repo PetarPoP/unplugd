@@ -13,11 +13,14 @@ import {
   isMember,
   membersOf,
   reportsOf,
+  liveOf,
+  setName,
   upsertPlayer,
   type ChallengeRow,
   type Db,
   type MemberRow,
   type ReportRow,
+  type LiveRow,
 } from './store'
 
 
@@ -41,11 +44,14 @@ export interface DbGame {
   challenge: ChallengeRow
   members: MemberRow[]
   reports: ReportRow[]
+  /** Screen time so far in the running day, per player (T43). */
+  live: LiveRow[]
 }
 
 async function gameOf(challenge: ChallengeRow, me: string): Promise<DbGame> {
-  const [members, reports] = await Promise.all([membersOf(await db(), challenge.id), reportsOf(await db(), challenge.id)])
-  return { me, challenge, members, reports }
+  const database = await db()
+  const [members, reports, live] = await Promise.all([membersOf(database, challenge.id), reportsOf(database, challenge.id), liveOf(database, challenge.id)])
+  return { me, challenge, members, reports, live }
 }
 
 type WithSession<T = object> = T & { session: string }
@@ -148,4 +154,27 @@ export const joinFreeChallenge = createServerFn({ method: 'POST' })
     if (!challenge || nowSec() >= joinableUntil(challenge)) throw new Error('This invite has expired or does not exist.')
     await addMember(await db(), challenge.id, id, nowSec())
     return { ok: true }
+  })
+
+/** Characters, as the input counts them (UTF-16 units), so Č or Đ fit the same as C. */
+const MAX_NAME_LENGTH = 16
+
+/** The player and the nickname the crew sees (null until set). */
+export const getMe = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => withSession(input))
+  .handler(async ({ data }) => {
+    const id = await player(data.session)
+    const name = await upsertPlayer(await db(), id, nowSec())
+    return { id, name }
+  })
+
+export const saveName = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => withSession<{ name: string }>(input))
+  .handler(async ({ data }) => {
+    const id = await player(data.session)
+    const name = String(data.name ?? '').trim()
+    const length = name.length
+    if (length < 1 || length > MAX_NAME_LENGTH) throw new Error(`A nickname is 1 to ${MAX_NAME_LENGTH} characters.`)
+    await setName(await db(), id, name)
+    return { id, name }
   })

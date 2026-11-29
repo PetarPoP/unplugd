@@ -2,7 +2,7 @@
 // invite link (always reachable, not only right after creating), and the
 // switcher on Home. Both open in a native <dialog> sheet.
 import { Link } from '@tanstack/react-router'
-import { Suspense, useId, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { type ChallengeSummary, pickChallenge, useMyChallenges } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { inviteLabel, inviteUrl } from '../lib/invite'
@@ -46,15 +46,26 @@ export function InviteLink({ code }: { code: string }) {
  * A bottom sheet: a native modal <dialog> (focus, Esc, back gesture and the
  * inert page come with it); `closedby="any"` also closes it on a tap outside.
  */
-function Sheet({ trigger, title, children }: { trigger: (open: () => void) => ReactNode; title: string; children: (close: () => void) => ReactNode }) {
+interface SheetProps {
+  trigger?: (open: () => void) => ReactNode
+  title: string
+  /** Open as soon as it mounts (the nickname prompt for a new player). */
+  startOpen?: boolean
+  children: (close: () => void) => ReactNode
+}
+
+export function Sheet({ trigger, title, startOpen = false, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const close = () => ref.current?.close()
   const { t } = useI18n()
   const closeLabel = t.crew.close
+  useEffect(() => {
+    if (startOpen && !ref.current?.open) ref.current?.showModal()
+  }, [startOpen])
   return (
     <>
-      {trigger(() => ref.current?.showModal())}
+      {trigger?.(() => ref.current?.showModal())}
       <dialog
         ref={ref}
         aria-labelledby={titleId}

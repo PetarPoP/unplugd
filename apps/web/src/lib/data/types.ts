@@ -16,6 +16,8 @@ export interface Player {
   isMe?: boolean
   /** Minutes left today; negative = over the limit; null until the phone reports them (T24). */
   leftTodayMin: number | null
+  /** Unix seconds when the phone measured `leftTodayMin` (T43); null without a live measurement. */
+  liveAt?: number | null
   daysOver: number
   paidToPool: bigint
 }

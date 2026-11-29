@@ -30,7 +30,6 @@ function PoolScreen({ pool }: { pool: PoolData }) {
   const { t, usdc } = useI18n()
   const players = useCrew()
   const challenge = useMyChallenge()
-  const progress = pool.goal > 0n ? Number((pool.collected * 100n) / pool.goal) : 0
   const byPaid = [...players].sort((a, b) => Number(b.paidToPool - a.paidToPool))
 
   return (
@@ -46,15 +45,10 @@ function PoolScreen({ pool }: { pool: PoolData }) {
       <section aria-label={t.pool.goalAria} className="flex flex-col gap-3 rounded-[28px] bg-lime p-[18px] text-on-accent">
         <span className="font-mono text-[11px] font-bold tracking-[1.5px]">{t.pool.savingFor}</span>
         <span className="font-display text-2xl font-extrabold">{pool.goalLabel}</span>
-        <div className="flex flex-wrap items-end justify-between gap-2.5">
-          <span className="font-display text-[52px] leading-[0.9] font-extrabold tracking-[-1.5px]">
-            <CountUsdc amount={pool.collected} /> <span className="text-lg tracking-normal">USDC</span>
-          </span>
-          <span className="pb-1 text-[13px] font-semibold">{t.pool.targetOf(usdc(pool.goal))}</span>
-        </div>
-        <div className="h-3 overflow-hidden rounded-full bg-on-accent/12">
-          <div className="grow-x h-3 rounded-full bg-white/85 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
-        </div>
+        {/* No target (T43): the pot is whatever the crew lost. */}
+        <span className="font-display text-[52px] leading-[0.9] font-extrabold tracking-[-1.5px]">
+          <CountUsdc amount={pool.collected} /> <span className="text-lg tracking-normal">USDC</span>
+        </span>
         {pool.paidOut > 0n && (
           <span className="text-[13px] font-semibold">{t.pool.paidOutLine(usdc(pool.paidOut), usdc(pool.collected - pool.paidOut))}</span>
         )}

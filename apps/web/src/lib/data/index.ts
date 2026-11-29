@@ -26,11 +26,11 @@ import {
   proposePayout,
   type Game,
 } from '../solana/game'
-import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges } from '../db/client'
+import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges, loadMyName, saveMyName as saveName } from '../db/client'
 import { currentChallengeId } from '../currentChallenge'
 import type { ChallengeSummary } from '../../server/db/api'
 import { toStats } from '../solana/map'
-import { useResource, useWaitForWallet } from '../solana/resource'
+import { refreshResources, setResource, useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
 import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
@@ -166,3 +166,22 @@ export function useExecutePayout(): (pool: string, payout: string) => Promise<vo
   return executePayout
 }
 
+
+/** The player's nickname (null until chosen), or null itself when the game database is unreachable (T43). */
+export function useMyName(): { name: string | null } | null {
+  return useResource('me:name', async () => {
+    try {
+      return { name: await loadMyName() }
+    } catch {
+      return null
+    }
+  })
+}
+
+
+/** Saves the nickname and shows it at once: no reload, so Home does not flash its loading state. */
+export async function saveMyName(name: string): Promise<void> {
+  await saveName(name)
+  setResource('me:name', { name })
+  void refreshResources('game:', 'challenges:')
+}

@@ -14,6 +14,7 @@ const game: DbGame = {
     { player_id: ME, name: null, joined_at: START },
     { player_id: ANA, name: 'Ana', joined_at: START + 2 * DAY + 5 },
   ],
+  live: [{ player_id: ANA, day: 3, minutes: 4, updated_at: START + 3 * DAY + 20 }],
   reports: [
     { player_id: ME, day: 0, minutes: 3 },
     { player_id: ME, day: 1, minutes: 9 },

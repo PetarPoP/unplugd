@@ -32,9 +32,16 @@ export function freeHistory(game: DbGame, playerId: string, nowSec: number): Day
   })
 }
 
+/** A player's live minutes for the day running now (T43), or null if their phone has not sent any today. */
+export function liveToday(game: DbGame, playerId: string, nowSec: number): DbGame['live'][number] | null {
+  const today = Math.floor((nowSec - game.challenge.start) / game.challenge.day_seconds)
+  return game.live.find((l) => l.player_id === playerId && l.day === today) ?? null
+}
+
 function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: number): Player {
   const id = member.player_id
   const name = member.name ?? shortAddress(id)
+  const live = liveToday(game, id, nowSec)
   return {
     id,
     name,
@@ -42,7 +49,8 @@ function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: numbe
     initial: name.charAt(0).toUpperCase(),
     tone: toneFor(id),
     isMe: id === game.me,
-    leftTodayMin: null,
+    leftTodayMin: live ? game.challenge.daily_limit_min - live.minutes : null,
+    liveAt: live?.updated_at ?? null,
     daysOver: freeHistory(game, id, nowSec).filter((d) => d === 'lost').length,
     paidToPool: 0n,
   }
@@ -54,6 +62,7 @@ export function toFreeGame(game: DbGame, nowSec: number): FreeGame {
   const current = Math.floor((nowSec - c.start) / c.day_seconds)
   const endsAt = c.start + c.days * c.day_seconds
   const settleAfter = endsAt + c.day_seconds
+  const myLive = liveToday(game, game.me, nowSec)
   const challenge: Challenge = {
     mode: 'SOT',
     day: Math.min(Math.max(current + 1, 1), c.days),
@@ -64,7 +73,7 @@ export function toFreeGame(game: DbGame, nowSec: number): FreeGame {
     perDay: 0n,
     lostByMe: 0n,
     myBalance: 0n,
-    leftTodayMin: null,
+    leftTodayMin: myLive ? c.daily_limit_min - myLive.minutes : null,
     history: days,
     inviteCode: c.id,
     reportable: nowSec < settleAfter,
