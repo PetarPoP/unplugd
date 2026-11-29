@@ -8,6 +8,7 @@
     "build": "pnpm --filter @unplugd/web build",
     "codegen": "pnpm --filter @unplugd/web codegen",
     "demo": "pnpm --filter @unplugd/web demo",
+    "android": "node scripts/android.mjs",
     "preview": "pnpm --filter @unplugd/web preview",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
