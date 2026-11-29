@@ -65,6 +65,17 @@ export function isInAndroidApp(): boolean {
  * Tells the app to report a challenge it does not track yet. The app reopens
  * the page with its new list, so a deep link that never arrived is sent again.
  */
+/**
+ * Tells the app about the first of these challenges it does not track yet.
+ * One per page load: each deep link bounces through the app, which reopens the
+ * page with its new list, and then the next one goes (T42: several challenges).
+ */
+export function tellAppAboutChallenges(addresses: string[]) {
+  const tracked = trackedByApp()
+  const missing = tracked && addresses.find((a) => !tracked.has(a))
+  if (missing) tellAppAboutChallenge(missing)
+}
+
 export function tellAppAboutChallenge(address: string) {
   const tracked = trackedByApp()
   if (!tracked || tracked.has(address)) return

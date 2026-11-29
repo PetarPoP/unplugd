@@ -2,11 +2,11 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
-import { UserPlusIcon } from '../components/icons'
+import { InviteButton } from '../components/Crew'
 import { Payouts } from '../components/Payouts'
-import { Avatar, CountUsdc, DuelButton, IconLink, MonoLabel, Screen } from '../components/ui'
+import { Avatar, CountUsdc, DuelButton, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
-import { type Pool as PoolData, useCrew, usePool } from '../lib/data'
+import { type Challenge, type Pool as PoolData, useCrew, useMyChallenge, usePool } from '../lib/data'
 
 export const Route = createFileRoute('/pool')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -20,9 +20,16 @@ function Pool() {
   return <PoolScreen pool={pool} />
 }
 
+/** Free play takes new players until the last day ends; a stake only on day 1 (the program's rule). */
+function canJoin(challenge: Challenge, pool: PoolData) {
+  const until = pool.address === '' ? challenge.endsAt : challenge.startsAt + challenge.daySeconds
+  return Date.now() / 1000 < until
+}
+
 function PoolScreen({ pool }: { pool: PoolData }) {
   const { t, usdc } = useI18n()
   const players = useCrew()
+  const challenge = useMyChallenge()
   const progress = pool.goal > 0n ? Number((pool.collected * 100n) / pool.goal) : 0
   const byPaid = [...players].sort((a, b) => Number(b.paidToPool - a.paidToPool))
 
@@ -33,9 +40,7 @@ function PoolScreen({ pool }: { pool: PoolData }) {
           <MonoLabel>{t.pool.players(players.length)}</MonoLabel>
           <h1 className="m-0 font-display text-[30px] font-bold">{pool.name}</h1>
         </div>
-        <IconLink to="/challenge/new" label={t.pool.invite}>
-          <UserPlusIcon size={20} />
-        </IconLink>
+        {challenge && <InviteButton code={challenge.inviteCode} name={pool.goalLabel} open={canJoin(challenge, pool)} />}
       </header>
 
       <section aria-label={t.pool.goalAria} className="flex flex-col gap-3 rounded-[28px] bg-lime p-[18px] text-on-accent">

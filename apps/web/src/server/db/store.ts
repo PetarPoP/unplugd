@@ -25,6 +25,12 @@ export interface ChallengeRow {
 export interface MemberRow {
   player_id: string
   name: string | null
+  /** Unix seconds; days that ended before it do not count against the player. */
+  joined_at: number
+}
+/** A challenge in the player's list (the switcher). */
+export interface ChallengeListRow extends ChallengeRow {
+  member_count: number
 }
 export interface ReportRow {
   player_id: string
@@ -63,18 +69,29 @@ export function getChallenge(db: Db, id: string): Promise<ChallengeRow | null> {
   return db.prepare('SELECT * FROM challenges WHERE id = ?').bind(id).first<ChallengeRow>()
 }
 
-/** The player's challenges, the one that started last first. */
-export async function challengesOf(db: Db, playerId: string): Promise<ChallengeRow[]> {
+/** The player's challenges with their crew sizes, the one that started last first. */
+export async function challengesOf(db: Db, playerId: string): Promise<ChallengeListRow[]> {
   const { results } = await db
-    .prepare('SELECT c.* FROM challenges c JOIN members m ON m.challenge_id = c.id WHERE m.player_id = ? ORDER BY c.start DESC')
+    .prepare(
+      `SELECT c.*, (SELECT count(*) FROM members all_m WHERE all_m.challenge_id = c.id) AS member_count
+       FROM challenges c JOIN members m ON m.challenge_id = c.id WHERE m.player_id = ? ORDER BY c.start DESC`,
+    )
     .bind(playerId)
-    .all<ChallengeRow>()
+    .all<ChallengeListRow>()
   return results
+}
+
+/** Everyone in `fromId` joins `toId`: the crew plays again without new invites. */
+export async function copyMembers(db: Db, fromId: string, toId: string, now: number): Promise<void> {
+  await db
+    .prepare('INSERT INTO members (challenge_id, player_id, joined_at) SELECT ?, player_id, ? FROM members WHERE challenge_id = ? ON CONFLICT DO NOTHING')
+    .bind(toId, now, fromId)
+    .run()
 }
 
 export async function membersOf(db: Db, challengeId: string): Promise<MemberRow[]> {
   const { results } = await db
-    .prepare('SELECT m.player_id, p.name FROM members m JOIN players p ON p.id = m.player_id WHERE m.challenge_id = ? ORDER BY m.joined_at')
+    .prepare('SELECT m.player_id, p.name, m.joined_at FROM members m JOIN players p ON p.id = m.player_id WHERE m.challenge_id = ? ORDER BY m.joined_at')
     .bind(challengeId)
     .all<MemberRow>()
   return results

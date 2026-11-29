@@ -13,7 +13,12 @@ import { inviteLabel, inviteUrl } from '../lib/invite'
 import { usdc as toUnits } from '../lib/solana/amount'
 import { MAX_DAYS, SECONDS_PER_DAY } from '../lib/solana/limits'
 
-export const Route = createFileRoute('/challenge/new')({ component: NewChallenge })
+export const Route = createFileRoute('/challenge/new')({
+  // "Play again with this crew" (T42): everyone from that free challenge joins the new one.
+  validateSearch: (search: Record<string, unknown>): { crewFrom?: string } =>
+    typeof search.crewFrom === 'string' ? { crewFrom: search.crewFrom } : {},
+  component: NewChallenge,
+})
 
 type Mode = 'solo' | 'team'
 
@@ -44,6 +49,7 @@ function NewChallenge() {
   const [days, setDays] = useState(14)
   const [target, setTarget] = useState(200)
   const createChallenge = useCreateChallenge()
+  const { crewFrom } = Route.useSearch()
   const wallet = useWallet()
   const [goal, setGoal] = useState('')
   const [status, setStatus] = useState<Status>(null)
@@ -71,7 +77,7 @@ function NewChallenge() {
     if (problem) return
     setStatus({ pending: true })
     try {
-      const created = await createChallenge({ ...form, goalLabel: goal.trim(), team: mode === 'team' })
+      const created = await createChallenge({ ...form, goalLabel: goal.trim(), team: mode === 'team', crewFrom })
       if (mode === 'team') setInviteCode(created.inviteCode)
       else await navigate({ to: '/home' })
     } catch (e) {

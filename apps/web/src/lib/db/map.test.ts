@@ -11,8 +11,8 @@ const game: DbGame = {
   me: ME,
   challenge: { id: 'C', creator: ME, goal_label: 'Hvar', team: 1, daily_limit_min: 5, days: 4, day_seconds: DAY, start: START, created_at: START },
   members: [
-    { player_id: ME, name: null },
-    { player_id: ANA, name: 'Ana' },
+    { player_id: ME, name: null, joined_at: START },
+    { player_id: ANA, name: 'Ana', joined_at: START + 2 * DAY + 5 },
   ],
   reports: [
     { player_id: ME, day: 0, minutes: 3 },
@@ -29,6 +29,11 @@ describe('freeHistory', () => {
 
   it('counts unreported days as lost once reporting has closed', () => {
     expect(freeHistory(game, ME, during(5))).toEqual(['won', 'lost', 'lost', 'lost'])
+  })
+
+  it('does not count the days that ended before a late joiner joined', () => {
+    // Ana joined during day 3: her unreported days 1 and 2 are not lost, day 4 is.
+    expect(freeHistory(game, ANA, during(5))).toEqual(['lost', 'future', 'lost', 'lost'])
   })
 })
 
