@@ -71,6 +71,12 @@ export const BoltIcon = ({ filled, ...p }: P & { filled?: boolean }) => (
     <path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z" />
   </Svg>
 )
+export const BookIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 6.5C10 5 7.5 4.5 3.5 4.5v14c4 0 6.5.5 8.5 2 2-1.5 4.5-2 8.5-2v-14c-4 0-6.5.5-8.5 2z" />
+    <path d="M12 6.5v14" />
+  </Svg>
+)
 export const FlameIcon = (p: P) => (
   <Svg fill="var(--color-peach)" stroke="none" {...p}>
     <path d="M12 2.5c1 3.5 5.5 5.8 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.6 1.6-4.3 2.7-5.3.3 2.1 1.4 3.2 2.6 3.2-.6-3.2 0-5.8.2-8.4z" />

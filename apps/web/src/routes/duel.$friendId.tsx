@@ -7,6 +7,7 @@ import { useI18n } from '../lib/i18n'
 import { NotFoundScreen } from '../components/StatusScreens'
 import { type Challenge, type Player, useCrew, useMyChallenge, useSendDuel } from '../lib/data'
 import { isFreePlay } from '../lib/challengeForm'
+import { GAME_SCREENS } from '../lib/games/registry'
 import type { DuelGame } from '../lib/games/types'
 
 export const Route = createFileRoute('/duel/$friendId')({
@@ -36,12 +37,14 @@ function Duel() {
 }
 
 function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?: Player; challengeId: string; blocked: DuelBlock | null }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const navigate = useNavigate()
   const send = useSendDuel()
-  // More games (Pop's wiki race) become more cards here.
-  const games: { id: DuelGame; name: string; rules: string }[] = [{ id: 'sot', name: t.duel.sotName, rules: t.duel.sotRules }]
+  const games = Object.values(GAME_SCREENS)
   const [game, setGame] = useState<DuelGame>('sot')
+  // Each game's own choices (the wiki race's language), kept while switching games.
+  const [options, setOptions] = useState(() => Object.fromEntries(games.map((g) => [g.id, g.options?.initial(locale)])))
+  const Picker = GAME_SCREENS[game].options?.Picker
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +52,7 @@ function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?:
     setBusy(true)
     setError(null)
     try {
-      await send(challengeId, friend.id, game)
+      await send(challengeId, friend.id, game, options[game])
       await navigate({ to: '/home' })
     } catch (e) {
       setError(duelErrorText(t, e))
@@ -88,9 +91,10 @@ function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?:
                   selected ? 'border-green bg-lime-soft' : 'border-transparent bg-card'
                 }`}
               >
+                <g.Icon size={22} />
                 <span className="flex flex-1 flex-col">
-                  <span className="font-display text-[22px] font-bold">{g.name}</span>
-                  <span className="text-xs text-muted">{g.rules}</span>
+                  <span className="font-display text-[22px] font-bold">{g.name(t)}</span>
+                  <span className="text-xs text-muted">{g.rules(t)}</span>
                 </span>
                 {selected && (
                   <span className="flex size-6 items-center justify-center rounded-full bg-lime text-on-accent">
@@ -101,6 +105,7 @@ function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?:
             )
           })}
         </div>
+        {Picker && <Picker value={options[game]} onChange={(value) => setOptions((all) => ({ ...all, [game]: value }))} />}
       </div>
 
       <PrimaryCta

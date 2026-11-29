@@ -1,8 +1,10 @@
 // Daily duels on Home (T44): the inbox of duels sent to me, and the lines for
 // today's and yesterday's duels. A duel is for a sticker, never for money.
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useAnswerDuel, useDuels, type Challenge, type Duel } from '../lib/data'
 import { duelLines } from '../lib/duelLines'
+import { GAME_SCREENS } from '../lib/games/registry'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
 
@@ -43,7 +45,7 @@ function lineOf(t: Messages, d: Duel): string {
   if (d.status === 'declined') return d.mine === 'sent' ? t.duel.declinedByThem(other) : t.duel.declinedByMe(other)
   if (d.status === 'expired') return t.duel.expired(other)
   if (d.status === 'pending') return t.duel.waitingFor(other)
-  if (!d.result) return t.duel.awaitingResult(other)
+  if (!d.result) return GAME_SCREENS[d.game].awaiting(t, other)
   const mySide = d.mine === 'sent' ? 'from' : 'to'
   return d.result.winner === 'draw' ? t.duel.draw(other) : d.result.winner === mySide ? t.duel.won(other) : t.duel.lost(other)
 }
@@ -52,20 +54,28 @@ function DuelLine({ duel }: { duel: Duel }) {
   const { t } = useI18n()
   const sent = duel.mine === 'sent'
   const other = sent ? duel.to : duel.from
-  const result = duel.result
-  const mine = result ? (sent ? result.from : result.to) : null
-  const theirs = result ? (sent ? result.to : result.from) : null
+  const game = GAME_SCREENS[duel.game]
+  const score = duel.result && game.score(t, duel.result, sent ? 'from' : 'to', other)
+  const play = duel.status === 'accepted' && !duel.result ? game.play : undefined
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3">
-      <StickerGlyph size={16} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[14px] font-semibold">{lineOf(t, duel)}</span>
-        {mine !== null && theirs !== null && (
-          <span className="text-xs text-muted">
-            {t.common.you} {t.duel.min(mine)} · {other.name} {t.duel.min(theirs)}
-          </span>
-        )}
+    <li className="flex flex-col gap-2.5 rounded-2xl bg-card px-3.5 py-3">
+      <span className="flex items-center gap-3">
+        <StickerGlyph size={16} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[14px] font-semibold">{lineOf(t, duel)}</span>
+          {score && <span className="text-xs text-muted">{score}</span>}
+        </span>
       </span>
+      {play && (
+        <Link
+          to={play.to}
+          params={{ duelId: duel.id }}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-lavender font-display text-lg font-extrabold text-on-accent"
+        >
+          <game.Icon size={18} />
+          {play.label(t)}
+        </Link>
+      )}
     </li>
   )
 }
@@ -93,7 +103,7 @@ function InboxCard({ duel, challengeId }: { duel: Duel; challengeId: string }) {
         <StickerGlyph size={20} onAccent />
         <span className="font-display text-[22px] leading-tight font-extrabold">{t.duel.inboxTitle(duel.from)}</span>
       </div>
-      <p className="m-0 text-[14px]">{t.duel.inboxBody}</p>
+      <p className="m-0 text-[14px]">{GAME_SCREENS[duel.game].inboxBody(t)}</p>
       {error && (
         <p role="alert" className="m-0 text-[13px] font-semibold">
           {error}

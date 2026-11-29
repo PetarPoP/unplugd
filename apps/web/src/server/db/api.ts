@@ -2,13 +2,15 @@
 // phone's session is the login. Every call checks the session itself.
 import { createServerFn } from '@tanstack/react-start'
 import { getAddressDecoder, type Address } from '@solana/kit'
-import { answerDuel, DuelError, resolveSotDuels, sendDuel } from './duels'
+import { resolveDuels, SERVER_GAMES } from '../games'
+import { answerDuel, DuelError, expiresAt, isDuelGame, runningDay, sendDuel } from './duels'
 import { checkNew, reportingClosesAt, startOf, type NewFreeChallenge } from './rules'
 import { verifySession } from './session'
 import {
   addMember,
   challengesOf,
   copyMembers,
+  deleteDuel,
   duelsOf,
   getChallenge,
   insertChallenge,
@@ -62,7 +64,7 @@ async function gameOf(challenge: ChallengeRow, me: string, withDuels = false): P
     liveOf(database, challenge.id),
     withDuels ? duelsOf(database, challenge.id) : [],
   ])
-  await resolveSotDuels(database, duels, reports, challenge, nowSec())
+  await resolveDuels(duels, { db: database, challenge, reports, now: nowSec() })
   return { me, challenge, members, reports, live, duels }
 }
 
@@ -191,14 +193,30 @@ export const saveName = createServerFn({ method: 'POST' })
     return { id, name }
   })
 
-/** Challenges a friend to a game for today; the rules refuse with an error code (src/server/db/duels.ts). */
+/**
+ * Challenges a friend to a game for today; the rules refuse with an error code
+ * (src/server/db/duels.ts). `options` are the game's own (the wiki race's language).
+ */
 export const sendDuelRequest = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => withSession<{ challengeId: string; to: string; game: string }>(input))
+  .validator((input: unknown) => withSession<{ challengeId: string; to: string; game: string; options?: unknown }>(input))
   .handler(async ({ data }) => {
     const me = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
-    if (!challenge) throw new DuelError('not-a-member')
-    await sendDuel(await db(), { id: newId(), challenge, from: me, to: String(data.to ?? ''), game: data.game, now: nowSec() })
+    if (!challenge || !(await isMember(await db(), challenge.id, me))) throw new DuelError('not-a-member')
+    if (!isDuelGame(data.game)) throw new DuelError('bad-game')
+    const now = nowSec()
+    // Before `prepare`, which may fetch from Wikipedia: a duel that cannot be sent costs nothing.
+    if (runningDay(challenge, now) === null) throw new DuelError('not-running')
+    const created = await SERVER_GAMES[data.game].prepare(data.options)
+    const duel = { id: newId(), from: me, to: String(data.to ?? '') }
+    await sendDuel(await db(), { ...duel, challenge, game: data.game, now })
+    const deadline = expiresAt(challenge, { day: runningDay(challenge, now)! })
+    try {
+      await created(await db(), { ...duel, deadline })
+    } catch (e) {
+      await deleteDuel(await db(), duel.id)
+      throw e
+    }
     return { ok: true }
   })
 

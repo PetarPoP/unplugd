@@ -3,7 +3,7 @@
 // duel is decided once both phones reported that day, or when the challenge's
 // reporting closes (a missing report then counts as the whole day).
 import { resolveSot } from '../../lib/games/sot'
-import type { DuelGame } from '../../lib/games/types'
+import { DUEL_GAMES, type DuelGame } from '../../lib/games/types'
 import { reportingClosesAt } from './rules'
 import { answerPending, getDuel, insertDuel, isMember, setDuelResult, type ChallengeRow, type Db, type DuelRow, type ReportRow } from './store'
 
@@ -16,7 +16,7 @@ export class DuelError extends Error {
   }
 }
 
-const GAMES: readonly string[] = ['sot']
+const GAMES: readonly string[] = DUEL_GAMES
 export const isDuelGame = (v: unknown): v is DuelGame => typeof v === 'string' && GAMES.includes(v)
 
 /** The 0-based day running at `now`, or null before the start and after the last day. */

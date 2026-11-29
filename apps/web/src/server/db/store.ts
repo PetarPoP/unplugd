@@ -198,3 +198,8 @@ export async function answerPending(db: Db, id: string, status: 'accepted' | 'de
 export async function setDuelResult(db: Db, id: string, result: string): Promise<void> {
   await db.prepare("UPDATE duels SET result = ? WHERE id = ? AND status = 'accepted' AND result IS NULL").bind(result, id).run()
 }
+
+/** Takes back a duel whose game could not be set up, so the pair can duel again today. */
+export async function deleteDuel(db: Db, id: string): Promise<void> {
+  await db.prepare("DELETE FROM duels WHERE id = ? AND status = 'pending'").bind(id).run()
+}

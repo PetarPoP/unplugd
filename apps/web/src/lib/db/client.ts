@@ -78,8 +78,8 @@ export async function saveMyName(name: string): Promise<{ id: string; name: stri
 }
 
 /** Challenges a friend to a duel today. Rejects with an Error whose message is a duel error code. */
-export async function sendDuel(challengeId: string, to: string, game: string): Promise<void> {
-  await sendDuelRequest({ data: { session: await sessionToken(), challengeId, to, game } })
+export async function sendDuel(challengeId: string, to: string, game: string, options?: unknown): Promise<void> {
+  await sendDuelRequest({ data: { session: await sessionToken(), challengeId, to, game, options } })
 }
 
 export async function answerDuel(challengeId: string, duelId: string, accept: boolean): Promise<void> {

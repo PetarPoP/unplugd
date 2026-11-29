@@ -197,10 +197,10 @@ export function useDuels(): Duel[] {
 }
 
 /** Sends a duel and loads the game again, so the screens show it. */
-export function useSendDuel(): (challengeId: string, to: string, game: DuelGame) => Promise<void> {
-  return async (challengeId, to, game) => {
+export function useSendDuel(): (challengeId: string, to: string, game: DuelGame, options?: unknown) => Promise<void> {
+  return async (challengeId, to, game, options) => {
     try {
-      await sendDuel(challengeId, to, game)
+      await sendDuel(challengeId, to, game, options)
     } finally {
       await refreshResources('game:', 'challenges:')
     }
