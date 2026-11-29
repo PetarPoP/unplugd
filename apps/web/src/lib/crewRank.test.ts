@@ -5,7 +5,7 @@ import type { Player } from './data'
 const NOW = 1_700_000_000
 const player = (id: string, leftTodayMin: number | null, liveAt: number | null, isMe = false): Player => ({
   id, name: id, accusative: id, initial: id, tone: 'lime', leftTodayMin, liveAt, isMe,
-  daysOver: 0, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays: 0, stickers: 0, canDuel: false,
+  daysOver: 0, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays: 0, canDuel: false,
 })
 
 describe('isStale', () => {

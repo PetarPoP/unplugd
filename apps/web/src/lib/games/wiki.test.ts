@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyClick, clickProblem, decideRace, newRunner, normalizeTitle, SETTLE_SLACK_S, type Race, type Runner } from './wiki'
+import { applyClick, clickProblem, deadlineAtStart, decideRace, newRunner, normalizeTitle, SETTLE_SLACK_S, type Race, type Runner } from './wiki'
 
-const race: Race = { lang: 'en', start: 'Hvar', target: 'Nikola Tesla', startAt: 1000, deadline: 5000 }
+const race: Race = { lang: 'en', start: 'Hvar', target: 'Nikola Tesla', startAt: 1000, deadline: 5000, lengthS: null }
 const links = new Set(['Adriatic Sea', 'Croatia', 'Split, Croatia'])
 
 /** A runner who followed `path` (start first) and reached the target at `finishedAt`. */
@@ -38,6 +38,15 @@ describe('clickProblem', () => {
     expect(clickProblem(race, start, { from: 'Hvar', link: 'Croatia' }, links, 5000)).toBe('over')
     const done = runner(['Hvar', 'Nikola Tesla'], 1500)
     expect(clickProblem(race, done, { from: 'Nikola Tesla', link: 'Croatia' }, links, 1600)).toBe('finished')
+  })
+})
+
+describe('deadlineAtStart', () => {
+  it('ends the race its length after the start, never past the end of the day', () => {
+    expect(deadlineAtStart({ deadline: 5000, lengthS: 300 }, 1000)).toBe(1300)
+    expect(deadlineAtStart({ deadline: 5000, lengthS: 600 }, 4800)).toBe(5000)
+    // A race sent before it had a length runs to the end of the day.
+    expect(deadlineAtStart({ deadline: 5000, lengthS: null }, 1000)).toBe(5000)
   })
 })
 

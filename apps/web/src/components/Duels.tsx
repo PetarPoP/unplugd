@@ -1,5 +1,5 @@
 // Daily duels on Home (T44): the inbox of duels sent to me, and the lines for
-// today's and yesterday's duels. A duel is for a sticker, never for money.
+// today's and yesterday's duels.
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useAnswerDuel, useDuels, type Challenge, type Duel } from '../lib/data'
@@ -7,30 +7,6 @@ import { duelLines } from '../lib/duelLines'
 import { GAME_SCREENS } from '../lib/games/registry'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
-
-/** A sticker drawn with CSS: a tilted rounded square with a lighter corner fold. */
-export function StickerGlyph({ size = 14, onAccent = false }: { size?: number; onAccent?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`relative inline-block shrink-0 rotate-[-8deg] overflow-hidden rounded-[3px] ${onAccent ? 'bg-on-accent' : 'bg-lavender'}`}
-      style={{ width: size, height: size * 1.2 }}
-    >
-      <span className={`absolute right-0 bottom-0 size-1/2 rounded-tl-[3px] ${onAccent ? 'bg-lavender/60' : 'bg-on-accent/25'}`} />
-    </span>
-  )
-}
-
-/** The sticker count next to a name: duels won minus duels lost. */
-export function StickerCount({ count }: { count: number }) {
-  const { t } = useI18n()
-  return (
-    <span role="img" aria-label={t.duel.stickers(count)} className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-muted">
-      <StickerGlyph size={9} />
-      {count}
-    </span>
-  )
-}
 
 /** The page shows the server's error code in the player's language. */
 export function duelErrorText(t: Messages, error: unknown): string {
@@ -60,7 +36,9 @@ function DuelLine({ duel }: { duel: Duel }) {
   return (
     <li className="flex flex-col gap-2.5 rounded-2xl bg-card px-3.5 py-3">
       <span className="flex items-center gap-3">
-        <StickerGlyph size={16} />
+        <span className="shrink-0 text-violet">
+          <game.Icon size={16} />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[14px] font-semibold">{lineOf(t, duel)}</span>
           {score && <span className="text-xs text-muted">{score}</span>}
@@ -82,6 +60,7 @@ function DuelLine({ duel }: { duel: Duel }) {
 
 function InboxCard({ duel, challengeId }: { duel: Duel; challengeId: string }) {
   const { t } = useI18n()
+  const game = GAME_SCREENS[duel.game]
   const answer = useAnswerDuel()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -100,10 +79,10 @@ function InboxCard({ duel, challengeId }: { duel: Duel; challengeId: string }) {
   return (
     <li className="flex flex-col gap-3 rounded-3xl bg-lavender p-4 text-on-accent">
       <div className="flex items-center gap-2.5">
-        <StickerGlyph size={20} onAccent />
+        <game.Icon size={20} />
         <span className="font-display text-[22px] leading-tight font-extrabold">{t.duel.inboxTitle(duel.from)}</span>
       </div>
-      <p className="m-0 text-[14px]">{GAME_SCREENS[duel.game].inboxBody(t)}</p>
+      <p className="m-0 text-[14px]">{game.inboxBody(t)}</p>
       {error && (
         <p role="alert" className="m-0 text-[13px] font-semibold">
           {error}

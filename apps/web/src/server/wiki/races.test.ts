@@ -9,7 +9,10 @@ import { WikiError, type Article } from './wikipedia'
 
 const MIGRATIONS = join(__dirname, '../../../migrations')
 const T0 = 1_800_000_000
+/** The end of the duel's day. */
 const DEADLINE = T0 + 3600
+/** The race in `setup` lasts 10 minutes once it starts. */
+const LENGTH_S = 600
 const [A, B, C] = ['A', 'B', 'C']
 
 /** The real schema in an in-memory SQLite, behind the same small interface as D1. */
@@ -56,7 +59,7 @@ async function setup(status: 'pending' | 'accepted' = 'accepted') {
     .prepare('INSERT INTO duels (id, challenge_id, day, from_player, to_player, pair_key, game, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind('D', 'X', 0, A, B, 'A:B', 'wiki', status, T0)
     .run()
-  await createRace(db, { id: 'D', from: A, to: B, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Nikola Tesla' })
+  await createRace(db, { id: 'D', from: A, to: B, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Nikola Tesla', lengthS: LENGTH_S })
   const at = (now: number): RaceContext => ({ db, load, now, clock: () => now })
   return { db, at }
 }
@@ -73,17 +76,22 @@ const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: Error) => e.message
 
 describe('planRace', () => {
   it('takes en or hr only, and stores the titles as Wikipedia has them', async () => {
-    expect(await code(planRace(load, { lang: 'de' }))).toBe('bad-lang')
+    expect(await code(planRace(load, { lang: 'de', minutes: 5 }))).toBe('bad-lang')
     // The first pair is Hvar → Nikola Tesla; a renamed article keeps its new title.
     const renamed: Loader = async (lang, title) => ({ ...(await load(lang, title)), title: `${title} (moved)` })
-    expect(await planRace(renamed, { lang: 'en' }, () => 0)).toEqual({ lang: 'en', start: 'Hvar (moved)', target: 'Nikola Tesla (moved)' })
+    expect(await planRace(renamed, { lang: 'en', minutes: 5 }, () => 0)).toEqual({ lang: 'en', start: 'Hvar (moved)', target: 'Nikola Tesla (moved)', lengthS: 300 })
+  })
+
+  it('takes only the offered lengths, up to 10 minutes', async () => {
+    for (const minutes of [undefined, 0, 4, 11, 60, '5']) expect(await code(planRace(load, { lang: 'en', minutes }))).toBe('bad-length')
+    expect((await planRace(load, { lang: 'en', minutes: 10 }, () => 0)).lengthS).toBe(600)
   })
 
   it('refuses the duel when Wikipedia cannot be reached', async () => {
     const down: Loader = async () => {
       throw new WikiError('unavailable')
     }
-    expect(await code(planRace(down, { lang: 'hr' }))).toBe('wiki-unavailable')
+    expect(await code(planRace(down, { lang: 'hr', minutes: 3 }))).toBe('wiki-unavailable')
   })
 })
 
@@ -91,7 +99,7 @@ describe('createRace', () => {
   it('stores nothing when one of its rows cannot be written', async () => {
     const { db } = await setup()
     // The second runner row clashes with the first, after the race row is written.
-    expect(await code(createRace(db, { id: 'E', from: A, to: A, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Moon' }))).not.toBe('ok')
+    expect(await code(createRace(db, { id: 'E', from: A, to: A, deadline: DEADLINE }, { lang: 'en', start: 'Hvar', target: 'Moon', lengthS: LENGTH_S }))).not.toBe('ok')
     expect(await db.prepare("SELECT count(*) AS n FROM wiki_races WHERE duel_id = 'E'").first()).toEqual({ n: 0 })
     expect(await db.prepare("SELECT count(*) AS n FROM wiki_runners WHERE duel_id = 'E'").first()).toEqual({ n: 0 })
   })
@@ -105,6 +113,23 @@ describe('start', () => {
     await markReady(at(T0 + 2), 'D', B)
     await markReady(at(T0 + 3), 'D', A)
     expect((await raceOf(db, 'D', B)).race.startAt).toBe(T0 + 2 + 5)
+  })
+
+  it('runs for its length from the start, then takes no more clicks and decides', async () => {
+    const { db, at } = await started()
+    expect((await raceOf(db, 'D', A)).race.deadline).toBe(START + LENGTH_S)
+    await followLink(at(START + 1), 'D', A, { from: 'Hvar', link: 'Croatia' })
+    expect(await code(followLink(at(START + LENGTH_S), 'D', A, { from: 'Croatia', link: 'Nikola Tesla' }))).toBe('over')
+    const { duel } = await raceOf(db, 'D', A)
+    await resolveWikiDuels(db, [duel], START + LENGTH_S + SETTLE_SLACK_S)
+    expect(JSON.parse(duel.result!)).toMatchObject({ winner: 'draw' })
+  })
+
+  it("never runs past the end of the duel's day", async () => {
+    const { db, at } = await setup()
+    await markReady(at(DEADLINE - 60), 'D', A)
+    await markReady(at(DEADLINE - 60), 'D', B)
+    expect((await raceOf(db, 'D', A)).race.deadline).toBe(DEADLINE)
   })
 
   it('shows no article before the start', async () => {

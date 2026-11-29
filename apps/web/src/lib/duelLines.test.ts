@@ -4,7 +4,7 @@ import { duelLines } from './duelLines'
 
 const player = (id: string): Player => ({
   id, name: id, accusative: id, initial: id, tone: 'lime', leftTodayMin: null,
-  daysOver: 0, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays: 0, stickers: 0, canDuel: false,
+  daysOver: 0, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays: 0, canDuel: false,
 })
 const duel = (id: string, day: number, over: Partial<Duel> = {}): Duel => ({
   id, game: 'sot', day, from: player('a'), to: player('b'), status: 'accepted', result: null, mine: 'sent', ...over,

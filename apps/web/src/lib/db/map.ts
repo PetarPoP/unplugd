@@ -43,20 +43,6 @@ export function liveToday(game: DbGame, playerId: string, nowSec: number): DbGam
   return game.live.find((l) => l.player_id === playerId && l.day === today) ?? null
 }
 
-/** Duels won minus duels lost, per player: the winner takes the loser's sticker; a draw moves none. */
-export function stickerCounts(duels: DuelRow[]): Map<string, number> {
-  const counts = new Map<string, number>()
-  const add = (id: string, by: number) => counts.set(id, (counts.get(id) ?? 0) + by)
-  for (const row of duels) {
-    const result = parseResult(row)
-    if (!result || result.winner === 'draw') continue
-    const [winner, loser] = result.winner === 'from' ? [row.from_player, row.to_player] : [row.to_player, row.from_player]
-    add(winner, 1)
-    add(loser, -1)
-  }
-  return counts
-}
-
 function parseResult(row: DuelRow): GameResult | null {
   if (row.status !== 'accepted' || row.result === null) return null
   try {
@@ -98,7 +84,7 @@ export function toDuels(game: DbGame, crew: Player[], nowSec: number): Duel[] {
   })
 }
 
-function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: number, stickers: Map<string, number>): Player {
+function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: number): Player {
   const id = member.player_id
   const name = member.name ?? shortAddress(id)
   const live = liveToday(game, id, nowSec)
@@ -118,7 +104,6 @@ function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: numbe
     getsBack: 0n,
     unreportedDays: 0,
     paidToPool: 0n,
-    stickers: stickers.get(id) ?? 0,
     canDuel: canDuelWith(game, id, nowSec),
   }
 }
@@ -153,8 +138,7 @@ export function toFreeGame(game: DbGame, nowSec: number): FreeGame {
   }
   const pool: Pool = { address: '', name: c.goal_label, goalLabel: c.goal_label, collected: 0n, goal: 0n, paidOut: 0n, members: [] }
   const minutes = new Map(game.reports.filter((r) => r.player_id === game.me).map((r) => [r.day, r.minutes]))
-  const stickers = stickerCounts(game.duels)
-  const crew = game.members.map((m) => toPlayer(game, m, nowSec, stickers))
+  const crew = game.members.map((m) => toPlayer(game, m, nowSec))
   return { challenge, pool, crew, duels: toDuels(game, crew, nowSec), minutes }
 }
 
@@ -166,6 +150,6 @@ export function toFreeInvite(game: DbGame, nowSec: number): Invite {
     dailyLimitMin: c.daily_limit_min,
     stake: 0n,
     days: c.days,
-    members: game.members.map((m) => toPlayer(game, m, nowSec, new Map())),
+    members: game.members.map((m) => toPlayer(game, m, nowSec)),
   }
 }

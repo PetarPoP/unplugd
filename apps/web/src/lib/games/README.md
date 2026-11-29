@@ -1,7 +1,8 @@
 # 1v1 duel games
 
 A duel (T44) is the same for every game: one per pair per challenge day,
-sent from `/duel/$friendId`, accepted or declined on Home, for a sticker.
+sent from `/duel/$friendId`, accepted or declined on Home. Money for duels
+in staked challenges is T51.
 Duels are only for free play inside a challenge's crew; a game here is never
 offered when someone starts a challenge (`/challenge/new`).
 

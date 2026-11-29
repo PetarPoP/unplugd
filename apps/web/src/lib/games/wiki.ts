@@ -10,6 +10,12 @@ export const isWikiLang = (v: unknown): v is WikiLang => typeof v === 'string' &
 /** Seconds between both players being ready and the race starting, so both screens count down together. */
 export const COUNTDOWN_S = 5
 
+/** How long the sender can make a race, in minutes. A race longer than 10 minutes is not a race any more. */
+export const WIKI_LENGTHS_MIN = [3, 5, 10] as const
+export type WikiLengthMin = (typeof WIKI_LENGTHS_MIN)[number]
+export const DEFAULT_WIKI_LENGTH_MIN: WikiLengthMin = 5
+export const isWikiLength = (v: unknown): v is WikiLengthMin => (WIKI_LENGTHS_MIN as readonly unknown[]).includes(v)
+
 /**
  * A title as Wikipedia compares it: underscores are spaces, no #section, and
  * the first letter is upper case (en and hr ignore its case).
@@ -66,9 +72,18 @@ export interface Race {
   target: string
   /** Unix seconds the race starts; null until both players are ready. */
   startAt: number | null
-  /** Unix seconds after which nobody can click any more (the end of the duel's day). */
+  /**
+   * Unix seconds after which nobody can click any more: the end of the duel's
+   * day until the start, then the start plus `lengthS` (never past the day).
+   */
   deadline: number
+  /** How long the race runs once it starts; null for a race that runs to the end of the day (before T53). */
+  lengthS: number | null
 }
+
+/** The deadline once the race starts at `startAt`. */
+export const deadlineAtStart = (race: Pick<Race, 'deadline' | 'lengthS'>, startAt: number) =>
+  race.lengthS === null ? race.deadline : Math.min(race.deadline, startAt + race.lengthS)
 
 export interface Runner {
   /** Articles visited, start first. */

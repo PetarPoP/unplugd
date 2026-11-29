@@ -8,7 +8,7 @@ import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import type { Locale } from '../prefs'
 import type { DuelGame, GameResult, Side, WikiLang } from './types'
-import { clicksOf, isWikiLang, WIKI_LANGS } from './wiki'
+import { clicksOf, DEFAULT_WIKI_LENGTH_MIN, isWikiLang, WIKI_LANGS, WIKI_LENGTHS_MIN, type WikiLengthMin } from './wiki'
 
 type Named = { name: string }
 
@@ -47,28 +47,42 @@ const sot: GameScreens = {
   score: (t, r, mine, p) => (r.game === 'sot' ? `${t.common.you} ${t.duel.min(r[mine])} · ${p.name} ${t.duel.min(r[other(mine)])}` : null),
 }
 
-function WikiLangPicker({ value, onChange }: OptionsProps) {
-  const { t } = useI18n()
-  const { lang } = value as { lang: WikiLang }
-  const pick = (next: WikiLang) => onChange({ lang: next })
+interface WikiOptions {
+  lang: WikiLang
+  minutes: WikiLengthMin
+}
+
+/** A row of choices with a sliding thumb, as elsewhere on the duel screen. */
+function Choice<T extends string | number>({ label, values, value, text, onPick }: { label: string; values: readonly T[]; value: T; text: (v: T) => string; onPick: (v: T) => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <MonoLabel>{t.wiki.language}</MonoLabel>
-      <div role="group" aria-label={t.wiki.language} className="relative grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
-        <SlideThumb count={2} index={WIKI_LANGS.indexOf(lang)} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />
-        {WIKI_LANGS.map((l) => (
+      <MonoLabel>{label}</MonoLabel>
+      <div role="group" aria-label={label} className={`relative grid gap-1.5 rounded-[22px] bg-card p-1.5 ${values.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <SlideThumb count={values.length} index={values.indexOf(value)} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />
+        {values.map((v) => (
           <button
-            key={l}
+            key={v}
             type="button"
-            aria-pressed={lang === l}
-            onClick={() => pick(l)}
-            className={`relative min-h-[52px] rounded-[17px] font-display text-xl font-bold ${lang === l ? 'text-on-accent' : 'text-muted'}`}
+            aria-pressed={value === v}
+            onClick={() => onPick(v)}
+            className={`relative min-h-[52px] rounded-[17px] font-display text-xl font-bold ${value === v ? 'text-on-accent' : 'text-muted'}`}
           >
-            {t.wiki.languages[l]}
+            {text(v)}
           </button>
         ))}
       </div>
     </div>
+  )
+}
+
+function WikiOptionsPicker({ value, onChange }: OptionsProps) {
+  const { t } = useI18n()
+  const options = value as WikiOptions
+  return (
+    <>
+      <Choice label={t.wiki.language} values={WIKI_LANGS} value={options.lang} text={(l) => t.wiki.languages[l]} onPick={(lang) => onChange({ ...options, lang })} />
+      <Choice label={t.wiki.length} values={WIKI_LENGTHS_MIN} value={options.minutes} text={(m) => t.wiki.minutes(m)} onPick={(minutes) => onChange({ ...options, minutes })} />
+    </>
   )
 }
 
@@ -83,7 +97,10 @@ const wiki: GameScreens = {
   inboxBody: (t) => t.wiki.inboxBody,
   awaiting: (t, p) => t.wiki.awaiting(p),
   score: (t, r, mine, p) => (r.game === 'wiki' ? t.wiki.score(wikiScore(t, r[mine]), p.name, wikiScore(t, r[other(mine)])) : null),
-  options: { initial: (locale) => ({ lang: isWikiLang(locale) ? locale : 'en' }), Picker: WikiLangPicker },
+  options: {
+    initial: (locale): WikiOptions => ({ lang: isWikiLang(locale) ? locale : 'en', minutes: DEFAULT_WIKI_LENGTH_MIN }),
+    Picker: WikiOptionsPicker,
+  },
   play: { to: '/race/$duelId', label: (t) => t.wiki.play },
 }
 
