@@ -12,6 +12,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -25,38 +27,49 @@ import java.util.concurrent.TimeUnit
  * as the phone is online again.
  */
 class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-  override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+  // One run at a time: the periodic, "now" and day-end jobs have different names, so WorkManager
+  // can start them together, and parallel runs sent the same days twice.
+  override suspend fun doWork(): Result = runLock.withLock { report() }
+
+  private suspend fun report(): Result = withContext(Dispatchers.IO) {
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
     // Without a wallet link the phone reports for itself, which only free challenges (T38) accept; see the loop.
     val (wallet, linkSignature) = store.link ?: (store.deviceKey.address to "")
     if (!usage.hasAccess()) return@withContext Result.success()
-    if (System.currentTimeMillis() < store.retryAt) {
-      // Keep the chain going: the oracle asked for a retry at retryAt, not an hour later.
-      runAt(applicationContext, store.retryAt)
-      return@withContext Result.success()
-    }
 
-    val reporter = Reporter(store, usage, wallet, linkSignature)
-    var nextEnd: Long? = null
-    for (challenge in store.challenges) {
-      val schedule = ChainReader.challengeSchedule(challenge.address) ?: continue
-      val now = System.currentTimeMillis()
-      if (isOver(schedule, now)) {
-        store.untrack(challenge.address)
-        continue
+    val active = activeChallenges(store, usage)
+    // The oracle asked for a retry at retryAt; the run scheduled below comes back then.
+    if (System.currentTimeMillis() >= store.retryAt) {
+      val reporter = Reporter(store, usage, wallet, linkSignature)
+      for ((challenge, schedule) in reportQueue(active, store.link != null)) {
+        if (!reporter.report(challenge, schedule)) break
       }
-      nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
-      if (schedule.free) sendLive(store.deviceKey, usage, challenge.address, schedule, now)
-      // An on-chain challenge needs the wallet link (its participant is the wallet): keep its days until linked.
-      if (!schedule.free && store.link == null) continue
-      if (!reporter.report(challenge, schedule)) break
     }
     // The next day end, or the oracle's retry time if that comes first (e.g. a 503 after the last day).
-    val retry = store.retryAt.takeIf { it > System.currentTimeMillis() }
+    val now = System.currentTimeMillis()
+    val nextEnd = active.mapNotNull { (_, schedule) -> nextDayEnd(schedule, now) }.minOrNull()
+    val retry = store.retryAt.takeIf { it > now }
     listOfNotNull(nextEnd, retry).minOrNull()?.let { runAt(applicationContext, it) }
     Result.success()
   }
+
+  /**
+   * The tracked challenges that still run, with their schedules; drops the finished ones.
+   * Sends each free one's live minutes on the way: before any day report and even while the
+   * oracle asks for a retry, so an on-chain day it keeps refusing cannot hide them from the crew.
+   */
+  private fun activeChallenges(store: Store, usage: UsageSource): List<Pair<TrackedChallenge, ChallengeSchedule>> =
+    store.challenges.mapNotNull { challenge ->
+      val schedule = ChainReader.challengeSchedule(challenge.address) ?: return@mapNotNull null
+      val now = System.currentTimeMillis()
+      if (isOver(schedule, now)) {
+        store.untrack(challenge.address)
+        return@mapNotNull null
+      }
+      if (schedule.free) sendLive(store.deviceKey, usage, challenge.address, schedule, now)
+      challenge to schedule
+    }
 
   private inner class Reporter(
     private val store: Store,
@@ -131,6 +144,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
   }
 
   companion object {
+    private val runLock = Mutex()
     private const val TAG = "unplugd"
     private const val NAME = "report-days"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

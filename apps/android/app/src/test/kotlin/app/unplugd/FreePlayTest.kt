@@ -39,4 +39,12 @@ class FreePlayTest {
       parseFreeSchedule("""{"start":1800000000,"days":3,"daySeconds":600,"settled":false}"""),
     )
   }
+
+  @Test
+  fun `free challenges report before on-chain ones, which wait for the wallet link`() {
+    val chain = TrackedChallenge("C") to ChallengeSchedule(start = 0, days = 3)
+    val free = TrackedChallenge("F") to ChallengeSchedule(start = 0, days = 3, free = true)
+    assertEquals(listOf("F", "C"), reportQueue(listOf(chain, free), linked = true).map { it.first.address })
+    assertEquals(listOf("F"), reportQueue(listOf(chain, free), linked = false).map { it.first.address })
+  }
 }
