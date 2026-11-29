@@ -28,7 +28,6 @@ import { decodeChallenge, type Challenge } from '../../generated'
 import { PROGRAM_ADDRESS, RPC_URL } from '../../lib/solana/config'
 
 export type Rpc = ReturnType<typeof createSolanaRpc>
-export type ChainChallenge = Challenge
 
 /** Below the phone's 30 s read timeout, so it gets an answer instead of a timeout. */
 const CONFIRM_TIMEOUT_MS = 20_000
@@ -78,7 +77,7 @@ export async function programAccount(rpc: Rpc, account: Address) {
 }
 
 /** The challenge at `account`, or null if there is none (or it is not ours). */
-export async function readChallenge(rpc: Rpc, account: Address): Promise<ChainChallenge | null> {
+export async function readChallenge(rpc: Rpc, account: Address): Promise<Challenge | null> {
   const encoded = await programAccount(rpc, account)
   return encoded ? decodeChallenge(encoded).data : null
 }

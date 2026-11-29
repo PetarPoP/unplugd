@@ -1,11 +1,11 @@
 // A day report of a staked (on-chain) challenge (T45): checked against the
 // challenge on-chain, then stored. It reaches the chain once, after the last
 // day, through `report_days` (final.ts).
-import { ChallengeState, findParticipantPda } from '../../generated'
+import { ChallengeState, findParticipantPda, type Challenge } from '../../generated'
 import { PROGRAM_ADDRESS } from '../../lib/solana/config'
 import { insertChainReport } from '../db/chainReports'
 import type { Db } from '../db/store'
-import { newRpc, programAccount, readChallenge, type ChainChallenge, type Rpc } from './chain'
+import { newRpc, programAccount, readChallenge, type Rpc } from './chain'
 import { lastDayEnd } from './final'
 import type { DayReport } from './report'
 
@@ -22,7 +22,7 @@ export interface StakedDeps {
 }
 
 /** The challenge, if the wallet joined it; otherwise why the report is rejected. */
-async function challengeOf(rpc: Rpc, report: DayReport): Promise<ChainChallenge | StakedResult> {
+async function challengeOf(rpc: Rpc, report: DayReport): Promise<Challenge | StakedResult> {
   const challenge = await readChallenge(rpc, report.challenge)
   if (!challenge) return { ok: false, reason: 'rejected', error: 'unknown-challenge' }
   const [participant] = await findParticipantPda({ challenge: report.challenge, user: report.user }, { programAddress: PROGRAM_ADDRESS })
@@ -32,7 +32,7 @@ async function challengeOf(rpc: Rpc, report: DayReport): Promise<ChainChallenge 
 
 /** Checks and stores one day of a staked challenge. The first report of a day wins. */
 export async function storeStakedReport(db: Db, report: DayReport, deps: StakedDeps = {}): Promise<StakedResult> {
-  let found: ChainChallenge | StakedResult
+  let found: Challenge | StakedResult
   try {
     found = await challengeOf(deps.rpc ?? newRpc(), report)
   } catch (error) {

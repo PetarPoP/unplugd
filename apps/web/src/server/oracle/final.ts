@@ -3,7 +3,7 @@
 // puts them on-chain in one transaction with one transfer. Days the phone
 // never sent stay unreported, so the program counts them as over the limit.
 import { type Address, type KeyPairSigner } from '@solana/kit'
-import { ChallengeState, decodePool, findParticipantPda, getReportDaysInstructionAsync } from '../../generated'
+import { ChallengeState, decodePool, findParticipantPda, getReportDaysInstructionAsync, type Challenge } from '../../generated'
 import { PROGRAM_ADDRESS } from '../../lib/solana/config'
 import { findParticipantsOfChallenge } from '../../lib/solana/program'
 import { chainReportsOf } from '../db/chainReports'
@@ -16,7 +16,6 @@ import {
   programErrorName,
   readChallenge,
   sendAndConfirm,
-  type ChainChallenge,
   type Rpc,
 } from './chain'
 
@@ -46,7 +45,7 @@ export interface FinalDeps {
 const FINAL = new Set(['ChallengeSettled', 'NotOracle', 'not-a-participant', 'TooManyDays'])
 
 /** Unix seconds when the last day of the challenge ends. */
-export const lastDayEnd = (c: Pick<ChainChallenge, 'start' | 'days' | 'daySeconds'>): bigint =>
+export const lastDayEnd = (c: Pick<Challenge,'start' | 'days' | 'daySeconds'>): bigint =>
   c.start + BigInt(c.days) * BigInt(c.daySeconds)
 
 /** One entry per day; days without a report are `NO_REPORT`. */
@@ -64,7 +63,7 @@ function failure(error: unknown): FinalResult {
 }
 
 /** Why the oracle cannot report this challenge now, or null. */
-function checkChallenge(challenge: ChainChallenge, signer: KeyPairSigner, deps: FinalDeps): FinalResult | null {
+function checkChallenge(challenge: Challenge, signer: KeyPairSigner, deps: FinalDeps): FinalResult | null {
   if (challenge.state !== ChallengeState.Active) return { ok: true, skipped: 'ChallengeSettled' }
   if (challenge.oracle !== signer.address) {
     // Our key is not the oracle challenges are created with: our fault, so keep the reports.
