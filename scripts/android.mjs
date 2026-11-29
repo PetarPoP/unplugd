@@ -7,6 +7,10 @@
 //   pnpm android --local [port]  your own `pnpm dev` (default 3000), through
 //                                `adb reverse`, so keep the cable plugged in
 //   pnpm android --no-build      install the last build again
+//   pnpm android --apk <file>    install another build, e.g. a PR's
+//   pnpm android --watch         keep running: every phone plugged in later
+//                                gets the app, and a phone that comes back gets
+//                                its --local tunnel again (replugging drops it)
 //
 // Needs JDK 17 (JAVA_HOME) and the Android SDK (ANDROID_HOME, with adb in
 // platform-tools). Setup: apps/android/README.md.
@@ -21,6 +25,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const androidDir = join(root, 'apps', 'android')
 const apk = join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
 const windows = process.platform === 'win32'
+const USAGE = 'pnpm android [--site <url> | --local [port]] [--no-build | --apk <file>] [--watch]'
 
 function fail(message) {
   console.error(`\n✗ ${message}`)
@@ -39,7 +44,7 @@ function output(command, args) {
 }
 
 function parseArgs(argv) {
-  const options = { site: DEFAULT_SITE, localPort: null, build: true }
+  const options = { site: DEFAULT_SITE, localPort: null, build: true, watch: false, apk }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--site') options.site = argv[++i] ?? fail('--site needs a URL')
@@ -47,7 +52,12 @@ function parseArgs(argv) {
       const next = argv[i + 1]
       options.localPort = next && /^\d+$/.test(next) ? argv[++i] : '3000'
     } else if (arg === '--no-build') options.build = false
-    else fail(`Unknown option ${arg}. Usage: pnpm android [--site <url> | --local [port]] [--no-build]`)
+    else if (arg === '--watch') options.watch = true
+    else if (arg === '--apk') {
+      // Another build, e.g. a PR's from its worktree; it is installed as is.
+      options.apk = argv[++i] ?? fail('--apk needs a path')
+      options.build = false
+    } else fail(`Unknown option ${arg}. Usage: ${USAGE}`)
   }
   if (options.localPort) options.site = `http://localhost:${options.localPort}`
   return options
@@ -61,36 +71,88 @@ function findAdb() {
   fail('adb not found. Set ANDROID_HOME to your Android SDK (apps/android/README.md).')
 }
 
-function phones(adb) {
+/** Connected phones by state: `device` (ready) or `unauthorized` (prompt not accepted yet). */
+function devices(adb) {
   const lines = (output(adb, ['devices']) ?? '').split('\n').slice(1)
-  const devices = lines.map((l) => l.trim().split(/\s+/)).filter(([serial]) => serial)
-  const unauthorized = devices.filter(([, state]) => state === 'unauthorized')
-  if (unauthorized.length) console.log('! A phone is waiting: accept "Allow USB debugging" on it, then run this again.')
-  const ready = devices.filter(([, state]) => state === 'device').map(([serial]) => serial)
-  if (ready.length === 0) fail('No phone found. Plug it in over USB with USB debugging on (Developer options).')
-  return ready
+  return lines.map((l) => l.trim().split(/\s+/)).filter(([serial]) => serial)
 }
 
-const options = parseArgs(process.argv.slice(2))
-const adb = findAdb()
-const serials = phones(adb)
+function model(adb, serial) {
+  return (output(adb, ['-s', serial, 'shell', 'getprop', 'ro.product.model']) ?? '').trim() || serial
+}
 
-if (options.build) {
-  if (!process.env.JAVA_HOME) fail('JAVA_HOME is not set. Install JDK 17 and point JAVA_HOME at it.')
+/** The phone's localhost:<port> becomes this computer's, over the cable. Lost when the cable is. */
+function tunnel(adb, serial, port) {
+  return spawnSync(adb, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`], { shell: windows }).status === 0
+}
+
+/** Install, tunnel and open on one phone; false (with a message) instead of exiting, for --watch. */
+function setUp(adb, serial, options) {
+  const name = model(adb, serial)
+  console.log(`→ ${name} (${serial}): installing`)
+  const install = spawnSync(adb, ['-s', serial, 'install', '-r', options.apk], { stdio: 'inherit', shell: windows })
+  if (install.status !== 0) {
+    console.log(`✗ ${name}: install failed`)
+    return false
+  }
+  if (options.localPort && !tunnel(adb, serial, options.localPort)) console.log(`✗ ${name}: could not set the tunnel`)
+  spawnSync(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${PACKAGE}/.MainActivity`], { shell: windows })
+  console.log(`✓ ${name}: unplugd is open on ${options.site}`)
+  return true
+}
+
+function build(options) {
+  if (!process.env.JAVA_HOME && !output('java', ['-version'])) fail('No JDK: install JDK 17 and set JAVA_HOME.')
   console.log(`→ Building the app for ${options.site}`)
   const gradlew = windows ? 'gradlew.bat' : './gradlew'
   run(gradlew, ['--quiet', 'assembleDebug', `-Punplugd.siteUrl=${options.site}`], { cwd: androidDir })
 }
-if (!existsSync(apk)) fail(`No APK at ${apk}. Run without --no-build first.`)
 
-for (const serial of serials) {
-  console.log(`→ Installing on ${serial}`)
-  run(adb, ['-s', serial, 'install', '-r', apk])
-  if (options.localPort) {
-    // The phone's localhost:<port> becomes this computer's, over the cable.
-    run(adb, ['-s', serial, 'reverse', `tcp:${options.localPort}`, `tcp:${options.localPort}`])
-  }
-  run(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${PACKAGE}/.MainActivity`])
+function installOnce(adb, options) {
+  const all = devices(adb)
+  if (all.some(([, state]) => state === 'unauthorized')) console.log('! A phone is waiting: accept "Allow USB debugging" on it.')
+  const ready = all.filter(([, state]) => state === 'device').map(([serial]) => serial)
+  if (ready.length === 0) fail('No phone found. Plug it in over USB with USB debugging on, or use --watch.')
+  const ok = ready.filter((serial) => setUp(adb, serial, options)).length
+  if (ok < ready.length) process.exitCode = 1
+  if (options.localPort) console.log(`  Keep the cable in: the phone reaches your pnpm dev on port ${options.localPort} through it.`)
 }
-console.log(`\n✓ unplugd is on ${serials.length} phone(s), opening ${options.site}`)
-if (options.localPort) console.log(`  Keep the cable in: the phone reaches your pnpm dev on port ${options.localPort} through it.`)
+
+/**
+ * Keeps going: a new phone gets the app, a phone that comes back gets its
+ * tunnel again (replugging drops it), so testers can swap phones freely.
+ */
+function watch(adb, options) {
+  const installed = new Set()
+  let online = new Set()
+  const warned = new Set()
+  console.log('Watching USB. Plug phones in and out; Ctrl+C to stop.')
+  const tick = () => {
+    const now = new Set()
+    for (const [serial, state] of devices(adb)) {
+      if (state === 'unauthorized' && !warned.has(serial)) {
+        console.log(`! ${serial}: accept "Allow USB debugging" on the phone`)
+        warned.add(serial)
+      }
+      if (state !== 'device') continue
+      now.add(serial)
+      if (online.has(serial)) continue
+      if (!installed.has(serial)) {
+        if (setUp(adb, serial, options)) installed.add(serial)
+      } else if (options.localPort) {
+        console.log(`↻ ${model(adb, serial)}: back, tunnel ${tunnel(adb, serial, options.localPort) ? 'restored' : 'FAILED'}`)
+      }
+    }
+    for (const serial of online) if (!now.has(serial)) console.log(`· ${serial} unplugged`)
+    online = now
+  }
+  tick()
+  setInterval(tick, 2000)
+}
+
+const options = parseArgs(process.argv.slice(2))
+const adb = findAdb()
+if (options.build) build(options)
+if (!existsSync(options.apk)) fail(`No APK at ${options.apk}. Run without --no-build first.`)
+if (options.watch) watch(adb, options)
+else installOnce(adb, options)

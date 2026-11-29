@@ -21,9 +21,16 @@ pnpm android                  # build, install and open, against the deployed si
 pnpm android --local          # against your own `pnpm dev` (port 3000), over the cable
 pnpm android --site https://… # another site
 pnpm android --no-build       # install the last build again
+pnpm android --apk <file>     # install another build, e.g. a PR's
 ```
 
 It installs on every connected phone (`scripts/android.mjs`).
+
+**Testing with several phones:** `pnpm android --local --watch` keeps
+running. Every phone you plug in gets the app and opens it, and a phone
+that comes back (a dropped or swapped cable) gets its `--local` tunnel
+again, so the page loads instead of "site can't be reached". Keep a
+phone plugged in while it uses the page: the tunnel goes through the cable.
 
 ## Build and test
 
