@@ -15,3 +15,11 @@ export function deviceLinkMessage(wallet: string, device: string): string {
 export function dayReportMessage(wallet: string, challenge: string, day: number, minutes: number): string {
   return `unplugd day report v1\nwallet: ${wallet}\nchallenge: ${challenge}\nday: ${day}\nminutes: ${minutes}`
 }
+
+// 3. Session (T38), signed by the device key when the app opens the page:
+//    "this page acts for my phone". The phone is the player, so this is the
+//    whole login. `issued` is unix seconds; the server accepts it for 30 days.
+//    Free play reports name the device itself as the wallet, with no link.
+export function sessionMessage(device: string, issued: number): string {
+  return `unplugd session v1\ndevice: ${device}\nissued: ${issued}`
+}

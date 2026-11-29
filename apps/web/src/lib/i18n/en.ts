@@ -237,6 +237,8 @@ const en = {
     network: 'Network',
     about: 'About',
     version: 'Version',
+    linkPhone: 'Link this phone to your wallet',
+    linkPhoneNote: 'Only for challenges with a stake: the phone then reports for your wallet. Free play needs no link.',
     app: 'App',
   },
   wallet: {

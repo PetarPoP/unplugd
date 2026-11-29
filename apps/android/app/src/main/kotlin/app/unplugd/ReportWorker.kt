@@ -27,7 +27,8 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
   override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
-    val (wallet, linkSignature) = store.link ?: return@withContext Result.success()
+    // Without a wallet link the phone reports for itself, which only free challenges (T38) accept; see the loop.
+    val (wallet, linkSignature) = store.link ?: (store.deviceKey.address to "")
     if (!usage.hasAccess()) return@withContext Result.success()
     if (System.currentTimeMillis() < store.retryAt) {
       // Keep the chain going: the oracle asked for a retry at retryAt, not an hour later.
@@ -45,6 +46,8 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         continue
       }
       nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
+      // An on-chain challenge needs the wallet link (its participant is the wallet): keep its days until linked.
+      if (!schedule.free && store.link == null) continue
       if (!reporter.report(challenge, schedule)) break
     }
     // The next day end, or the oracle's retry time if that comes first (e.g. a 503 after the last day).

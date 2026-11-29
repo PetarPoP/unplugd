@@ -115,7 +115,8 @@ What the loadout requires, in short (details in its `CLAUDE.md`):
 | Android app | the same PWA in a **TWA** wrapper (`androidbrowserhelper`, the library Bubblewrap uses) + Kotlin that reads SOT, sideloaded APK, Android 10+ (§6.5) |
 | Styling | Tailwind CSS v4, tokens from the design (see §6) |
 | i18n | own small typed dictionaries, `src/lib/i18n` (no library) |
-| Blockchain | **Solana devnet**, USDC (SPL token) |
+| Blockchain | **Solana devnet**, USDC (SPL token): money only (§6.6) |
+| Database | **Cloudflare D1**: players, challenges, crews, screen time (§6.6) |
 | On-chain program | **Anchor 1.1.x** (Rust), built with the **Agave 3.1.x** Solana CLI (Anchor 1.1 pins platform tools v1.52, which Agave 4.x cannot use) |
 | JS client | **`@solana/kit`** + generated client (Codama) |
 | Package manager | **pnpm** (workspace) |
@@ -316,11 +317,28 @@ check-in (see README, "Where SOT comes from").
     from the challenge account). Home asks for today's minutes with
     `unplugd://today?from=…`; the app reopens it with
     `today=<from>:<minutes>:<at>`, a number that is only shown and never
-    reaches the oracle (T32). The wrapper opens the page at
-    `/link-device?device=…` until it is linked. Details in
+    reaches the oracle (T32). Linking the phone to a wallet is only needed
+    for staked challenges, from Settings (T40). Details in
     `apps/android/README.md`.
   - The app opens straight into the web app (Chrome when installed); its
     only native screen asks for Usage access.
+
+### 6.6 Database: everything but money (T40)
+- **The chain only holds money**: stakes, the pool, payouts. Players,
+  challenges, crews and screen time live in **Cloudflare D1** (binding `DB`
+  in `apps/web/wrangler.jsonc`, schema in `apps/web/migrations/`, queries in
+  `src/server/db/`). Free play (stake 0) lives only there: no wallet, no SOL.
+- **The phone is the player.** Its device address is the player id. The app
+  opens every page with `session=<device>.<issued>.<signature>`
+  (`sessionMessage` in `src/lib/oracle/messages.ts` and `Messages.kt`).
+  Server functions check it on every call; never trust a player id from the
+  page otherwise.
+- A phone without a wallet link reports free challenges for itself (its own
+  key as the wallet). On-chain challenges still need the link, and their days
+  wait until it exists.
+- New tables or columns: a new numbered file in `apps/web/migrations/`,
+  never an edit of an applied one. `pnpm db:migrate` locally; `pnpm cf-deploy`
+  applies them remotely.
 
 ## 7. Design
 

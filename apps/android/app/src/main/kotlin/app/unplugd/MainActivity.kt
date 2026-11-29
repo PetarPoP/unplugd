@@ -141,11 +141,14 @@ class MainActivity : Activity() {
     if (launcher != null) return
     ReportWorker.schedule(this)
     val path = webAppPath(
-      device = store.deviceKey.address.takeIf { store.link == null },
+      // The phone is the player (T38): no wallet link needed to play. The link
+      // page only comes back to say a link attempt did not check out.
+      device = store.deviceKey.address.takeIf { linkRejected },
       tracked = store.challenges.map { it.address },
       rejected = linkRejected,
       today = today,
       page = page,
+      session = sessionToken(store.deviceKey, System.currentTimeMillis() / 1000),
     )
     linkRejected = false
     today = null
@@ -230,8 +233,15 @@ fun webAppPath(
   rejected: Boolean,
   today: TodayMinutes? = null,
   page: String? = null,
+  session: String? = null,
 ): String {
-  if (page != null) return page + (if ('?' in page) "&" else "?") + "tracked=${tracked.joinToString(",")}"
+  // The page's login (T38); base58 and base64url need no URL encoding.
+  val login = session?.let { "&session=$it" } ?: ""
+  if (page != null) {
+    // A tapped link must not bring its own session (someone else's login) or app state.
+    val clean = withoutParams(page, setOf("session", "tracked", "today"))
+    return clean + (if ('?' in clean) "&" else "?") + "tracked=${tracked.joinToString(",")}" + login
+  }
   val query = buildList {
     if (device != null) add("device=$device")
     if (device != null && rejected) add("rejected=1")
@@ -239,5 +249,12 @@ fun webAppPath(
     add("tracked=${tracked.joinToString(",")}")
     if (device == null && today != null) add("today=${today.from}:${today.minutes ?: ""}:${today.at}")
   }.joinToString("&")
-  return (if (device != null) "/link-device" else "/home") + "?" + query
+  return (if (device != null) "/link-device" else "/home") + "?" + query + login
+}
+
+/** `path?query` without the given query parameters. */
+fun withoutParams(page: String, names: Set<String>): String {
+  val path = page.substringBefore('?')
+  val kept = page.substringAfter('?', "").split('&').filter { it.isNotEmpty() && it.substringBefore('=') !in names }
+  return if (kept.isEmpty()) path else path + "?" + kept.joinToString("&")
 }

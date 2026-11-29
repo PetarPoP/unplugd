@@ -11,3 +11,11 @@ interface ImportMetaEnv {
   /** The site invite links point at; production builds default to https://unplugd.pop-sites.workers.dev. */
   readonly VITE_SITE_URL?: string
 }
+
+/** The Worker's bindings (wrangler.jsonc): the game database (T38) and the oracle's secret. */
+declare module 'cloudflare:workers' {
+  export const env: {
+    DB: import('./server/db/store').Db
+    ORACLE_SECRET_KEY?: string
+  }
+}

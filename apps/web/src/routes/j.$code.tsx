@@ -27,8 +27,14 @@ function JoinInvite() {
   useEffect(() => rememberInvite(code), [code])
 
   if (!ready) return <LoadingScreen />
-  if (!address) return <ConnectStep />
+  if (!address) return <WithoutWallet code={code} />
   return <InviteStep code={code} />
+}
+
+/** Free play (T38) needs no wallet: join straight away; a staked invite asks for one first. */
+function WithoutWallet({ code }: { code: string }) {
+  const invite = useInvite(code)
+  return invite?.stake === 0n ? <InviteStep code={code} /> : <ConnectStep />
 }
 
 function StatusIcon() {

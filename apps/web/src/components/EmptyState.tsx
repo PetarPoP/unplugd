@@ -3,16 +3,13 @@ import { useI18n } from '../lib/i18n'
 import { BottomNav } from './BottomNav'
 import { PowerIcon, SettingsIcon } from './icons'
 import { IconLink, Screen } from './ui'
-import { ConnectWallet } from './Wallet'
-import { useWallet } from '../lib/data'
 
 /** Shown when the connected wallet has no challenge or no pool yet. */
 export function EmptyState({ kind, note }: { kind: 'challenge' | 'pool'; /** A short good news line above, e.g. a refund that just arrived. */ note?: string }) {
   const { t } = useI18n()
-  const { ready, address } = useWallet()
   return (
     <Screen desktop="narrow" className="relative items-center justify-center gap-4 px-6 pb-[104px] text-center lg:pt-24">
-      {/* Home's gear only shows with a challenge, so Settings (and the wallet) must be reachable here too. */}
+      {/* Home's gear only shows with a challenge, so Settings must be reachable here too. */}
       <div className="absolute top-4 right-5 lg:hidden">
         <IconLink to="/settings" label={t.nav.settings}>
           <SettingsIcon size={20} />
@@ -28,7 +25,6 @@ export function EmptyState({ kind, note }: { kind: 'challenge' | 'pool'; /** A s
       </span>
       <h1 className="m-0 font-display text-[30px] font-extrabold">{t.empty[kind]}</h1>
       <p className="m-0 max-w-[300px] text-[15px] text-ink-soft">{kind === 'pool' ? t.empty.poolBody : t.empty.challengeBody}</p>
-      {ready && !address && <ConnectWallet className="w-full max-w-[320px]" />}
       <Link
         to="/challenge/new"
         className="flex min-h-14 items-center justify-center rounded-full bg-lime px-8 font-display text-xl font-extrabold text-on-accent"
