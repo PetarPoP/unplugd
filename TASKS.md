@@ -112,6 +112,7 @@ challenge shows the results, and Pool where the money came from (T46).
 | T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
 | T44 | Daily 1v1 (once per pair per day, accept / decline, fewer minutes wins) and an optional daily crew game (the worst one loses) | `feat/daily-duels` | P0 | T43 | |
 | T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41) | `program/settle-once` | P1 | T44 | |
+| T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
