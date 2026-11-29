@@ -2,7 +2,7 @@
 // phone's session is the login. Every call checks the session itself.
 import { createServerFn } from '@tanstack/react-start'
 import { getAddressDecoder, type Address } from '@solana/kit'
-import { MAX_DAYS, MIN_DAY_SECONDS, SECONDS_PER_DAY } from '../../lib/solana/limits'
+import { checkNew, startOf, type NewFreeChallenge } from './rules'
 import { verifySession } from './session'
 import {
   addMember,
@@ -18,9 +18,6 @@ import {
   type ReportRow,
 } from './store'
 
-const MAX_GOAL_BYTES = 40
-/** A short-day challenge starts this soon, so the crew can join before day 1 ends. */
-const SHORT_DAY_START_DELAY_S = 60
 
 const nowSec = () => Math.floor(Date.now() / 1000)
 
@@ -28,7 +25,6 @@ const nowSec = () => Math.floor(Date.now() / 1000)
 async function db(): Promise<Db> {
   return (await import('cloudflare:workers')).env.DB
 }
-const bytes = (text: string) => new TextEncoder().encode(text).length
 
 async function player(session: unknown): Promise<Address> {
   const id = await verifySession(session, nowSec())
@@ -68,40 +64,6 @@ export const getMyGame = createServerFn({ method: 'POST' })
     return current ? gameOf(current, id) : null
   })
 
-export interface NewFreeChallenge {
-  goalLabel: string
-  team: boolean
-  dailyLimitMin: number
-  days: number
-  daySeconds: number
-}
-
-const isIntIn = (value: unknown, min: number, max: number): value is number =>
-  Number.isInteger(value) && (value as number) >= min && (value as number) <= max
-
-/** The same rules as the program's `create_challenge` (T33), so a free challenge plays like a staked one. */
-function checkSchedule({ days, daySeconds, dailyLimitMin }: NewFreeChallenge) {
-  if (!isIntIn(days, 1, MAX_DAYS)) throw new Error(`A challenge lasts 1 to ${MAX_DAYS} days.`)
-  const realDay = daySeconds === SECONDS_PER_DAY
-  if (!realDay && (!isIntIn(daySeconds, MIN_DAY_SECONDS, SECONDS_PER_DAY) || daySeconds % 60 !== 0)) throw new Error('Invalid day length.')
-  // A short day needs a limit it can go over.
-  const maxLimit = realDay ? 1440 : daySeconds / 60 - 1
-  if (!isIntIn(dailyLimitMin, 1, maxLimit)) throw new Error('The daily limit must fit in a day.')
-}
-
-function checkNew(input: NewFreeChallenge) {
-  const goal = String(input.goalLabel ?? '').trim()
-  if (bytes(goal) < 1 || bytes(goal) > MAX_GOAL_BYTES) throw new Error(`Name what you are saving for, in up to ${MAX_GOAL_BYTES} characters.`)
-  checkSchedule(input)
-  return goal
-}
-
-/** Day 1 of a real challenge starts at the player's next local midnight (sent by the page), a demo one a minute from now. */
-function startOf(daySeconds: number, nextMidnight: number, now: number) {
-  if (daySeconds !== SECONDS_PER_DAY) return now + SHORT_DAY_START_DELAY_S
-  const valid = Number.isInteger(nextMidnight) && nextMidnight > now && nextMidnight <= now + SECONDS_PER_DAY
-  return valid ? nextMidnight : now + SHORT_DAY_START_DELAY_S
-}
 
 /** A random id in the same base58 form as a Solana address, so the phone's checks accept it as a challenge. */
 function newChallengeId(): string {

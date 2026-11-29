@@ -24,6 +24,18 @@ describe('verifyDayReport', () => {
     })
   })
 
+  it('accepts a phone reporting for itself (free play) with no link', async () => {
+    const self = { ...(await signedReport(device, device, challenge)), linkSignature: '' }
+    expect(await verifyDayReport(self)).toEqual({
+      ok: true,
+      report: { user: device.address, device: device.address, challenge, day: 3, minutes: 187 },
+    })
+  })
+
+  it('still needs the link when the report names another wallet', async () => {
+    expect(await verifyDayReport({ ...(await report()), linkSignature: '' })).toEqual({ ok: false, error: 'invalid-body' })
+  })
+
   it('accepts the edges: day 0, the last day, 0 and 1440 minutes', async () => {
     for (const [day, minutes] of [[0, 0], [63, 1440]] as const) {
       expect((await verifyDayReport(await report(day, minutes))).ok).toBe(true)
