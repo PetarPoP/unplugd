@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Sends every finished, unreported challenge day to the oracle
- * (`POST /api/sot/report`). Runs every hour, so missed days catch up as soon
+ * (`POST /api/sot/report`), and today's minutes so far (`/api/sot/live`, T43).
+ * Runs every 15 minutes (WorkManager's shortest period), so missed days catch up as soon
  * as the phone is online again.
  */
 class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -46,6 +47,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         continue
       }
       nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
+      if (schedule.free) sendLive(store.deviceKey, usage, challenge.address, schedule, now)
       // An on-chain challenge needs the wallet link (its participant is the wallet): keep its days until linked.
       if (!schedule.free && store.link == null) continue
       if (!reporter.report(challenge, schedule)) break
@@ -88,6 +90,26 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
   }
 
+  /** Screen time so far today, so the crew sees it live (T43). Display only, so a failure is just logged. */
+  private fun sendLive(key: DeviceKey, usage: UsageSource, address: String, schedule: ChallengeSchedule, now: Long) {
+    val day = runningDay(schedule, now) ?: return
+    val minutes = usage.minutes(dayWindowMillis(schedule, day).first, now) ?: return
+    val connection = URL("${BuildConfig.SITE_URL}/api/sot/live").openConnection() as HttpURLConnection
+    try {
+      connection.requestMethod = "POST"
+      connection.doOutput = true
+      connection.connectTimeout = 15_000
+      connection.readTimeout = 30_000
+      connection.setRequestProperty("content-type", "application/json")
+      connection.outputStream.use { it.write(liveBody(key, address, day, minutes, now / 1000).toByteArray()) }
+      Log.i(TAG, "live $address day $day: $minutes min, ${connection.responseCode}")
+    } catch (e: IOException) {
+      Log.w(TAG, "live failed", e)
+    } finally {
+      connection.disconnect()
+    }
+  }
+
   private fun post(body: String): ReportOutcome {
     val connection = URL("${BuildConfig.SITE_URL}/api/sot/report").openConnection() as HttpURLConnection
     return try {
@@ -113,15 +135,16 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private const val NAME = "report-days"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Hourly reports, plus one run now (after a link or a new challenge). */
+    /** Runs every 15 minutes, plus one run now (an app open, a link or a new challenge). */
     fun schedule(context: Context) {
       val work = WorkManager.getInstance(context)
-      // The first hourly run waits an hour; the one-off job below covers right now.
-      val hourly = PeriodicWorkRequestBuilder<ReportWorker>(1, TimeUnit.HOURS)
-        .setInitialDelay(1, TimeUnit.HOURS)
+      // The first periodic run waits a period; the one-off job below covers right now.
+      val periodic = PeriodicWorkRequestBuilder<ReportWorker>(15, TimeUnit.MINUTES)
+        .setInitialDelay(15, TimeUnit.MINUTES)
         .setConstraints(online)
         .build()
-      work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, hourly)
+      // UPDATE moves phones that had the hourly job to the new period.
+      work.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, periodic)
       // Unique, so app opens while offline do not queue up parallel runs.
       val now = OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build()
       work.enqueueUniqueWork("$NAME-now", ExistingWorkPolicy.KEEP, now)

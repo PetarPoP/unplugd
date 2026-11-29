@@ -128,3 +128,16 @@ fun parseFreeSchedule(json: String): ChallengeSchedule {
     free = true,
   )
 }
+
+/** The day running at `now` (0-based), or null before the first and after the last (T43). */
+fun runningDay(schedule: ChallengeSchedule, now: Long): Int? {
+  val since = now - schedule.start * 1000
+  val day = if (since < 0) -1 else (since / schedule.dayMillis).toInt()
+  return day.takeIf { it in 0 until schedule.days }
+}
+
+/** Body of `POST /api/sot/live`: screen time so far in the running day, signed by the device key (T43). */
+fun liveBody(key: DeviceKey, challenge: String, day: Int, minutes: Int, atSeconds: Long): String {
+  val signature = Base64.getEncoder().encodeToString(key.sign(liveMessage(key.address, challenge, day, minutes, atSeconds)))
+  return """{"device":"${key.address}","challenge":"$challenge","day":$day,"minutes":$minutes,"at":$atSeconds,"signature":"$signature"}"""
+}

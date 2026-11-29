@@ -23,3 +23,9 @@ export function dayReportMessage(wallet: string, challenge: string, day: number,
 export function sessionMessage(device: string, issued: number): string {
   return `unplugd session v1\ndevice: ${device}\nissued: ${issued}`
 }
+
+// 4. Live minutes (T43), signed by the device key every few minutes: screen
+//    time so far in the running day, shown to the crew. Display only.
+export function liveMessage(device: string, challenge: string, day: number, minutes: number, at: number): string {
+  return `unplugd live v1\ndevice: ${device}\nchallenge: ${challenge}\nday: ${day}\nminutes: ${minutes}\nat: ${at}`
+}

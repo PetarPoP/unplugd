@@ -26,7 +26,7 @@ import {
   proposePayout,
   type Game,
 } from '../solana/game'
-import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges } from '../db/client'
+import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges, loadMyName, saveMyName } from '../db/client'
 import { currentChallengeId } from '../currentChallenge'
 import type { ChallengeSummary } from '../../server/db/api'
 import { toStats } from '../solana/map'
@@ -166,3 +166,16 @@ export function useExecutePayout(): (pool: string, payout: string) => Promise<vo
   return executePayout
 }
 
+
+/** The player's nickname (null until chosen), or null itself when the game database is unreachable (T43). */
+export function useMyName(): { name: string | null } | null {
+  return useResource('me:name', async () => {
+    try {
+      return { name: await loadMyName() }
+    } catch {
+      return null
+    }
+  })
+}
+
+export { saveMyName }

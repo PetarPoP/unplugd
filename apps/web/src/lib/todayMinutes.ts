@@ -38,5 +38,6 @@ export function useMyLeftToday(challenge: Challenge, now: number): number | null
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [])
 
-  return used === null ? null : challenge.dailyLimitMin - used
+  // Without a fresh answer from the app, the last minutes the phone sent the server (T43).
+  return used === null ? challenge.leftTodayMin : challenge.dailyLimitMin - used
 }

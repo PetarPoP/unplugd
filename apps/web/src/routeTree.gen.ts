@@ -20,6 +20,7 @@ import { Route as ChallengeNewRouteImport } from './routes/challenge.new'
 import { Route as DuelFriendIdRouteImport } from './routes/duel.$friendId'
 import { Route as JCodeRouteImport } from './routes/j.$code'
 import { Route as ApiChallengeIdRouteImport } from './routes/api.challenge.$id'
+import { Route as ApiSotLiveRouteImport } from './routes/api.sot.live'
 import { Route as ApiSotReportRouteImport } from './routes/api.sot.report'
 
 const IndexRoute = IndexRouteImport.update({
@@ -77,6 +78,11 @@ const ApiChallengeIdRoute = ApiChallengeIdRouteImport.update({
   path: '/api/challenge/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSotLiveRoute = ApiSotLiveRouteImport.update({
+  id: '/api/sot/live',
+  path: '/api/sot/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSotReportRoute = ApiSotReportRouteImport.update({
   id: '/api/sot/report',
   path: '/api/sot/report',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/duel/$friendId': typeof DuelFriendIdRoute
   '/j/$code': typeof JCodeRoute
   '/api/challenge/$id': typeof ApiChallengeIdRoute
+  '/api/sot/live': typeof ApiSotLiveRoute
   '/api/sot/report': typeof ApiSotReportRoute
 }
 export interface FileRoutesByTo {
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/duel/$friendId': typeof DuelFriendIdRoute
   '/j/$code': typeof JCodeRoute
   '/api/challenge/$id': typeof ApiChallengeIdRoute
+  '/api/sot/live': typeof ApiSotLiveRoute
   '/api/sot/report': typeof ApiSotReportRoute
 }
 export interface FileRoutesById {
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/duel/$friendId': typeof DuelFriendIdRoute
   '/j/$code': typeof JCodeRoute
   '/api/challenge/$id': typeof ApiChallengeIdRoute
+  '/api/sot/live': typeof ApiSotLiveRoute
   '/api/sot/report': typeof ApiSotReportRoute
 }
 export interface FileRouteTypes {
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/duel/$friendId'
     | '/j/$code'
     | '/api/challenge/$id'
+    | '/api/sot/live'
     | '/api/sot/report'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
     | '/duel/$friendId'
     | '/j/$code'
     | '/api/challenge/$id'
+    | '/api/sot/live'
     | '/api/sot/report'
   id:
     | '__root__'
@@ -168,6 +179,7 @@ export interface FileRouteTypes {
     | '/duel/$friendId'
     | '/j/$code'
     | '/api/challenge/$id'
+    | '/api/sot/live'
     | '/api/sot/report'
   fileRoutesById: FileRoutesById
 }
@@ -183,6 +195,7 @@ export interface RootRouteChildren {
   DuelFriendIdRoute: typeof DuelFriendIdRoute
   JCodeRoute: typeof JCodeRoute
   ApiChallengeIdRoute: typeof ApiChallengeIdRoute
+  ApiSotLiveRoute: typeof ApiSotLiveRoute
   ApiSotReportRoute: typeof ApiSotReportRoute
 }
 
@@ -265,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChallengeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sot/live': {
+      id: '/api/sot/live'
+      path: '/api/sot/live'
+      fullPath: '/api/sot/live'
+      preLoaderRoute: typeof ApiSotLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sot/report': {
       id: '/api/sot/report'
       path: '/api/sot/report'
@@ -287,6 +307,7 @@ const rootRouteChildren: RootRouteChildren = {
   DuelFriendIdRoute: DuelFriendIdRoute,
   JCodeRoute: JCodeRoute,
   ApiChallengeIdRoute: ApiChallengeIdRoute,
+  ApiSotLiveRoute: ApiSotLiveRoute,
   ApiSotReportRoute: ApiSotReportRoute,
 }
 export const routeTree = rootRouteImport

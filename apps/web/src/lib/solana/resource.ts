@@ -20,11 +20,35 @@ export function invalidateResources() {
   listeners.forEach((l) => l())
 }
 
+const loaders = new Map<string, () => Promise<unknown>>()
+
+/** A promise React's `use()` reads synchronously, so swapping it in does not suspend. */
+function settled<T>(value: T): Promise<T> {
+  return Object.assign(Promise.resolve(value), { status: 'fulfilled', value })
+}
+
+/**
+ * Loads every cached key again in the background and swaps the results in
+ * together, so the screen updates without falling back to its loading state
+ * (T43: the crew's live minutes). A failed load keeps the old result.
+ */
+export async function refreshResources() {
+  const entries = [...loaders].filter(([key]) => cache.has(key))
+  const results = await Promise.allSettled(entries.map(([, load]) => load()))
+  results.forEach((result, i) => {
+    const key = entries[i]?.[0]
+    if (key && result.status === 'fulfilled') cache.set(key, settled(result.value))
+  })
+  version++
+  listeners.forEach((l) => l())
+}
+
 /** A failed load is kept briefly (React re-reads it while showing the error), then dropped so "Try again" loads again. */
 const FAILED_TTL_MS = 2000
 
 export function useResource<T>(key: string, load: () => Promise<T>): T {
   useSyncExternalStore(subscribe, () => version, () => version)
+  loaders.set(key, load)
   let promise = cache.get(key) as Promise<T> | undefined
   if (!promise) {
     const started = load()

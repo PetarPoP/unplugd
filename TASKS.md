@@ -57,6 +57,10 @@ the desktop header shows the streak and balance again (T13), Pool shows
 the real pool (goal, collected, paid out) and lets the crew propose,
 vote on and pay out payouts (T14), Stats shows the challenge day by
 day with the minutes from the oracle's `DayReported` events (T16).
+Free play lives in the database without a wallet (T40); challenges can be
+switched, the crew invited anytime and a finished challenge played again
+(T42); the crew sees each other's minutes live, players have nicknames,
+and a challenge has a name instead of a pool target (T43).
 
 ## Overview
 
@@ -104,6 +108,9 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T40 | ~~Database for everything but money; free play without a wallet~~ (done) | `feat/db-backend` | P0 | T38 | punff |
 | T41 | Staked challenges: settle on-chain once at the end (no per-day `report_day`) | `program/settle-once` | P1 | T40 | |
 | T42 | ~~Switch challenges, invite anytime, play again with the same crew~~ (done) | `feat/crew-flow` | P0 | T40 | punff |
+| T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
+| T44 | Daily 1v1 (once per pair per day, accept / decline, fewer minutes wins) and an optional daily crew game (the worst one loses) | `feat/daily-duels` | P0 | T43 | |
+| T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41) | `program/settle-once` | P1 | T44 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -307,3 +314,11 @@ Testing on phones showed the crew flow was broken: Pool's "add people" button op
 - The page tells the Android app about every running challenge the player is in, not just the one on screen (one per launch).
 - Free challenges hide Home's pool card (no money, nothing to save).
 - Checked in the browser on the local database: two challenges, switching between them, the invite sheet, a late joiner on day 2, Pool's button opening the invite sheet; light and dark.
+
+### T43 · Live crew minutes, nicknames, no pool target (done)
+Testing on phones: nobody could see how much time the others had left, and the numbers did not update.
+- **Live minutes**: every 15 minutes (WorkManager's shortest period, was 1 hour) and on each app open, the phone sends today's minutes so far for every running free challenge to `POST /api/sot/live`, signed by its device key (`liveMessage`, `src/server/db/live.ts`, table `live_minutes` in migration 0002). Display only: the day's result still comes from its report.
+- Home shows each crew member's minutes left with "3 min ago", and loads them again every minute and when the page comes back, without a loading flash (`refreshResources` swaps in fresh data once it has arrived).
+- **Nicknames**: asked once on Home, changed in Settings (`getMe`, `saveName`, up to 16 bytes). The crew sees them instead of addresses.
+- **No pool target**: the form asks for a challenge name; the pot is whatever the crew loses. On-chain `create_pool` still wants a target above 0, so the form sends the smallest one and no screen shows it.
+- Checked in the browser on the local database: the nickname prompt, a phone's signed live minutes showing on the other player's open Home within a minute, the new form; light and dark, en and hr. Tests for the live endpoint (signature, day, age, membership).
