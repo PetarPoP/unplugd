@@ -8,6 +8,8 @@ import {
   dayIndex,
   history,
   longestStreak,
+  pickCurrent,
+  readChallenge,
   refundOf,
   streak,
   toChallenge,
@@ -131,6 +133,38 @@ describe('toChallenge', () => {
     expect(dayStart(short, 2)).toBe(START + 600)
     expect(dayIndex(short, START + 599)).toBe(1)
     expect(toChallenge(OTHER, short, participant([0], []), START + 610).history).toEqual(['won', 'future', 'today'])
+  })
+})
+
+describe('pickCurrent', () => {
+  const at = (start: number, days = 3) => ({ challenge: { data: { start: BigInt(start), days, daySeconds: SECONDS_PER_DAY } } })
+
+  it('shows a finished challenge still to claim before a newer one', () => {
+    const old = at(START - 10 * SECONDS_PER_DAY)
+    const running = at(START)
+    expect(pickCurrent([running, old], START + 3600)).toBe(old)
+  })
+
+  it('else shows the one that starts last', () => {
+    const running = at(START)
+    const upcoming = at(START + SECONDS_PER_DAY)
+    expect(pickCurrent([running, upcoming], START + 3600)).toBe(upcoming)
+    expect(pickCurrent([], START)).toBeUndefined()
+  })
+})
+
+describe('readChallenge', () => {
+  it('treats data in an older, shorter layout as no challenge', () => {
+    const account = {
+      address: OTHER,
+      exists: true as const,
+      data: new Uint8Array(114),
+      executable: false,
+      lamports: 1n as never,
+      programAddress: PROGRAM_ADDRESS,
+      space: 114n,
+    }
+    expect(readChallenge(account)).toBeNull()
   })
 })
 

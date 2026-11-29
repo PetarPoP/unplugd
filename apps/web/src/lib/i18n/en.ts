@@ -6,6 +6,7 @@ const en = {
     description: 'Stake it. Put the phone down. Go out with your crew.',
   },
   common: {
+    units: { d: 'd', h: 'h', m: 'm' },
     back: 'Back',
     usdc: 'USDC',
     days: (n: number) => (n === 1 ? 'day' : 'days'),
@@ -60,6 +61,8 @@ const en = {
     finished: 'FINISHED',
     resultsIn: (time: string) => `The last day's results come in. You can claim in ${time}.`,
     youGetBack: 'USDC back to you',
+    youGetBackAtLeast: 'USDC back to you, at least',
+    claimed: (amount: string) => `${amount} USDC is back in your wallet.`,
     claim: (amount: string) => `Claim ${amount} USDC`,
     claiming: 'Confirm in your wallet…',
     claimFailed: (reason: string) => `Could not claim: ${reason}`,

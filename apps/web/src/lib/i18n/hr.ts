@@ -5,6 +5,7 @@ const hr: Messages = {
     description: 'Uloži. Odloži mobitel. Izađi s ekipom.',
   },
   common: {
+    units: { d: 'd', h: 'h', m: 'min' },
     back: 'Natrag',
     usdc: 'USDC',
     days: (n) => (n === 1 ? 'dan' : 'dana'),
@@ -59,6 +60,8 @@ const hr: Messages = {
     finished: 'GOTOVO',
     resultsIn: (time) => `Stižu rezultati zadnjeg dana. Povrat možeš preuzeti za ${time}.`,
     youGetBack: 'USDC ti se vraća',
+    youGetBackAtLeast: 'USDC ti se vraća, barem toliko',
+    claimed: (amount) => `${amount} USDC je vraćeno u tvoj novčanik.`,
     claim: (amount) => `Preuzmi ${amount} USDC`,
     claiming: 'Potvrdi u novčaniku…',
     claimFailed: (reason) => `Preuzimanje nije uspjelo: ${reason}`,

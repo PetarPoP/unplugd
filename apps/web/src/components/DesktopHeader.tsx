@@ -2,13 +2,20 @@ import { ClientOnly, Link } from '@tanstack/react-router'
 import { Component, type ReactNode, Suspense } from 'react'
 import { useMyChallenge } from '../lib/data'
 import { useI18n } from '../lib/i18n'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { mainTabs } from './BottomNav'
 import { LanguageSwitch, ThemeSwitch } from './PrefSwitches'
 import { PowerIcon, SettingsIcon } from './icons'
 import { BalancePill, IconLink, StreakPill } from './ui'
 
-/** Streak and balance of the wallet's challenge; nothing without one. */
+/** Streak and balance of the wallet's challenge; nothing without one, or below lg where the header is hidden. */
 function ChallengePills() {
+  // The header stays mounted on phones (only hidden), so skip loading the challenge there.
+  if (!useMediaQuery('(min-width: 64rem)')) return null
+  return <Pills />
+}
+
+function Pills() {
   const challenge = useMyChallenge()
   if (!challenge) return null
   return (

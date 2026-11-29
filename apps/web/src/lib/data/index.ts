@@ -19,6 +19,8 @@ import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, W
 
 export type * from './types'
 export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
+/** Makes every data hook load again (after a transaction, or when a challenge changes phase). */
+export { invalidateResources as reloadData } from '../solana/resource'
 export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 

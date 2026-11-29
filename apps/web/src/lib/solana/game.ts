@@ -3,7 +3,6 @@ import { TOKEN_PROGRAM_ADDRESS, fetchMaybeToken, findAssociatedTokenPda } from '
 import { address, fetchEncodedAccounts, type Address, type Instruction, type TransactionSigner } from '@solana/kit'
 import {
   ChallengeState,
-  decodeChallenge,
   fetchMaybeChallenge,
   fetchPool,
   findPoolPda,
@@ -18,7 +17,7 @@ import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { dayStart, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
+import { dayStart, pickCurrent, readChallenge, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -49,18 +48,12 @@ export interface Game {
  */
 async function fetchReadableChallenges(addresses: Address[]) {
   const accounts = await fetchEncodedAccounts(client.rpc, addresses)
-  return accounts.map((account) => {
-    try {
-      return decodeChallenge(account)
-    } catch {
-      return null
-    }
-  })
+  return accounts.map(readChallenge)
 }
 
 /**
- * The wallet's current challenge: the active one it joined (latest start
- * first), else the latest one it has not claimed its refund from yet.
+ * The wallet's current challenge (see pickCurrent): a finished one it can still
+ * claim from, else the latest one it joined.
  */
 export async function loadGame(user: Address): Promise<Game | null> {
   const mine = (await findParticipantsOfUser(user)).filter((p) => !p.data.refunded)
@@ -69,12 +62,7 @@ export async function loadGame(user: Address): Promise<Game | null> {
   const candidates = mine
     .map((participant, i) => ({ participant, challenge: challenges[i] }))
     .flatMap(({ participant, challenge }) => (challenge?.exists ? [{ participant, challenge }] : []))
-    .sort(
-      (a, b) =>
-        Number(b.challenge.data.state === ChallengeState.Active) - Number(a.challenge.data.state === ChallengeState.Active) ||
-        Number(b.challenge.data.start - a.challenge.data.start),
-    )
-  const pick = candidates[0]
+  const pick = pickCurrent(candidates, nowSec())
   if (!pick) return null
 
   const { participant, challenge } = pick

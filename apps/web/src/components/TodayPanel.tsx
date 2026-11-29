@@ -1,20 +1,13 @@
-import { useState } from 'react'
-import { type Challenge, useClaimRefund } from '../lib/data'
+import { useEffect, useRef, useState } from 'react'
+import { rememberClaim } from '../lib/claimed'
+import { type Challenge, reloadData, useClaimRefund } from '../lib/data'
 import { errorText } from '../lib/errorText'
 import { formatCountdown } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useCountUp } from '../lib/motion'
+import { phaseOf } from '../lib/phase'
 import { useNow } from '../lib/useNow'
 import { CountUsdc, LimitBar } from './ui'
-
-type Phase = 'upcoming' | 'running' | 'waiting' | 'claim'
-
-/** Where the challenge is: before day 1, running, waiting for the last results, or ready to claim. */
-export function phaseOf(challenge: Pick<Challenge, 'startsAt' | 'endsAt' | 'settleAfter'>, now: number): Phase {
-  if (now < challenge.startsAt) return 'upcoming'
-  if (now < challenge.endsAt) return 'running'
-  return now < challenge.settleAfter ? 'waiting' : 'claim'
-}
 
 const sizes = {
   mobile: { big: 'text-[136px] tracking-[-3px]', unit: 'text-4xl', mid: 'text-[64px] tracking-[-1px]', bar: undefined },
@@ -32,6 +25,15 @@ type Size = keyof typeof sizes
 export function TodayPanel({ challenge, size }: { challenge: Challenge; size: Size }) {
   const now = useNow()
   const phase = phaseOf(challenge, now)
+  // The data was loaded for the phase it was in; read it again when the phase changes
+  // (e.g. the oracle's last report arrives while waiting, so the refund goes up).
+  const loadedIn = useRef(phase)
+  useEffect(() => {
+    if (loadedIn.current !== phase) {
+      loadedIn.current = phase
+      reloadData()
+    }
+  }, [phase])
   if (phase === 'upcoming') return <Countdown seconds={challenge.startsAt - now} size={size} />
   if (phase === 'running') return <MinutesLeft challenge={challenge} size={size} />
   return <Finished challenge={challenge} size={size} waitSeconds={phase === 'waiting' ? challenge.settleAfter - now : null} />
@@ -46,7 +48,7 @@ function Countdown({ seconds, size }: { seconds: number; size: Size }) {
   return (
     <>
       <Label>{t.home.startsIn}</Label>
-      <span className={`font-display leading-[0.9] font-extrabold tabular-nums ${sizes[size].mid}`}>{formatCountdown(seconds)}</span>
+      <span className={`font-display leading-[0.9] font-extrabold tabular-nums ${sizes[size].mid}`}>{formatCountdown(seconds, t.common.units)}</span>
       <p className="m-0 max-w-[300px] text-sm text-ink-soft">{t.home.startsBody}</p>
     </>
   )
@@ -78,11 +80,12 @@ function Finished({ challenge, size, waitSeconds }: { challenge: Challenge; size
       <span className={`font-display leading-[0.9] font-extrabold ${sizes[size].mid}`}>
         <CountUsdc amount={challenge.refund} />
       </span>
-      <span className="text-sm font-semibold text-muted">{t.home.youGetBack}</span>
+      {/* Until the last day is reported it counts as lost, so the sum can still go up. */}
+      <span className="text-sm font-semibold text-muted">{waitSeconds === null ? t.home.youGetBack : t.home.youGetBackAtLeast}</span>
       {waitSeconds === null ? (
         <ClaimButton challenge={challenge} />
       ) : (
-        <p className="m-0 max-w-[300px] text-sm text-ink-soft">{t.home.resultsIn(formatCountdown(waitSeconds))}</p>
+        <p className="m-0 max-w-[300px] text-sm text-ink-soft">{t.home.resultsIn(formatCountdown(waitSeconds, t.common.units))}</p>
       )}
     </>
   )
@@ -98,6 +101,7 @@ function ClaimButton({ challenge }: { challenge: Challenge }) {
     setStatus({ pending: true })
     try {
       await claim(challenge.inviteCode)
+      rememberClaim(challenge.refund)
     } catch (e) {
       setStatus({ error: errorText(e, t) })
     }
