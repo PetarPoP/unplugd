@@ -7,6 +7,7 @@ import {
   fetchMaybeChallenge,
   fetchPayout,
   fetchPool,
+  findParticipantPda,
   findPoolPda,
   getCreateChallengeInstructionAsync,
   getApprovePayoutInstruction,
@@ -19,10 +20,10 @@ import {
   getProposePayoutInstruction,
 } from '../../generated'
 import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
-import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from '../data/types'
+import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { dayStart, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool, toWeek } from './map'
+import { dayReportsFromLogs, dayStart, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -44,7 +45,6 @@ export interface Game {
   challenge: Challenge
   pool: Pool
   crew: Player[]
-  week: WeekStats
 }
 
 /**
@@ -81,7 +81,6 @@ export async function loadGame(user: Address): Promise<Game | null> {
     challenge: toChallenge(challenge.address, challenge.data, participant.data, now),
     pool: toPool(pool.address, pool.data),
     crew: crew.map((p) => toPlayer(p.data, user)),
-    week: toWeek(challenge.data, participant.data, now),
   }
 }
 
@@ -357,4 +356,32 @@ function executeInstruction(signer: TransactionSigner, pool: Address, payout: Ad
     { caller: signer, pool, payout, mint: USDC_MINT, recipient, tokenProgram: TOKEN_PROGRAM_ADDRESS },
     programConfig,
   )
+}
+
+/** How many transactions of a participant are read for its day reports: up to 64 days, plus join and claim. */
+const REPORT_SIGNATURES = 80
+/** Transactions read at once, so the public devnet RPC does not rate-limit us. */
+const READ_AT_ONCE = 4
+
+/**
+ * Minutes per day (0-based) the oracle reported for `user` in a challenge.
+ * Every `report_day` writes the player's Participant account, so its
+ * transactions hold the `DayReported` events (T30).
+ */
+export async function loadDayReports(challenge: string, user: Address): Promise<Map<number, number>> {
+  const [participant] = await findParticipantPda({ challenge: address(challenge), user }, programConfig)
+  const signatures = await client.rpc.getSignaturesForAddress(participant, { limit: REPORT_SIGNATURES }).send()
+  const ok = signatures.filter((s) => s.err === null).map((s) => s.signature)
+  const minutes = new Map<number, number>()
+  for (let i = 0; i < ok.length; i += READ_AT_ONCE) {
+    const txs = await Promise.all(
+      ok.slice(i, i + READ_AT_ONCE).map((signature) =>
+        client.rpc.getTransaction(signature, { maxSupportedTransactionVersion: 0, encoding: 'json' }).send(),
+      ),
+    )
+    for (const tx of txs) {
+      for (const [day, m] of dayReportsFromLogs(tx?.meta?.logMessages ?? [], challenge, user)) minutes.set(day, m)
+    }
+  }
+  return minutes
 }

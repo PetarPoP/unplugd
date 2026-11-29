@@ -19,14 +19,16 @@ import {
   executePayout,
   joinChallenge,
   loadGame,
+  loadDayReports,
   loadInvite,
   loadPayouts,
   proposePayout,
   type Game,
 } from '../solana/game'
+import { toStats } from '../solana/map'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
-import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from './types'
+import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
 export type * from './types'
 export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
@@ -62,17 +64,14 @@ export function useCrew(): Player[] {
   return useGame()?.crew ?? []
 }
 
-const noWeek: WeekStats = {
-  minutes: Array<number | null>(7).fill(null),
-  avgPerDayMin: null,
-  daysWithinLimit: 0,
-  daysTotal: 0,
-  longestStreak: 0,
-}
-
-/** Screen time of the connected wallet this week. */
-export function useWeek(): WeekStats {
-  return useGame()?.week ?? noWeek
+/** The wallet's challenge day by day, with the minutes the oracle reported; null without a challenge. */
+export function useStats(): ChallengeStats | null {
+  const address = useWalletAddress()
+  const challenge = useMyChallenge()
+  const minutes = useResource(`days:${challenge?.inviteCode ?? ''}:${address ?? ''}`, () =>
+    challenge && address ? loadDayReports(challenge.inviteCode, address) : Promise.resolve(new Map<number, number>()),
+  )
+  return challenge ? toStats(challenge.history, minutes) : null
 }
 
 /**

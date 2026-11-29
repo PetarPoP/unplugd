@@ -2,16 +2,18 @@
 // Pure functions of the decoded accounts and the current time, so they are
 // easy to test. Nothing here is made up: what the chain does not know (today's
 // minutes, names) is null or derived from the wallet address.
-import type { MaybeAccount, MaybeEncodedAccount } from '@solana/kit'
+import { containsBytes, type MaybeAccount, type MaybeEncodedAccount } from '@solana/kit'
 import {
   ChallengeState,
+  DAY_REPORTED_EVENT_DISCRIMINATOR,
   decodeChallenge,
+  parseDayReportedEvent,
   type Challenge as ChallengeAccount,
   type Participant,
   type Payout as PayoutAccount,
   type Pool as PoolAccount,
 } from '../../generated'
-import type { Challenge, DayResult, Invite, Payout, Player, Pool, Tone, WeekStats } from '../data/types'
+import type { Challenge, ChallengeStats, DayResult, DayStat, Invite, Payout, Player, Pool, Tone } from '../data/types'
 import { shortAddress } from './wallet'
 
 /** Unix time when day `day` (0-based) starts; day `days` is the oracle's extra day after the last one. */
@@ -174,35 +176,39 @@ export function toPayout(
   }
 }
 
-/** Monday 00:00 local time of the week that contains `nowSec`. */
-export function weekStart(nowSec: number): number {
-  const date = new Date(nowSec * 1000)
-  const sinceMonday = (date.getDay() + 6) % 7
-  date.setHours(0, 0, 0, 0)
-  date.setDate(date.getDate() - sinceMonday)
-  return Math.floor(date.getTime() / 1000)
-}
+const PROGRAM_DATA = 'Program data: '
 
 /**
- * This week from the chain: which challenge days ended this week and how
- * many stayed under the limit. Minutes per day are null until the oracle's
- * reports can be read back (T29 / T16).
+ * The days the oracle reported for `user` in `challenge`, from a transaction's
+ * logs: every `report_day` emits `DayReported` (T30) as a `Program data:` line.
+ * Returns day (0-based) -> minutes.
  */
-export function toWeek(challenge: ChallengeAccount, me: Participant, nowSec: number): WeekStats {
-  const days = history(challenge, me, nowSec)
-  const from = weekStart(nowSec)
-  let daysTotal = 0
-  let daysWithinLimit = 0
-  days.forEach((result, d) => {
-    if (dayStart(challenge, d) < from || (result !== 'won' && result !== 'lost')) return
-    daysTotal++
-    if (result === 'won') daysWithinLimit++
-  })
+export function dayReportsFromLogs(logs: readonly string[], challenge: string, user: string): Map<number, number> {
+  const days = new Map<number, number>()
+  for (const line of logs) {
+    if (!line.startsWith(PROGRAM_DATA)) continue
+    let bytes: Uint8Array
+    try {
+      bytes = Uint8Array.from(atob(line.slice(PROGRAM_DATA.length)), (c) => c.charCodeAt(0))
+    } catch {
+      continue
+    }
+    if (!containsBytes(bytes, DAY_REPORTED_EVENT_DISCRIMINATOR, 0)) continue
+    const event = parseDayReportedEvent(bytes)
+    if (event.challenge === challenge && event.user === user) days.set(event.day, event.minutes)
+  }
+  return days
+}
+
+/** Per challenge day: the result and the reported minutes, plus the totals Stats shows. */
+export function toStats(days: DayResult[], minutes: ReadonlyMap<number, number>): ChallengeStats {
+  const stats: DayStat[] = days.map((result, d) => ({ day: d + 1, result, minutes: minutes.get(d) ?? null }))
+  const reported = stats.flatMap((s) => (s.minutes === null ? [] : [s.minutes]))
   return {
-    minutes: Array<number | null>(7).fill(null),
-    avgPerDayMin: null,
-    daysWithinLimit,
-    daysTotal,
+    days: stats,
+    avgPerDayMin: reported.length ? Math.round(reported.reduce((a, b) => a + b, 0) / reported.length) : null,
+    daysWithinLimit: days.filter((d) => d === 'won').length,
+    daysWithResult: days.filter((d) => d === 'won' || d === 'lost').length,
     longestStreak: longestStreak(days),
   }
 }

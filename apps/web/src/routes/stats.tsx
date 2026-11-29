@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import type { CSSProperties } from 'react'
+import { type CSSProperties, Suspense } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
 import { CountUsdc, Screen } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Challenge, useMyChallenge, useWeek } from '../lib/data'
+import { type Challenge, type DayStat, useMyChallenge, useStats } from '../lib/data'
 
 export const Route = createFileRoute('/stats')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -15,6 +15,8 @@ export const Route = createFileRoute('/stats')({
 
 const CHART_H = 120
 const LIMIT_Y = 90 // px from the bottom for the limit line
+/** Days the chart shows; a longer challenge shows its latest days. */
+const CHART_DAYS = 14
 
 function Stats() {
   const challenge = useMyChallenge()
@@ -24,21 +26,12 @@ function Stats() {
 
 function StatsScreen({ challenge }: { challenge: Challenge }) {
   const { t } = useI18n()
-  const stats = useWeek()
-  const week = stats.minutes
-  const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
   const tiles = [
     { label: t.stats.staked, amount: challenge.stake, unit: true },
     { label: t.stats.toPool, amount: challenge.lostByMe, danger: true },
     { label: t.stats.stillYours, amount: challenge.myBalance },
     { label: t.stats.perDay, amount: challenge.perDay },
   ]
-  const summary = [
-    [t.stats.avgPerDay, formatMinutes(stats.avgPerDayMin)],
-    [t.stats.daysWithin, `${stats.daysWithinLimit} / ${stats.daysTotal}`],
-    [t.stats.longestStreak, `${stats.longestStreak} ${t.common.days(stats.longestStreak)}`],
-  ]
-  const todayIdx = week.length - 1
 
   return (
     <Screen desktop="wide" className="gap-3.5 px-5 pt-5 pb-[104px] lg:grid lg:grid-cols-2 lg:content-start lg:items-start lg:gap-5">
@@ -59,28 +52,66 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
         ))}
       </section>
 
-      <section aria-label={t.stats.thisWeek} className="flex flex-col gap-3 rounded-3xl bg-card p-[18px]">
+      {/* The day reports take a few RPC calls; the rest of the screen does not wait for them. */}
+      <Suspense fallback={<p className="m-0 text-sm text-muted lg:col-span-2">{t.stats.loadingDays}</p>}>
+        <DayStats challenge={challenge} />
+      </Suspense>
+      <BottomNav />
+    </Screen>
+  )
+}
+
+function barClass(d: DayStat, over: boolean): string {
+  if (d.result === 'today') return 'bg-lime'
+  return over ? 'bg-peach' : 'bg-bar'
+}
+
+function DayStats({ challenge }: { challenge: Challenge }) {
+  const { t } = useI18n()
+  const stats = useStats()
+  if (!stats) return null
+  // Up to CHART_DAYS days, ending at today (or at day CHART_DAYS early in the challenge).
+  const end = Math.min(stats.days.length, Math.max(challenge.day, CHART_DAYS))
+  const shown = stats.days.slice(Math.max(0, end - CHART_DAYS), end)
+  const pxPerMin = LIMIT_Y / challenge.dailyLimitMin
+  const summary = [
+    [t.stats.avgPerDay, formatMinutes(stats.avgPerDayMin)],
+    [t.stats.daysWithin, `${stats.daysWithinLimit} / ${stats.daysWithResult}`],
+    [t.stats.longestStreak, `${stats.longestStreak} ${t.common.days(stats.longestStreak)}`],
+  ]
+
+  return (
+    <>
+      <section aria-label={t.stats.byDay} className="flex flex-col gap-3 rounded-3xl bg-card p-[18px]">
         <div className="flex items-baseline justify-between">
-          <h2 className="m-0 font-display text-[22px] font-bold">{t.stats.thisWeek}</h2>
-          <span className="text-xs text-muted">{t.stats.limit(challenge.dailyLimitMin / 60)}</span>
+          <h2 className="m-0 font-display text-[22px] font-bold">
+            {stats.days.length > CHART_DAYS ? t.stats.lastDays(shown.length) : t.stats.byDay}
+          </h2>
+          <span className="text-xs text-muted">{t.stats.limit(formatMinutes(challenge.dailyLimitMin))}</span>
         </div>
-        <div className="relative grid grid-cols-7 items-end gap-2.5" style={{ height: CHART_H }}>
+        <div
+          className="relative grid items-end gap-1.5"
+          style={{ height: CHART_H, gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+        >
           <div className="absolute inset-x-0 border-t-2 border-dashed border-dash" style={{ bottom: LIMIT_Y }} />
-          {week.map((min, i) => (
+          {shown.map((d, i) => (
             <div
-              key={i}
-              title={`${t.stats.weekdays[i]}: ${formatMinutes(min)}`}
-              className={`grow-y rounded-[10px] ${
-                i === todayIdx ? 'bg-lime' : min !== null && min > challenge.dailyLimitMin ? 'bg-peach' : 'bg-bar'
-              }`}
-              style={{ height: Math.min(CHART_H, Math.round((min ?? 0) * pxPerMin)), '--i': i } as CSSProperties}
+              key={d.day}
+              role="img"
+              aria-label={t.stats.dayMinutes(d.day, d.minutes === null ? t.stats.noReport : formatMinutes(d.minutes))}
+              title={t.stats.dayMinutes(d.day, d.minutes === null ? t.stats.noReport : formatMinutes(d.minutes))}
+              className={`grow-y rounded-[8px] ${barClass(d, d.minutes !== null && d.minutes > challenge.dailyLimitMin)}`}
+              style={{ height: Math.min(CHART_H, Math.max(4, Math.round((d.minutes ?? 0) * pxPerMin))), '--i': i } as CSSProperties}
             />
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-2.5 text-center text-[11px] text-muted">
-          {t.stats.weekdays.map((d, i) => (
-            <span key={d} className={i === todayIdx ? 'font-semibold text-green' : ''}>
-              {d}
+        <div
+          className="grid gap-1.5 text-center text-[11px] text-muted"
+          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+        >
+          {shown.map((d) => (
+            <span key={d.day} className={d.result === 'today' ? 'font-semibold text-green' : ''}>
+              {t.stats.dayShort(d.day)}
             </span>
           ))}
         </div>
@@ -97,7 +128,6 @@ function StatsScreen({ challenge }: { challenge: Challenge }) {
           </div>
         ))}
       </section>
-      <BottomNav />
-    </Screen>
+    </>
   )
 }
