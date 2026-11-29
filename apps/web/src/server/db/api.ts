@@ -2,12 +2,14 @@
 // phone's session is the login. Every call checks the session itself.
 import { createServerFn } from '@tanstack/react-start'
 import { getAddressDecoder, type Address } from '@solana/kit'
+import { answerDuel, resolveSotDuels, sendDuel } from './duels'
 import { checkNew, startOf, type NewFreeChallenge } from './rules'
 import { verifySession } from './session'
 import {
   addMember,
   challengesOf,
   copyMembers,
+  duelsOf,
   getChallenge,
   insertChallenge,
   isMember,
@@ -18,6 +20,7 @@ import {
   upsertPlayer,
   type ChallengeRow,
   type Db,
+  type DuelRow,
   type MemberRow,
   type ReportRow,
   type LiveRow,
@@ -46,12 +49,21 @@ export interface DbGame {
   reports: ReportRow[]
   /** Screen time so far in the running day, per player (T43). */
   live: LiveRow[]
+  /** The crew's duels (T44); empty for someone who only looks at an invite. */
+  duels: DuelRow[]
 }
 
-async function gameOf(challenge: ChallengeRow, me: string): Promise<DbGame> {
+/** `withDuels` only for members: an invite's page must not show the crew's duels. */
+async function gameOf(challenge: ChallengeRow, me: string, withDuels = false): Promise<DbGame> {
   const database = await db()
-  const [members, reports, live] = await Promise.all([membersOf(database, challenge.id), reportsOf(database, challenge.id), liveOf(database, challenge.id)])
-  return { me, challenge, members, reports, live }
+  const [members, reports, live, duels] = await Promise.all([
+    membersOf(database, challenge.id),
+    reportsOf(database, challenge.id),
+    liveOf(database, challenge.id),
+    withDuels ? duelsOf(database, challenge.id) : [],
+  ])
+  await resolveSotDuels(database, duels, reports)
+  return { me, challenge, members, reports, live, duels }
 }
 
 type WithSession<T = object> = T & { session: string }
@@ -77,7 +89,7 @@ export const getMyGame = createServerFn({ method: 'POST' })
     const all = await challengesOf(await db(), id)
     const picked = all.find((c) => c.id === data.challengeId)
     const current = picked ?? all.find((c) => nowSec() < runsUntil(c))
-    return current ? gameOf(current, id) : null
+    return current ? gameOf(current, id, true) : null
   })
 
 /** One row of the switcher. */
@@ -177,4 +189,29 @@ export const saveName = createServerFn({ method: 'POST' })
     if (length < 1 || length > MAX_NAME_LENGTH) throw new Error(`A nickname is 1 to ${MAX_NAME_LENGTH} characters.`)
     await setName(await db(), id, name)
     return { id, name }
+  })
+
+/** A random id for a duel. */
+const newDuelId = () => getAddressDecoder().decode(crypto.getRandomValues(new Uint8Array(32)))
+
+/** Challenges a friend to a game for today; the rules refuse with an error code (src/server/db/duels.ts). */
+export const sendDuelRequest = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => withSession<{ challengeId: string; to: string; game: string }>(input))
+  .handler(async ({ data }) => {
+    const me = await player(data.session)
+    const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
+    if (!challenge) throw new Error('not-a-member')
+    await sendDuel(await db(), { id: newDuelId(), challenge, from: me, to: String(data.to ?? ''), game: data.game, now: nowSec() })
+    return { ok: true }
+  })
+
+/** Only the receiver answers; accepting a chance game rolls it once, on the server. */
+export const answerDuelRequest = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => withSession<{ challengeId: string; duelId: string; accept: boolean }>(input))
+  .handler(async ({ data }) => {
+    const me = await player(data.session)
+    const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
+    if (!challenge || !(await isMember(await db(), challenge.id, me))) throw new Error('not-a-member')
+    await answerDuel(await db(), { duelId: String(data.duelId ?? ''), me, accept: data.accept === true, challenge, now: nowSec() })
+    return { ok: true }
   })

@@ -2,6 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { BottomNav } from '../components/BottomNav'
 import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
+import { DuelInbox, StickerCount } from '../components/Duels'
 import { GiftIcon, SettingsIcon } from '../components/icons'
 import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen, StreakPill } from '../components/ui'
 import { TodayPanel } from '../components/TodayPanel'
@@ -167,6 +168,7 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
   return (
     <Screen className="gap-[18px] px-5 pt-[18px] pb-[104px]">
       <MobileHeader challenge={challenge} name={name} free={free} />
+      <DuelInbox challenge={challenge} />
 
       <section className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
         <TodayPanel challenge={challenge} size="mobile" />
@@ -278,6 +280,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
           </Link>
         </section>
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
+          <DuelInbox challenge={challenge} />
           {Date.now() / 1000 >= challenge.endsAt ? <Results challenge={challenge} free={isFreePlay(challenge.stake)} /> : <TeamToday challenge={challenge} />}
           {Date.now() / 1000 < challenge.endsAt && <PoolCard showIcon={false} />}
         </div>
@@ -328,7 +331,7 @@ function TeamToday({ challenge }: { challenge: Challenge }) {
       </div>
       <ol className="stagger m-0 flex list-none flex-col p-0">
         {ranked.map((p, i) => (
-          <CrewRow key={p.id} player={p} rank={i + 1} now={now} />
+          <CrewRow key={p.id} player={p} rank={i + 1} now={now} stickers={isFreePlay(challenge.stake)} />
         ))}
       </ol>
     </section>
@@ -343,7 +346,8 @@ function statusLine(p: Player, now: number, t: Messages): string {
   return !p.isMe && p.liveAt ? `${status} · ${t.home.updatedAgo(Math.floor((now - p.liveAt) / 60))}` : status
 }
 
-function CrewRow({ player: p, rank, now }: { player: Player; rank: number; now: number }) {
+/** `stickers`: duels exist only in free play (T44), so a staked challenge shows no counts. */
+function CrewRow({ player: p, rank, now, stickers }: { player: Player; rank: number; now: number; stickers: boolean }) {
   const { t } = useI18n()
   const over = p.leftTodayMin !== null && p.leftTodayMin < 0
   return (
@@ -351,11 +355,14 @@ function CrewRow({ player: p, rank, now }: { player: Player; rank: number; now: 
       <span className={`w-[18px] font-display text-lg font-bold ${rank === 1 ? 'text-amber' : 'text-muted'}`}>{rank}</span>
       <Avatar initial={p.initial} tone={p.tone} />
       <span className="flex flex-1 flex-col">
-        <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
+          {stickers && <StickerCount count={p.stickers} />}
+        </span>
         <span className={`text-xs ${over ? 'text-danger' : 'text-muted'}`}>{statusLine(p, now, t)}</span>
       </span>
-      <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe ? 'mr-14' : ''}`}>{formatMinutes(p.leftTodayMin)}</span>
-      {!p.isMe && <DuelButton player={p} />}
+      <span className={`font-display text-[22px] font-bold ${minutesColor(p)} ${p.isMe || !p.canDuel ? 'mr-14' : ''}`}>{formatMinutes(p.leftTodayMin)}</span>
+      {!p.isMe && p.canDuel && <DuelButton player={p} />}
     </li>
   )
 }

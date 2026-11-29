@@ -4,7 +4,7 @@ import { placesByOver } from './results'
 
 const player = (id: string, daysOver: number, unreportedDays = 0): Player => ({
   id, name: id, accusative: id, initial: id, tone: 'lime', leftTodayMin: null,
-  daysOver, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays,
+  daysOver, lostDays: [], paidToPool: 0n, getsBack: 0n, unreportedDays, stickers: 0, canDuel: false,
 })
 
 describe('placesByOver', () => {

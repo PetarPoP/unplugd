@@ -26,13 +26,14 @@ import {
   proposePayout,
   type Game,
 } from '../solana/game'
-import { createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges, loadMe, saveMyName as saveName } from '../db/client'
+import { answerDuel, createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyChallenges, loadMe, saveMyName as saveName, sendDuel } from '../db/client'
+import type { DuelGame } from '../games/types'
 import { currentChallengeId } from '../currentChallenge'
 import type { ChallengeSummary } from '../../server/db/api'
 import { toStats } from '../solana/map'
 import { refreshResources, setResource, useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
-import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
+import type { Challenge, ChallengeStats, CreatedChallenge, Duel, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
 export type * from './types'
 export type { ChallengeSummary } from '../../server/db/api'
@@ -51,7 +52,7 @@ function useWalletAddress() {
 }
 
 /** The free challenge (T40) the player picked or that runs, else the wallet's on-chain one, else the last free one. */
-function useGame(): (Game & { minutes?: Map<number, number> }) | null {
+function useGame(): (Game & { minutes?: Map<number, number>; duels?: Duel[] }) | null {
   const address = useWalletAddress()
   const picked = currentChallengeId()
   return useResource(`game:${address ?? ''}:${picked ?? ''}`, async () => {
@@ -184,4 +185,31 @@ export async function saveMyName(name: string): Promise<void> {
   // The server's trimmed name, so the screen shows exactly what the crew sees.
   setResource('me:name', await saveName(name))
   void refreshResources('game:', 'challenges:')
+}
+
+/** The crew's duels of the current challenge (T44); empty for a staked one. */
+export function useDuels(): Duel[] {
+  return useGame()?.duels ?? []
+}
+
+/** Sends a duel and loads the game again, so the screens show it. */
+export function useSendDuel(): (challengeId: string, to: string, game: DuelGame) => Promise<void> {
+  return async (challengeId, to, game) => {
+    try {
+      await sendDuel(challengeId, to, game)
+    } finally {
+      await refreshResources('game:', 'challenges:')
+    }
+  }
+}
+
+/** Answers a duel sent to me and loads the game again. */
+export function useAnswerDuel(): (challengeId: string, duelId: string, accept: boolean) => Promise<void> {
+  return async (challengeId, duelId, accept) => {
+    try {
+      await answerDuel(challengeId, duelId, accept)
+    } finally {
+      await refreshResources('game:', 'challenges:')
+    }
+  }
 }

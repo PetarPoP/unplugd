@@ -146,3 +146,55 @@ export async function liveOf(db: Db, challengeId: string): Promise<LiveRow[]> {
     .all<LiveRow>()
   return results
 }
+
+export interface DuelRow {
+  id: string
+  challenge_id: string
+  day: number
+  from_player: string
+  to_player: string
+  game: string
+  status: 'pending' | 'accepted' | 'declined'
+  /** JSON of a GameResult; null until the game is resolved. */
+  result: string | null
+  created_at: number
+  answered_at: number | null
+}
+
+/** The key that is the same for both directions of a pair. */
+export const pairKey = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`)
+
+/** Stores a duel; false when the pair already dueled on that day (the unique index). */
+export async function insertDuel(db: Db, row: Omit<DuelRow, 'status' | 'result' | 'answered_at'>): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `INSERT INTO duels (id, challenge_id, day, from_player, to_player, pair_key, game, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    )
+    .bind(row.id, row.challenge_id, row.day, row.from_player, row.to_player, pairKey(row.from_player, row.to_player), row.game, row.created_at)
+    .run()
+  return (result.meta?.changes ?? 0) > 0
+}
+
+export function getDuel(db: Db, id: string): Promise<DuelRow | null> {
+  return db.prepare('SELECT * FROM duels WHERE id = ?').bind(id).first<DuelRow>()
+}
+
+export async function duelsOf(db: Db, challengeId: string): Promise<DuelRow[]> {
+  const { results } = await db.prepare('SELECT * FROM duels WHERE challenge_id = ? ORDER BY created_at').bind(challengeId).all<DuelRow>()
+  return results
+}
+
+/** Answers a pending duel once; false when it was answered already (a second tap or a race). */
+export async function answerPending(db: Db, id: string, status: 'accepted' | 'declined', result: string | null, now: number): Promise<boolean> {
+  const done = await db
+    .prepare("UPDATE duels SET status = ?, result = ?, answered_at = ? WHERE id = ? AND status = 'pending'")
+    .bind(status, result, now, id)
+    .run()
+  return (done.meta?.changes ?? 0) > 0
+}
+
+/** Stores the result of an accepted duel; a result that is already there stays. */
+export async function setDuelResult(db: Db, id: string, result: string): Promise<void> {
+  await db.prepare("UPDATE duels SET result = ? WHERE id = ? AND status = 'accepted' AND result IS NULL").bind(result, id).run()
+}

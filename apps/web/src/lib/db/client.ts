@@ -1,5 +1,16 @@
 // The page's calls to the game database (T38), with the phone's session.
-import { createFreeChallenge, getFreeInvite, getMe, getMyChallenges, getMyGame, joinFreeChallenge, saveName, type ChallengeSummary } from '../../server/db/api'
+import {
+  answerDuelRequest,
+  createFreeChallenge,
+  getFreeInvite,
+  getMe,
+  getMyChallenges,
+  getMyGame,
+  joinFreeChallenge,
+  saveName,
+  sendDuelRequest,
+  type ChallengeSummary,
+} from '../../server/db/api'
 import { currentChallengeId, pickChallenge } from '../currentChallenge'
 import type { CreatedChallenge, Invite, NewChallenge } from '../data/types'
 import { nextLocalMidnight } from '../solana/game'
@@ -64,4 +75,13 @@ export async function loadMe(): Promise<{ id: string; name: string | null }> {
 
 export async function saveMyName(name: string): Promise<{ id: string; name: string }> {
   return saveName({ data: { session: await sessionToken(), name } })
+}
+
+/** Challenges a friend to a duel today. Rejects with an Error whose message is a duel error code. */
+export async function sendDuel(challengeId: string, to: string, game: string): Promise<void> {
+  await sendDuelRequest({ data: { session: await sessionToken(), challengeId, to, game } })
+}
+
+export async function answerDuel(challengeId: string, duelId: string, accept: boolean): Promise<void> {
+  await answerDuelRequest({ data: { session: await sessionToken(), challengeId, duelId, accept } })
 }
