@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -62,7 +63,15 @@ class MainActivity : Activity() {
     val uri = intent?.data ?: return
     if (uri.scheme != "unplugd") return
     when (uri.host) {
-      "link" -> linkFrom(uri)?.let(::acceptLink) ?: run { linkRejected = true }
+      "link" -> {
+        val link = linkFrom(uri)
+        Log.i(TAG, if (link != null) "link from ${shortAddress(link.first)} accepted" else "link rejected: bad or missing signature")
+        if (link != null) acceptLink(link) else linkRejected = true
+        // If this activity was still running, its page would stay on "Link this
+        // phone" with no word on the result; drop the launcher so onResume reopens it.
+        launcher?.destroy()
+        launcher = null
+      }
       "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
     }
   }
@@ -157,6 +166,7 @@ class MainActivity : Activity() {
   }
 
   private companion object {
+    const val TAG = "unplugd"
     const val CHROME = "com.android.chrome"
   }
 }
