@@ -1,30 +1,61 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BoltIcon, CheckIcon } from '../components/icons'
-import { Avatar, BackButton, MonoLabel, NumberField, PrimaryCta, Screen } from '../components/ui'
+import { duelErrorText } from '../components/Duels'
+import { Avatar, BackButton, MonoLabel, PrimaryCta, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { NotFoundScreen } from '../components/StatusScreens'
-import { type Player, useCrew } from '../lib/data'
-import { usdc as toUnits } from '../lib/solana/amount'
+import { type Challenge, type Player, useCrew, useMyChallenge, useSendDuel } from '../lib/data'
+import { isFreePlay } from '../lib/challengeForm'
+import type { DuelGame } from '../lib/games/types'
 
 export const Route = createFileRoute('/duel/$friendId')({
-  // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
+  // Reads the game database, which only exists in the browser (AGENTS.md §6.2).
   ssr: false,
   component: Duel,
 })
 
+type DuelBlock = 'staked' | 'not-running' | 'already-dueled-today'
+
+/** Why no duel can be sent to this friend now, or null if one can. */
+function blockedReason(challenge: Challenge, friend: Player): DuelBlock | null {
+  // Duels are free play only until money moves once at the end (T45).
+  if (!isFreePlay(challenge.stake)) return 'staked'
+  const now = Date.now() / 1000
+  if (now < challenge.startsAt || now >= challenge.endsAt) return 'not-running'
+  return friend.canDuel ? null : 'already-dueled-today'
+}
+
 function Duel() {
   const { friendId } = Route.useParams()
   const crew = useCrew()
+  const challenge = useMyChallenge()
   const friend = crew.find((p) => p.id === friendId && !p.isMe)
-  if (!friend) return <NotFoundScreen />
-  return <DuelScreen friend={friend} me={crew.find((p) => p.isMe)} />
+  if (!friend || !challenge) return <NotFoundScreen />
+  return <DuelScreen friend={friend} me={crew.find((p) => p.isMe)} challengeId={challenge.inviteCode} blocked={blockedReason(challenge, friend)} />
 }
 
-function DuelScreen({ friend, me }: { friend: Player; me?: Player }) {
-  const { t, usdc } = useI18n()
-  const [stake, setStake] = useState(20)
-  const [days, setDays] = useState(3)
+function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?: Player; challengeId: string; blocked: DuelBlock | null }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const send = useSendDuel()
+  // More games (Pop's wiki race) become more cards here.
+  const games: { id: DuelGame; name: string; rules: string }[] = [{ id: 'sot', name: t.duel.sotName, rules: t.duel.sotRules }]
+  const [game, setGame] = useState<DuelGame>('sot')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit() {
+    setBusy(true)
+    setError(null)
+    try {
+      await send(challengeId, friend.id, game)
+      await navigate({ to: '/home' })
+    } catch (e) {
+      setError(duelErrorText(t, e))
+      setBusy(false)
+    }
+  }
 
   return (
     <Screen desktop="narrow">
@@ -44,42 +75,42 @@ function DuelScreen({ friend, me }: { friend: Player; me?: Player }) {
 
         <div role="radiogroup" aria-label={t.duel.gamemode} className="flex flex-col gap-2">
           <MonoLabel>{t.duel.gamemode}</MonoLabel>
-          <button
-            type="button"
-            role="radio"
-            aria-checked="true"
-            className="flex min-h-[60px] items-center gap-3 rounded-[20px] border-2 border-green bg-lime-soft px-4 text-left text-ink"
-          >
-            <span className="flex flex-1 flex-col">
-              <span className="font-display text-[22px] font-bold">{t.duel.sotDuel}</span>
-              <span className="text-xs text-muted">{t.duel.sotDuelRules}</span>
-            </span>
-            <span className="flex size-6 items-center justify-center rounded-full bg-lime text-on-accent">
-              <CheckIcon size={14} />
-            </span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="duel-stake">
-              <MonoLabel>{t.newChallenge.stake}</MonoLabel>
-            </label>
-            <NumberField id="duel-stake" value={stake} onChange={setStake} unit="USDC" min={1} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="duel-days">
-              <MonoLabel>{t.newChallenge.duration}</MonoLabel>
-            </label>
-            <NumberField id="duel-days" value={days} onChange={setDays} unit={t.common.days(days)} min={1} />
-          </div>
+          {games.map((g) => {
+            const selected = g.id === game
+            return (
+              <button
+                key={g.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setGame(g.id)}
+                className={`flex min-h-[60px] items-center gap-3 rounded-[20px] border-2 px-4 py-2 text-left text-ink ${
+                  selected ? 'border-green bg-lime-soft' : 'border-transparent bg-card'
+                }`}
+              >
+                <span className="flex flex-1 flex-col">
+                  <span className="font-display text-[22px] font-bold">{g.name}</span>
+                  <span className="text-xs text-muted">{g.rules}</span>
+                </span>
+                {selected && (
+                  <span className="flex size-6 items-center justify-center rounded-full bg-lime text-on-accent">
+                    <CheckIcon size={14} />
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* T18: duel transaction goes here */}
-      <PrimaryCta to="/home" tone="lavender">
+      <PrimaryCta
+        tone="lavender"
+        onClick={() => void submit()}
+        disabled={busy || blocked !== null}
+        note={error ?? (blocked ? t.duel.errors[blocked] : undefined)}
+      >
         <BoltIcon filled size={20} />
-        {t.duel.send(usdc(toUnits(stake)))}
+        {busy ? t.duel.sending : t.duel.send}
       </PrimaryCta>
     </Screen>
   )

@@ -20,6 +20,7 @@ const game: DbGame = {
     { player_id: ME, day: 1, minutes: 9 },
     { player_id: ANA, day: 0, minutes: 8 },
   ],
+  duels: [],
 }
 const during = (day: number) => START + day * DAY + 30
 
@@ -55,5 +56,41 @@ describe('toFreeGame', () => {
 
   it('stops being reportable after the extra day', () => {
     expect(toFreeGame(game, during(5)).challenge.reportable).toBe(false)
+  })
+})
+
+describe('duels in the game', () => {
+  const duel = (id: string, day: number, status: 'pending' | 'accepted' | 'declined', result: object | null, from = ME, to = ANA) => ({
+    id, challenge_id: 'C', day, from_player: from, to_player: to, game: 'sot', status,
+    result: result && JSON.stringify(result), created_at: START, answered_at: null,
+  })
+  const won = { game: 'sot', winner: 'from', from: 3, to: 8 }
+
+  it('counts won minus lost duels as stickers, and a draw moves none', () => {
+    const crew = toFreeGame(
+      { ...game, duels: [duel('1', 0, 'accepted', won), duel('2', 1, 'accepted', won, ANA, ME), duel('3', 2, 'accepted', { ...won, winner: 'draw' }), duel('4', 2, 'declined', null)] },
+      during(3),
+    ).crew
+    // ME won duel 1 and lost duel 2.
+    expect(crew.map((p) => p.stickers)).toEqual([0, 0])
+    const more = toFreeGame({ ...game, duels: [duel('1', 0, 'accepted', won), duel('5', 1, 'accepted', won)] }, during(3)).crew
+    expect(more.map((p) => p.stickers)).toEqual([2, -2])
+  })
+
+  it('lets me duel someone once per day, in both directions, while the challenge runs', () => {
+    const none = toFreeGame(game, during(3)).crew
+    expect(none.map((p) => p.canDuel)).toEqual([false, true])
+    const sent = toFreeGame({ ...game, duels: [duel('1', 3, 'pending', null)] }, during(3)).crew
+    expect(sent[1]?.canDuel).toBe(false)
+    const received = toFreeGame({ ...game, duels: [duel('1', 3, 'declined', null, ANA, ME)] }, during(3)).crew
+    expect(received[1]?.canDuel).toBe(false)
+    // Yesterday's duel does not block today, and a finished challenge allows none.
+    expect(toFreeGame({ ...game, duels: [duel('1', 2, 'pending', null)] }, during(3)).crew[1]?.canDuel).toBe(true)
+    expect(toFreeGame(game, during(5)).crew[1]?.canDuel).toBe(false)
+  })
+
+  it('shows a pending duel as expired once its day ended', () => {
+    const { duels } = toFreeGame({ ...game, duels: [duel('1', 1, 'pending', null, ANA, ME)] }, during(2))
+    expect(duels[0]).toMatchObject({ status: 'expired', mine: 'received', result: null })
   })
 })

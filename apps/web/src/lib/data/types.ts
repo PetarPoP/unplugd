@@ -1,5 +1,6 @@
 // Shapes the screens read. The on-chain client (T10, src/lib/solana/map.ts)
 // maps program accounts to these types. Money is always bigint in USDC base units (AGENTS.md §6.1).
+import type { DuelGame, GameResult } from '../games/types'
 
 export type Tone = 'violet' | 'lime' | 'teal' | 'salmon'
 export type DayResult = 'lost' | 'won' | 'today' | 'future'
@@ -26,6 +27,25 @@ export interface Player {
   /** Days the phone never reported; they count as over the limit at the claim. */
   unreportedDays: number
   paidToPool: bigint
+  /** Duels won minus duels lost in this challenge (T44); 0 where there are no duels. */
+  stickers: number
+  /** You can send this player a duel today: running challenge, no duel between you two yet today. */
+  canDuel: boolean
+}
+
+/** A daily 1v1 duel (T44). */
+export interface Duel {
+  id: string
+  game: DuelGame
+  /** 0-based challenge day it was sent on. */
+  day: number
+  from: Player
+  to: Player
+  /** 'expired': nobody answered before the day ended. */
+  status: 'pending' | 'accepted' | 'declined' | 'expired'
+  /** Null until the game is resolved (a screen-time duel waits for both day reports). */
+  result: GameResult | null
+  mine: 'sent' | 'received' | null
 }
 
 export interface Challenge {

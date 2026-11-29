@@ -62,6 +62,7 @@ switched, the crew invited anytime and a finished challenge played again
 (T42); the crew sees each other's minutes live, players have nicknames,
 and a challenge has a name instead of a pool target (T43). A finished
 challenge shows the results, and Pool where the money came from (T46).
+Crew members duel once a day for a sticker, by screen time (T44).
 
 ## Overview
 
@@ -110,9 +111,11 @@ challenge shows the results, and Pool where the money came from (T46).
 | T41 | Staked challenges: settle on-chain once at the end (no per-day `report_day`) | `program/settle-once` | P1 | T40 | |
 | T42 | ~~Switch challenges, invite anytime, play again with the same crew~~ (done) | `feat/crew-flow` | P0 | T40 | punff |
 | T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
-| T44 | Daily 1v1 (once per pair per day, accept / decline, fewer minutes wins) and an optional daily crew game (the worst one loses) | `feat/daily-duels` | P0 | T43 | |
+| T44 | ~~Daily 1v1 for a sticker (once per pair per day, accept / decline, fewer minutes wins)~~ (done) | `feat/daily-duels` | P0 | T43 | punff |
 | T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41) | `program/settle-once` | P1 | T44 | |
 | T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
+| T47 | Wiki race: a second 1v1 game next to screen time (add it to `DuelGame` in `src/lib/games/types.ts` and the duel screen's game cards) | `feat/wiki-race` | P0 | T44 | Pop |
+| T48 | Optional daily crew game: whoever joins for the day, only the one with the most minutes loses | `feat/crew-game` | P2 | T44 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -332,3 +335,13 @@ Testing: a finished challenge did not show who lost what, and Pool did not say w
 - Free play shows no money: the finished panel shows days within the limit instead of "0 USDC" and a close button, and Pool shows only *Who went over* (no pot, no payouts).
 - The nickname prompt's "asked" flag is per player now (a reinstall is a new player), and the saved name is the server's.
 - Checked in the browser on the local database with a finished free challenge, light and dark, en and hr. The staked view is covered by the mapping tests only: it needs devnet USDC and a phone wallet.
+
+### T44 · Daily 1v1 for a sticker (done)
+Decided with the team: for now a duel is decided by screen time only; Pop adds a wiki race as the second game (T47). No money in duels yet (T45).
+- Once per pair per challenge day, whoever sends it (`duels` table, migration 0003, `UNIQUE(challenge_id, day, pair_key)`); a declined one still uses up the day. Only the receiver answers; a pending duel expires when its day ends.
+- Fewer minutes that day wins once both day reports exist; the result is decided once, when the game is read (`resolveSotDuels`), and never changes. A draw changes nothing.
+- Each duel is for one sticker: a player's count is wins minus losses in the challenge, shown next to their name.
+- Home: an inbox card for duels you got (accept / decline), "waiting for Pop" for ones you sent, and today's results. The bolt button shows only when you can still duel that player today. Staked challenges have no duels yet.
+- `DuelGame` (`src/lib/games/types.ts`) is a union with only `'sot'`, so a new game is one more member and one more card on the duel screen.
+- Also: before the phone's first minutes, Home shows the whole limit with "no minutes yet" instead of a dash.
+- Checked with two players in the browser on the local database (send, inbox, second duel refused, accept, result after both reports), light and dark, en and hr. Server tests for every rule.

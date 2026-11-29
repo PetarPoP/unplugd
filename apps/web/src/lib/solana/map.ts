@@ -121,6 +121,9 @@ export function toPlayer(participant: Participant, me: string | null, challenge?
     daysOver: countBits(participant.lostDays),
     lostDays: Array.from({ length: 64 }, (_, d) => d).filter((d) => bit(participant.lostDays, d)).map((d) => d + 1),
     paidToPool: participant.lost,
+    // Duels live in the game database, not on-chain (T44).
+    stickers: 0,
+    canDuel: false,
   }
 }
 
