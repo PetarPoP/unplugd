@@ -50,7 +50,8 @@ Deep links, opened by the page (`unplugd://…`):
 
 Any page can open these links, so the app checks them: it keeps a link only
 if the signature verifies (and asks before switching to another wallet), and
-it reads a challenge's `start` and `days` from its on-chain account
+it reads a challenge's `start`, `days` and day length (`day_seconds`,
+86 400 for real days, shorter for demos) from its on-chain account
 (`unplugd.rpcUrl`, `unplugd.programId` in `gradle.properties`).
 
 The app opens the page at `/link-device?device=<address>` until it is
@@ -61,9 +62,10 @@ that can still be reported.
 
 ## Reporting
 
-An hourly WorkManager job sends every finished day it still has events
-for (6 days) as `POST /api/sot/report`, signed by the phone's Ed25519
-device key. 200 or 400 / 401: the day is done. 401 `bad-link-signature`:
+A WorkManager job sends every finished day it still has events for
+(6 days) as `POST /api/sot/report`, signed by the phone's Ed25519 device
+key. It runs 20 s after each day ends (or at the oracle's `Retry-After`),
+and hourly as a catch-up. 200 or 400 / 401: the day is done. 401 `bad-link-signature`:
 the link is dropped and the days wait for a new link. 503: it waits for
 `Retry-After`. A day that is never sent counts as over the limit on-chain.
 

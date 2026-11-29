@@ -39,7 +39,6 @@ export type SendResult =
 
 type Rpc = ReturnType<typeof createSolanaRpc>
 
-const SECONDS_PER_DAY = 24n * 60n * 60n
 /** Below the phone's 30 s read timeout, so it gets an answer instead of a timeout. */
 const CONFIRM_TIMEOUT_MS = 20_000
 const CONFIRM_POLL_MS = 1_000
@@ -127,7 +126,7 @@ export async function sendReportDay(report: DayReport, deps: SendDeps = {}): Pro
 
 /** What the server can tell from the challenge alone, before paying for a transaction. */
 function checkBeforeSending(
-  challenge: { oracle: Address; start: bigint },
+  challenge: { oracle: Address; start: bigint; daySeconds: number },
   report: DayReport,
   signer: KeyPairSigner,
   deps: SendDeps,
@@ -142,7 +141,7 @@ function checkBeforeSending(
     return { ok: false, reason: 'rejected', error: 'NotOracle' }
   }
   // The phone's clock can run ahead of the chain's; a day that is not over yet is retried, not dropped.
-  const dayEnd = challenge.start + (BigInt(report.day) + 1n) * SECONDS_PER_DAY
+  const dayEnd = challenge.start + (BigInt(report.day) + 1n) * BigInt(challenge.daySeconds)
   const now = BigInt(Math.floor((deps.now ?? Date.now)() / 1000))
   if (now < dayEnd) return { ok: false, reason: 'unavailable', error: 'DayNotOver', retryAfter: Number(dayEnd - now) + 1 }
   return null

@@ -1085,6 +1085,16 @@
       "code": 6025,
       "name": "AlreadyRefunded",
       "msg": "The refund was already claimed"
+    },
+    {
+      "code": 6026,
+      "name": "InvalidDayLength",
+      "msg": "A day lasts whole minutes, between 120 and 86400 seconds"
+    },
+    {
+      "code": 6027,
+      "name": "LimitLongerThanDay",
+      "msg": "A short day needs a daily limit shorter than the day"
     }
   ],
   "types": [
@@ -1161,6 +1171,14 @@
           {
             "name": "vault_bump",
             "type": "u8"
+          },
+          {
+            "name": "day_seconds",
+            "docs": [
+              "Length of one day in seconds: 86 400 for real challenges, shorter for",
+              "demos. Last, so the offsets the Android app reads stay the same."
+            ],
+            "type": "u32"
           }
         ]
       }
@@ -1213,6 +1231,13 @@
           {
             "name": "oracle",
             "type": "pubkey"
+          },
+          {
+            "name": "day_seconds",
+            "docs": [
+              "Length of one day in whole minutes, 120 to 86 400 seconds; real challenges use 86 400."
+            ],
+            "type": "u32"
           }
         ]
       }

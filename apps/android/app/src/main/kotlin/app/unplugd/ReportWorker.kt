@@ -28,17 +28,28 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
     val (wallet, linkSignature) = store.link ?: return@withContext Result.success()
-    if (!usage.hasAccess() || System.currentTimeMillis() < store.retryAt) return@withContext Result.success()
+    if (!usage.hasAccess()) return@withContext Result.success()
+    if (System.currentTimeMillis() < store.retryAt) {
+      // Keep the chain going: the oracle asked for a retry at retryAt, not an hour later.
+      runAt(applicationContext, store.retryAt)
+      return@withContext Result.success()
+    }
 
     val reporter = Reporter(store, usage, wallet, linkSignature)
+    var nextEnd: Long? = null
     for (challenge in store.challenges) {
       val schedule = ChainReader.challengeSchedule(challenge.address) ?: continue
-      if (isOver(schedule, System.currentTimeMillis())) {
+      val now = System.currentTimeMillis()
+      if (isOver(schedule, now)) {
         store.untrack(challenge.address)
         continue
       }
+      nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
       if (!reporter.report(challenge, schedule)) break
     }
+    // The next day end, or the oracle's retry time if that comes first (e.g. a 503 after the last day).
+    val retry = store.retryAt.takeIf { it > System.currentTimeMillis() }
+    listOfNotNull(nextEnd, retry).minOrNull()?.let { runAt(applicationContext, it) }
     Result.success()
   }
 
@@ -65,7 +76,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return false
           }
           is ReportOutcome.RetryLater -> {
-            store.retryAt = now + outcome.seconds * 1000
+            store.retryAt = System.currentTimeMillis() + outcome.seconds * 1000
             return false
           }
         }
@@ -111,6 +122,23 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       // Unique, so app opens while offline do not queue up parallel runs.
       val now = OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build()
       work.enqueueUniqueWork("$NAME-now", ExistingWorkPolicy.KEEP, now)
+    }
+
+    /** Slack after a day ends, so the chain's clock has passed it too. */
+    private const val DAY_END_SLACK_MILLIS = 20_000L
+
+    /**
+     * One run just after `at` (a day end or the oracle's retry time), so a day
+     * is sent soon after it ends, not up to an hour later. REPLACE also cancels
+     * the run that calls this, which is fine: it is its last step.
+     */
+    private fun runAt(context: Context, at: Long) {
+      val delay = (at - System.currentTimeMillis() + DAY_END_SLACK_MILLIS).coerceAtLeast(0)
+      val next = OneTimeWorkRequestBuilder<ReportWorker>()
+        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        .setConstraints(online)
+        .build()
+      WorkManager.getInstance(context).enqueueUniqueWork("$NAME-day-end", ExistingWorkPolicy.REPLACE, next)
     }
   }
 }

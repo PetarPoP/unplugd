@@ -25,6 +25,8 @@ import {
   getStructEncoder,
   getU16Decoder,
   getU16Encoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   getU8Decoder,
@@ -83,6 +85,11 @@ export type Challenge = {
   totalStaked: bigint;
   bump: number;
   vaultBump: number;
+  /**
+   * Length of one day in seconds: 86 400 for real challenges, shorter for
+   * demos. Last, so the offsets the Android app reads stay the same.
+   */
+  daySeconds: number;
 };
 
 export type ChallengeArgs = {
@@ -102,6 +109,11 @@ export type ChallengeArgs = {
   totalStaked: number | bigint;
   bump: number;
   vaultBump: number;
+  /**
+   * Length of one day in seconds: 86 400 for real challenges, shorter for
+   * demos. Last, so the offsets the Android app reads stay the same.
+   */
+  daySeconds: number;
 };
 
 /** Gets the encoder for {@link ChallengeArgs} account data. */
@@ -122,6 +134,7 @@ export function getChallengeEncoder(): FixedSizeEncoder<ChallengeArgs> {
       ["totalStaked", getU64Encoder()],
       ["bump", getU8Encoder()],
       ["vaultBump", getU8Encoder()],
+      ["daySeconds", getU32Encoder()],
     ]),
     (value) => ({ ...value, discriminator: CHALLENGE_DISCRIMINATOR }),
   );
@@ -144,6 +157,7 @@ export function getChallengeDecoder(): FixedSizeDecoder<Challenge> {
     ["totalStaked", getU64Decoder()],
     ["bump", getU8Decoder()],
     ["vaultBump", getU8Decoder()],
+    ["daySeconds", getU32Decoder()],
   ]);
 }
 
@@ -222,5 +236,5 @@ export async function fetchAllMaybeChallenge(
 }
 
 export function getChallengeSize(): number {
-  return 114;
+  return 118;
 }

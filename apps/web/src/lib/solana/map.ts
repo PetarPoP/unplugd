@@ -6,7 +6,10 @@ import { ChallengeState, type Challenge as ChallengeAccount, type Participant, t
 import type { Challenge, DayResult, Invite, Player, Pool, Tone, WeekStats } from '../data/types'
 import { shortAddress } from './wallet'
 
-export const SECONDS_PER_DAY = 86_400
+/** Unix time when day `day` (0-based) starts; day `days` is the oracle's extra day after the last one. */
+export function dayStart(challenge: Pick<ChallengeAccount, 'start' | 'daySeconds'>, day: number): number {
+  return Number(challenge.start) + day * challenge.daySeconds
+}
 
 const tones: Tone[] = ['violet', 'lime', 'teal', 'salmon']
 
@@ -26,8 +29,8 @@ function countBits(mask: bigint): number {
 }
 
 /** Index of the day running at `nowSec` (0-based); negative before the start. */
-export function dayIndex(challenge: Pick<ChallengeAccount, 'start'>, nowSec: number): number {
-  return Math.floor((nowSec - Number(challenge.start)) / SECONDS_PER_DAY)
+export function dayIndex(challenge: Pick<ChallengeAccount, 'start' | 'daySeconds'>, nowSec: number): number {
+  return Math.floor((nowSec - Number(challenge.start)) / challenge.daySeconds)
 }
 
 /**
@@ -139,8 +142,7 @@ export function toWeek(challenge: ChallengeAccount, me: Participant, nowSec: num
   let daysTotal = 0
   let daysWithinLimit = 0
   days.forEach((result, d) => {
-    const dayStart = Number(challenge.start) + d * SECONDS_PER_DAY
-    if (dayStart < from || (result !== 'won' && result !== 'lost')) return
+    if (dayStart(challenge, d) < from || (result !== 'won' && result !== 'lost')) return
     daysTotal++
     if (result === 'won') daysWithinLimit++
   })

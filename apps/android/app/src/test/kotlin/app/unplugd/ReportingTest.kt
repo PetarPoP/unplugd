@@ -39,8 +39,8 @@ class ReportingTest {
   }
 
   /** A Challenge account written field by field in the order of programs/unplugd/idl/unplugd.json. */
-  private fun challengeAccount(days: Short, start: Long, state: Byte): ByteArray =
-    ByteBuffer.allocate(120).order(ByteOrder.LITTLE_ENDIAN).apply {
+  private fun challengeAccount(days: Short, start: Long, state: Byte, daySeconds: Int = 86_400): ByteArray =
+    ByteBuffer.allocate(118).order(ByteOrder.LITTLE_ENDIAN).apply {
       put(byteArrayOf(119, -6, -95, 121, 119, 81, 22, -48)) // discriminator (IDL `accounts`)
       put(ByteArray(32)) // pool
       putLong(7) // challenge_id
@@ -51,12 +51,27 @@ class ReportingTest {
       putLong(start)
       put(ByteArray(32)) // oracle
       put(state) // state: Active = 0, Settled = 1
+      putShort(1) // participants
+      putLong(50_000_000) // total_staked
+      put(255.toByte()) // bump
+      put(254.toByte()) // vault_bump
+      putInt(daySeconds)
     }.array()
 
   @Test
-  fun `reads start, days and state from a Challenge account`() {
+  fun `reads start, days, state and day length from a Challenge account`() {
     assertEquals(ChallengeSchedule(start, 14), parseChallengeSchedule(challengeAccount(14, start, 0)))
     assertEquals(ChallengeSchedule(start, 14, settled = true), parseChallengeSchedule(challengeAccount(14, start, 1)))
+    assertEquals(ChallengeSchedule(start, 3, daySeconds = 300), parseChallengeSchedule(challengeAccount(3, start, 0, 300)))
+  }
+
+  @Test
+  fun `short days have short windows`() {
+    val short = ChallengeSchedule(start, days = 3, daySeconds = 300)
+    assertEquals(start * 1000 + 300_000 until start * 1000 + 600_000, dayWindowMillis(short, 1))
+    assertEquals(listOf(0, 1), daysToReport(short, emptySet(), start * 1000 + 650_000))
+    assertEquals(start * 1000 + 900_000, nextDayEnd(short, start * 1000 + 650_000))
+    assertNull(nextDayEnd(short, start * 1000 + 900_000))
   }
 
   @Test

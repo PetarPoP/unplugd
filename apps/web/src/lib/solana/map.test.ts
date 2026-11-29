@@ -4,7 +4,7 @@ import { ChallengeState, Mode, type Challenge, type Participant } from '../../ge
 import { PROGRAM_ADDRESS } from './config'
 import { findChallengePda } from './program'
 import {
-  SECONDS_PER_DAY,
+  dayStart,
   dayIndex,
   history,
   longestStreak,
@@ -19,6 +19,7 @@ import {
 const ME: Address = address('9Hzk9rpjBKRMDpcSVq4i5NGpd73jMAmyfYU63gFMNJLL')
 const OTHER: Address = address('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
 const START = 1_800_000_000 // a fixed day boundary
+const SECONDS_PER_DAY = 86_400
 
 function challenge(days = 7, stake = 70_000_000n): Challenge {
   return {
@@ -36,6 +37,7 @@ function challenge(days = 7, stake = 70_000_000n): Challenge {
     totalStaked: stake * 2n,
     bump: 255,
     vaultBump: 254,
+    daySeconds: SECONDS_PER_DAY,
   }
 }
 
@@ -107,6 +109,13 @@ describe('toChallenge', () => {
     expect(toChallenge(OTHER, challenge(3), participant([], []), during(4)).reportable).toBe(false)
     const settled = { ...challenge(3), state: ChallengeState.Settled }
     expect(toChallenge(OTHER, settled, participant([], []), during(1)).reportable).toBe(false)
+  })
+
+  it("counts days in the challenge's own day length", () => {
+    const short = { ...challenge(3), daySeconds: 300 }
+    expect(dayStart(short, 2)).toBe(START + 600)
+    expect(dayIndex(short, START + 599)).toBe(1)
+    expect(toChallenge(OTHER, short, participant([0], []), START + 610).history).toEqual(['won', 'future', 'today'])
   })
 })
 

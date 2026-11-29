@@ -12,9 +12,10 @@ pub const MAX_MEMBERS: usize = 16;
 /// `Participant::reported_days` is a u64 bitmap, one bit per day.
 pub const MAX_DAYS: u16 = 64;
 pub const MINUTES_PER_DAY: u16 = 24 * 60;
-pub const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
-/// How long after the last day the oracle can still report, before `settle`.
-pub const REPORT_GRACE_SECONDS: i64 = SECONDS_PER_DAY;
+/// The longest day, and the one real challenges use.
+pub const SECONDS_PER_DAY: u32 = 24 * 60 * 60;
+/// The shortest day (two minutes, so a 1-minute limit can be broken), for demos and tests.
+pub const MIN_DAY_SECONDS: u32 = 120;
 
 /// The crew's shared pot. Lost stakes flow into `pool_vault`.
 #[account]
@@ -82,6 +83,9 @@ pub struct Challenge {
     pub total_staked: u64,
     pub bump: u8,
     pub vault_bump: u8,
+    /// Length of one day in seconds: 86 400 for real challenges, shorter for
+    /// demos. Last, so the offsets the Android app reads stay the same.
+    pub day_seconds: u32,
 }
 
 impl Challenge {
@@ -92,12 +96,25 @@ impl Challenge {
 
     /// Unix time when day `day` (0-based) ends.
     pub fn day_end(&self, day: u16) -> Option<i64> {
-        self.start.checked_add(i64::from(day).checked_add(1)?.checked_mul(SECONDS_PER_DAY)?)
+        let days_done = i64::from(day).checked_add(1)?;
+        self.start.checked_add(days_done.checked_mul(i64::from(self.day_seconds))?)
     }
 
-    /// Unix time after which nothing more can be reported and `settle` can run.
+    /// How many minutes one day has: 1440 for real days.
+    pub fn day_minutes(&self) -> u16 {
+        // day_seconds is at most 86 400, so this fits.
+        (self.day_seconds / 60) as u16
+    }
+
+    /// Players can join until the end of the first day.
+    pub fn join_until(&self) -> Option<i64> {
+        self.day_end(0)
+    }
+
+    /// Unix time after which nothing more can be reported and `settle` can
+    /// run: the oracle gets one more day after the last one.
     pub fn settle_after(&self) -> Option<i64> {
-        self.day_end(self.days.checked_sub(1)?)?.checked_add(REPORT_GRACE_SECONDS)
+        self.day_end(self.days)
     }
 }
 

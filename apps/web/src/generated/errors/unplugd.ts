@@ -67,6 +67,10 @@ export const UNPLUGD_ERROR__INSUFFICIENT_POOL = 0x1787; // 6023
 export const UNPLUGD_ERROR__WRONG_RECIPIENT = 0x1788; // 6024
 /** AlreadyRefunded: The refund was already claimed */
 export const UNPLUGD_ERROR__ALREADY_REFUNDED = 0x1789; // 6025
+/** InvalidDayLength: A day lasts whole minutes, between 120 and 86400 seconds */
+export const UNPLUGD_ERROR__INVALID_DAY_LENGTH = 0x178a; // 6026
+/** LimitLongerThanDay: A short day needs a daily limit shorter than the day */
+export const UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY = 0x178b; // 6027
 
 export type UnplugdError =
   | typeof UNPLUGD_ERROR__ALREADY_APPROVED
@@ -81,10 +85,12 @@ export type UnplugdError =
   | typeof UNPLUGD_ERROR__INSUFFICIENT_POOL
   | typeof UNPLUGD_ERROR__INVALID_AMOUNT
   | typeof UNPLUGD_ERROR__INVALID_DAILY_LIMIT
+  | typeof UNPLUGD_ERROR__INVALID_DAY_LENGTH
   | typeof UNPLUGD_ERROR__INVALID_DAYS
   | typeof UNPLUGD_ERROR__INVALID_GOAL
   | typeof UNPLUGD_ERROR__INVALID_NAME
   | typeof UNPLUGD_ERROR__JOIN_CLOSED
+  | typeof UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY
   | typeof UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS
   | typeof UNPLUGD_ERROR__NOT_ORACLE
   | typeof UNPLUGD_ERROR__NOT_POOL_MEMBER
@@ -111,10 +117,12 @@ if (process.env["NODE_ENV"] !== "production") {
     [UNPLUGD_ERROR__INSUFFICIENT_POOL]: `The pool does not hold enough for this payout`,
     [UNPLUGD_ERROR__INVALID_AMOUNT]: `The payout amount must be more than zero`,
     [UNPLUGD_ERROR__INVALID_DAILY_LIMIT]: `The daily limit must be between 1 and 1440 minutes`,
+    [UNPLUGD_ERROR__INVALID_DAY_LENGTH]: `A day lasts whole minutes, between 120 and 86400 seconds`,
     [UNPLUGD_ERROR__INVALID_DAYS]: `A challenge lasts between 1 and 64 days`,
     [UNPLUGD_ERROR__INVALID_GOAL]: `The pool goal must be more than zero`,
     [UNPLUGD_ERROR__INVALID_NAME]: `The pool name is empty or longer than 40 bytes`,
     [UNPLUGD_ERROR__JOIN_CLOSED]: `Joining is closed after the first day`,
+    [UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY]: `A short day needs a daily limit shorter than the day`,
     [UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS]: `A payout needs approval from more than half of the members`,
     [UNPLUGD_ERROR__NOT_ORACLE]: `Only the challenge's oracle can report days`,
     [UNPLUGD_ERROR__NOT_POOL_MEMBER]: `Only pool members can do this`,

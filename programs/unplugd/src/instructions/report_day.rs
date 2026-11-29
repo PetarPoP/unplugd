@@ -37,6 +37,8 @@ pub fn handle_report_day(ctx: Context<ReportDay>, day: u16, minutes: u16) -> Res
     require!(ctx.accounts.participant.reported_days & bit == 0, UnplugdError::DayAlreadyReported);
     ctx.accounts.participant.reported_days |= bit;
 
+    // A day has no more minutes than its length (short demo days are minutes long).
+    let minutes = minutes.min(challenge.day_minutes());
     let over_limit = minutes > challenge.daily_limit_min;
     let mut loss = 0;
     if over_limit {

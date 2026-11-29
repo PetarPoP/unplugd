@@ -51,7 +51,7 @@ impl Game {
 
     /// Moves the clock to the end of the challenge plus the grace period.
     fn finish(&mut self) {
-        warp(&mut self.env.svm, 14 * DAY + REPORT_GRACE_SECONDS);
+        warp(&mut self.env.svm, 15 * DAY);
     }
 
     fn participant(&self) -> Participant {
@@ -136,7 +136,7 @@ fn settle_waits_for_the_last_day_and_the_grace_period() {
     g.report(13, 10).unwrap();
     assert_err(g.settle(), UnplugdError::ChallengeNotOver);
 
-    warp(&mut g.env.svm, REPORT_GRACE_SECONDS);
+    warp(&mut g.env.svm, DAY);
     g.settle().unwrap();
     assert_eq!(read::<Challenge>(&g.env.svm, &g.challenge).state, ChallengeState::Settled);
     assert_err(g.settle(), UnplugdError::ChallengeSettled);
@@ -256,4 +256,43 @@ fn a_payout_checks_members_amount_and_recipient() {
         send(&mut env.svm, execute_payout_ix(&creator, &pool, 1, &env.mint, &outsider_token), &env.creator),
         UnplugdError::WrongRecipient,
     );
+}
+
+#[test]
+fn a_short_day_challenge_runs_on_its_own_clock() {
+    let mut env = setup();
+    let oracle = Keypair::new();
+    env.svm.airdrop(&oracle.pubkey(), 1_000_000_000).unwrap();
+    let creator = env.creator.pubkey();
+    send(&mut env.svm, create_pool_ix(&creator, &env.mint, 1, "Demo", 10 * USDC), &env.creator).unwrap();
+    let pool = pool_pda(&creator, 1);
+    let day = 300;
+    let short = CreateChallengeArgs { days: 3, day_seconds: day as u32, daily_limit_min: 2, ..args(1, now(&env.svm), oracle.pubkey()) };
+    send(&mut env.svm, create_challenge_ix(&creator, &pool, &env.mint, short), &env.creator).unwrap();
+    let challenge = challenge_pda(&pool, 1);
+    send(&mut env.svm, join_challenge_ix(&creator, &pool, &challenge, &env.mint, &env.creator_token), &env.creator).unwrap();
+    let report = |env: &mut Env, d: u16| {
+        let ix = report_day_ix(&oracle.pubkey(), &pool, &challenge, &creator, &env.mint, d, 60);
+        send(&mut env.svm, ix, &oracle)
+    };
+
+    warp(&mut env.svm, day - 1);
+    assert_err(report(&mut env, 0), UnplugdError::DayNotOver);
+    warp(&mut env.svm, 1);
+    // 60 minutes do not fit a 5-minute day: counted as 5, over the 2-minute limit.
+    let meta = report(&mut env, 0).unwrap();
+    let event = day_reported(&meta);
+    assert_eq!((event.minutes, event.over_limit), (5, true));
+    let (late, late_token) = player(&mut env);
+    send(&mut env.svm, join_pool_ix(&late.pubkey(), &pool), &late).unwrap();
+    assert_err(
+        send(&mut env.svm, join_challenge_ix(&late.pubkey(), &pool, &challenge, &env.mint, &late_token), &late),
+        UnplugdError::JoinClosed,
+    );
+
+    // Three days, then one more for the oracle.
+    warp(&mut env.svm, 3 * day - 1);
+    assert_err(send(&mut env.svm, settle_ix(&creator, &challenge), &env.creator), UnplugdError::ChallengeNotOver);
+    warp(&mut env.svm, 1);
+    send(&mut env.svm, settle_ix(&creator, &challenge), &env.creator).unwrap();
 }

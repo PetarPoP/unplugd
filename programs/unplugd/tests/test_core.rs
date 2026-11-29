@@ -96,6 +96,12 @@ fn create_challenge_checks_the_rules_and_membership() {
     try_args(|a| a.days = MAX_DAYS + 1, UnplugdError::InvalidDays);
     try_args(|a| a.stake = 13, UnplugdError::StakeTooSmall);
     try_args(|a| a.start -= 1, UnplugdError::StartInPast);
+    try_args(|a| a.day_seconds = MIN_DAY_SECONDS - 1, UnplugdError::InvalidDayLength);
+    try_args(|a| a.day_seconds = SECONDS_PER_DAY + 1, UnplugdError::InvalidDayLength);
+    // A 3-hour limit cannot be broken in a 10-minute day.
+    try_args(|a| a.day_seconds = 600, UnplugdError::LimitLongerThanDay);
+    try_args(|a| (a.day_seconds, a.daily_limit_min) = (600, 10), UnplugdError::LimitLongerThanDay);
+    try_args(|a| (a.day_seconds, a.daily_limit_min) = (150, 1), UnplugdError::InvalidDayLength);
 
     let (outsider, _) = player(&mut env);
     assert_err(

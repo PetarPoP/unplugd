@@ -16,8 +16,18 @@ const val EVENT_RETENTION_MILLIS = 6 * DAY_MILLIS
 /** A challenge the player is in, and the days already sent for it. */
 data class TrackedChallenge(val address: String, val reported: Set<Int> = emptySet())
 
-/** `start` (Unix seconds), `days` and whether it is settled, read from the challenge's on-chain account. */
-data class ChallengeSchedule(val start: Long, val days: Int, val settled: Boolean = false)
+/**
+ * `start` (Unix seconds), `days`, whether it is settled and the length of one
+ * day in seconds (86 400, or shorter for demos), read from the challenge's on-chain account.
+ */
+data class ChallengeSchedule(
+  val start: Long,
+  val days: Int,
+  val settled: Boolean = false,
+  val daySeconds: Long = DAY_MILLIS / 1000,
+) {
+  val dayMillis: Long get() = daySeconds * 1000
+}
 
 /** True once nothing of the challenge can be reported anymore: settled, or every day too old. */
 fun isOver(schedule: ChallengeSchedule, now: Long): Boolean =
@@ -25,9 +35,13 @@ fun isOver(schedule: ChallengeSchedule, now: Long): Boolean =
 
 /** Day `day` (0-based) runs from `start + day` days to `start + day + 1` days, as in the program. */
 fun dayWindowMillis(schedule: ChallengeSchedule, day: Int): LongRange {
-  val from = schedule.start * 1000 + day * DAY_MILLIS
-  return from until from + DAY_MILLIS
+  val from = schedule.start * 1000 + day * schedule.dayMillis
+  return from until from + schedule.dayMillis
 }
+
+/** When the next day of the challenge ends (Unix millis), or null after the last day. */
+fun nextDayEnd(schedule: ChallengeSchedule, now: Long): Long? =
+  (0 until schedule.days).map { dayWindowMillis(schedule, it).last + 1 }.firstOrNull { it > now }
 
 /** Finished days that still need a report and whose events Android still has. */
 fun daysToReport(schedule: ChallengeSchedule, reported: Set<Int>, now: Long): List<Int> =
@@ -41,20 +55,25 @@ private const val DAYS_OFFSET = 59
 private const val START_OFFSET = 61
 private const val STATE_OFFSET = 101
 private const val STATE_SETTLED: Byte = 1
+private const val DAY_SECONDS_OFFSET = 114
+private const val CHALLENGE_SIZE = DAY_SECONDS_OFFSET + 4
 
 /**
  * The schedule from a `Challenge` account's data, or null if the data is not a
  * Challenge. Offsets follow the field order in programs/unplugd/idl/unplugd.json:
  * discriminator, pool, challenge_id, mode, daily_limit_min, stake, days, start,
- * oracle, state.
+ * oracle, state, participants, total_staked, bump, vault_bump, day_seconds.
  */
 fun parseChallengeSchedule(data: ByteArray): ChallengeSchedule? {
-  if (data.size <= STATE_OFFSET || !data.copyOfRange(0, 8).contentEquals(CHALLENGE_DISCRIMINATOR)) return null
+  if (data.size < CHALLENGE_SIZE || !data.copyOfRange(0, 8).contentEquals(CHALLENGE_DISCRIMINATOR)) return null
   val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+  val daySeconds = buffer.getInt(DAY_SECONDS_OFFSET).toLong() and 0xffffffffL
+  if (daySeconds == 0L) return null
   return ChallengeSchedule(
     start = buffer.getLong(START_OFFSET),
     days = buffer.getShort(DAYS_OFFSET).toInt() and 0xffff,
     settled = data[STATE_OFFSET] == STATE_SETTLED,
+    daySeconds = daySeconds,
   )
 }
 
