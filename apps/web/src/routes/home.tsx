@@ -15,6 +15,7 @@ import { tellAppAboutChallenges } from '../lib/androidApp'
 import { refreshResources } from '../lib/solana/resource'
 import { formatMinutes } from '../lib/format'
 import { isFreePlay } from '../lib/challengeForm'
+import { daysOverAtEnd, placesByOver } from '../lib/results'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
 import { type Challenge, type Player, useCrew, useMyChallenge, useMyChallenges, useMyName, usePool } from '../lib/data'
@@ -188,19 +189,16 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
  */
 function Results({ challenge, free }: { challenge: Challenge; free: boolean }) {
   const { t } = useI18n()
-  // Days never reported count as over, as at the claim.
-  const over = (p: Player) => p.daysOver + p.unreportedDays
-  const ranked = [...useCrew()].sort((a, b) => over(a) - over(b))
-  // Until the oracle's last report the last day counts as lost, so a staked result can still get better.
-  const provisional = !free && Date.now() / 1000 < challenge.settleAfter
+  const places = placesByOver(useCrew())
+  // An unreported day counts as over, but the oracle can still report it until someone claims.
+  const provisional = !free && places.some(({ player }) => player.unreportedDays > 0)
   return (
     <section aria-label={t.crew.results} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2">
       <h2 className="m-0 px-1 font-display text-[22px] font-bold">{t.crew.results}</h2>
       {provisional && <p className="m-0 px-1 text-[13px] text-ink-soft">{t.crew.provisional}</p>}
       <ol className="stagger m-0 mt-2 flex list-none flex-col p-0">
-        {ranked.map((p) => (
-          // Ties share a place: 1 + everyone with fewer days over.
-          <ResultRow key={p.id} player={p} rank={1 + ranked.filter((q) => over(q) < over(p)).length} stake={free ? null : challenge.stake} />
+        {places.map(({ player, place }) => (
+          <ResultRow key={player.id} player={player} rank={place} stake={free ? null : challenge.stake} />
         ))}
       </ol>
       {!free && <CrewWallet />}
@@ -216,7 +214,7 @@ function ResultRow({ player: p, rank, stake }: { player: Player; rank: number; s
       <Avatar initial={p.initial} tone={p.tone} />
       <span className="flex flex-1 flex-col">
         <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
-        <span className="text-xs text-muted">{t.pool.daysOver(p.daysOver + p.unreportedDays)}</span>
+        <span className="text-xs text-muted">{t.pool.daysOver(daysOverAtEnd(p))}</span>
       </span>
       {stake !== null && (
         <span className="flex flex-col items-end">
@@ -281,7 +279,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
         </section>
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
           {Date.now() / 1000 >= challenge.endsAt ? <Results challenge={challenge} free={isFreePlay(challenge.stake)} /> : <TeamToday challenge={challenge} />}
-          <PoolCard showIcon={false} />
+          {Date.now() / 1000 < challenge.endsAt && <PoolCard showIcon={false} />}
         </div>
       </main>
     </div>

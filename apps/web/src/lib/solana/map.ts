@@ -92,11 +92,16 @@ export function longestStreak(days: DayResult[]): number {
  * would claim now, where days never reported still count as lost (`refundOf`).
  * Without the challenge (an invite) there is no result yet.
  */
-function resultOf(participant: Participant, challenge: ChallengeAccount | undefined): Pick<Player, 'getsBack' | 'unreportedDays'> {
-  if (!challenge || participant.refunded) return { getsBack: participant.staked - participant.lost, unreportedDays: 0 }
+/** Days of the challenge the oracle never reported for this player. */
+function unreportedOf(challenge: ChallengeAccount, participant: Participant): number {
   let unreported = 0
   for (let d = 0; d < challenge.days; d++) if (!bit(participant.reportedDays, d)) unreported++
-  return { getsBack: refundOf(challenge, participant), unreportedDays: unreported }
+  return unreported
+}
+
+function resultOf(participant: Participant, challenge: ChallengeAccount | undefined): Pick<Player, 'getsBack' | 'unreportedDays'> {
+  if (!challenge || participant.refunded) return { getsBack: participant.staked - participant.lost, unreportedDays: 0 }
+  return { getsBack: refundOf(challenge, participant), unreportedDays: unreportedOf(challenge, participant) }
 }
 
 export function toPlayer(participant: Participant, me: string | null, challenge?: ChallengeAccount): Player {
@@ -150,9 +155,7 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
 /** The same sum `claim_refund` pays: unreported days count as over the limit. */
 export function refundOf(challenge: ChallengeAccount, me: Participant): bigint {
   const remaining = me.staked - me.lost
-  let unreported = 0
-  for (let d = 0; d < challenge.days; d++) if (!bit(me.reportedDays, d)) unreported++
-  const penalty = BigInt(unreported) * (challenge.stake / BigInt(challenge.days))
+  const penalty = BigInt(unreportedOf(challenge, me)) * (challenge.stake / BigInt(challenge.days))
   return penalty >= remaining ? 0n : remaining - penalty
 }
 
