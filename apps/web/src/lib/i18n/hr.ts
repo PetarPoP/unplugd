@@ -84,7 +84,7 @@ const hr: Messages = {
     playAgain: 'Igraj opet s ovom ekipom',
     playAgainNote: (name) => `Svi iz izazova ${name} su u novom, bez novih pozivnica.`,
     results: 'Konačni rezultati',
-    provisional: 'Zadnji dan još nije prijavljen, pa se ovo još može popraviti.',
+    provisional: 'Neki dani još nisu prijavljeni i broje se kao preko dok ne budu.',
     lost: (amount) => `gubitak ${amount}`,
     getsBack: (amount) => `povrat ${amount}`,
     inWallet: (amount) => `${amount} USDC u novčaniku ekipe`,
