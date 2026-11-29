@@ -50,10 +50,31 @@ export interface Challenge {
 }
 
 export interface Pool {
+  /** The pool account's address. */
+  address: string
   name: string
   goalLabel: string
+  /** Everything lost stakes ever paid in. */
   collected: bigint
   goal: bigint
+  /** Everything paid out through approved payouts. */
+  paidOut: bigint
+  /** Wallets of the crew; payouts need a majority of them. */
+  members: string[]
+}
+
+/** A proposal to pay money out of the crew pool. */
+export interface Payout {
+  /** The payout account's address. */
+  address: string
+  /** Wallet that owns the receiving USDC account; null if that account is gone. */
+  recipient: string | null
+  amount: bigint
+  approvals: number
+  /** Approvals it needs: more than half of the members. */
+  needed: number
+  approvedByMe: boolean
+  executed: boolean
 }
 
 export interface WeekStats {

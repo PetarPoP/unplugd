@@ -3,8 +3,15 @@
 // easy to test. Nothing here is made up: what the chain does not know (today's
 // minutes, names) is null or derived from the wallet address.
 import type { MaybeAccount, MaybeEncodedAccount } from '@solana/kit'
-import { ChallengeState, decodeChallenge, type Challenge as ChallengeAccount, type Participant, type Pool as PoolAccount } from '../../generated'
-import type { Challenge, DayResult, Invite, Player, Pool, Tone, WeekStats } from '../data/types'
+import {
+  ChallengeState,
+  decodeChallenge,
+  type Challenge as ChallengeAccount,
+  type Participant,
+  type Payout as PayoutAccount,
+  type Pool as PoolAccount,
+} from '../../generated'
+import type { Challenge, DayResult, Invite, Payout, Player, Pool, Tone, WeekStats } from '../data/types'
 import { shortAddress } from './wallet'
 
 /** Unix time when day `day` (0-based) starts; day `days` is the oracle's extra day after the last one. */
@@ -131,9 +138,40 @@ export function refundOf(challenge: ChallengeAccount, me: Participant): bigint {
   return penalty >= remaining ? 0n : remaining - penalty
 }
 
-export function toPool(pool: PoolAccount): Pool {
-  // The program keeps one text per pool: what the crew saves for.
-  return { name: pool.name, goalLabel: pool.name, collected: pool.collected, goal: pool.goal }
+export function toPool(address: string, pool: PoolAccount): Pool {
+  return {
+    address,
+    // The program keeps one text per pool: what the crew saves for.
+    name: pool.name,
+    goalLabel: pool.name,
+    collected: pool.collected,
+    goal: pool.goal,
+    paidOut: pool.paidOut,
+    members: [...pool.members],
+  }
+}
+
+/** Approvals a payout needs, as the program's `is_majority`: more than half of the members. */
+export function approvalsNeeded(members: number): number {
+  return Math.floor(members / 2) + 1
+}
+
+export function toPayout(
+  address: string,
+  payout: PayoutAccount,
+  members: number,
+  recipientOwner: string | null,
+  me: string | null,
+): Payout {
+  return {
+    address,
+    recipient: recipientOwner,
+    amount: payout.amount,
+    approvals: payout.approvals.length,
+    needed: approvalsNeeded(members),
+    approvedByMe: me !== null && payout.approvals.includes(me as PayoutAccount['approvals'][number]),
+    executed: payout.executed,
+  }
 }
 
 /** Monday 00:00 local time of the week that contains `nowSec`. */
@@ -203,4 +241,23 @@ export function pickCurrent<T extends Candidate>(candidates: T[], nowSec: number
   const over = candidates.filter((c) => end(c) <= nowSec).sort((a, b) => end(a) - end(b))
   if (over[0]) return over[0]
   return [...candidates].sort((a, b) => Number(b.challenge.data.start - a.challenge.data.start))[0]
+}
+
+/** How many payouts the Pool screen reads: one RPC call takes at most 100 accounts. */
+export const PAYOUTS_SHOWN = 50
+
+/** Ids of the newest payouts: payouts are never closed, so a pool can have more than one call can read. */
+export function newestPayoutIds(payoutCount: bigint): bigint[] {
+  const count = Number(payoutCount)
+  const first = Math.max(0, count - PAYOUTS_SHOWN)
+  return Array.from({ length: count - first }, (_, i) => BigInt(first + i))
+}
+
+/**
+ * Whether a vote should also pay out, in the same transaction: only when it
+ * makes the majority and the payment cannot fail for lack of money or a
+ * missing receiving account (a failed payment would undo the vote).
+ */
+export function payWithVote(p: { approvalsAfterVote: number; members: number; inPool: bigint; amount: bigint; recipientExists: boolean }): boolean {
+  return p.approvalsAfterVote >= approvalsNeeded(p.members) && p.inPool >= p.amount && p.recipientExists
 }

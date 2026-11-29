@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Suspense } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { BottomNav } from '../components/BottomNav'
-import { PencilIcon, UserPlusIcon } from '../components/icons'
+import { UserPlusIcon } from '../components/icons'
+import { Payouts } from '../components/Payouts'
 import { Avatar, CountUsdc, DuelButton, IconLink, MonoLabel, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { type Pool as PoolData, useCrew, usePool } from '../lib/data'
-import { usdc as toUnits } from '../lib/solana/amount'
 
 export const Route = createFileRoute('/pool')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -23,10 +23,7 @@ function Pool() {
 function PoolScreen({ pool }: { pool: PoolData }) {
   const { t, usdc } = useI18n()
   const players = useCrew()
-  const [goalLabel, setGoalLabel] = useState(pool.goalLabel)
-  const [goal, setGoal] = useState(Number(pool.goal / 1_000_000n))
-  const goalUnits = toUnits(goal)
-  const progress = goalUnits > 0n ? Number((pool.collected * 100n) / goalUnits) : 0
+  const progress = pool.goal > 0n ? Number((pool.collected * 100n) / pool.goal) : 0
   const byPaid = [...players].sort((a, b) => Number(b.paidToPool - a.paidToPool))
 
   return (
@@ -42,39 +39,20 @@ function PoolScreen({ pool }: { pool: PoolData }) {
       </header>
 
       <section aria-label={t.pool.goalAria} className="flex flex-col gap-3 rounded-[28px] bg-lime p-[18px] text-on-accent">
-        <label htmlFor="goal" className="font-mono text-[11px] font-bold tracking-[1.5px]">
-          {t.pool.savingFor}
-        </label>
-        <div className="flex h-[52px] items-center gap-2 rounded-2xl bg-on-accent/8 px-3.5">
-          <input
-            id="goal"
-            type="text"
-            placeholder={t.pool.goalPlaceholder}
-            value={goalLabel}
-            onChange={(e) => setGoalLabel(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent font-display text-2xl font-extrabold text-on-accent outline-none"
-          />
-          <PencilIcon size={18} />
-        </div>
-        <div className="flex items-end justify-between gap-2.5">
+        <span className="font-mono text-[11px] font-bold tracking-[1.5px]">{t.pool.savingFor}</span>
+        <span className="font-display text-2xl font-extrabold">{pool.goalLabel}</span>
+        <div className="flex flex-wrap items-end justify-between gap-2.5">
           <span className="font-display text-[52px] leading-[0.9] font-extrabold tracking-[-1.5px]">
             <CountUsdc amount={pool.collected} /> <span className="text-lg tracking-normal">USDC</span>
           </span>
-          <label className="flex h-10 items-center gap-1.5 rounded-full bg-on-accent/8 px-3 text-[13px] font-semibold">
-            {t.pool.target}
-            <input
-              type="number"
-              min={1}
-              aria-label={t.pool.targetAria}
-              value={goal}
-              onChange={(e) => setGoal(Number(e.target.value))}
-              className="w-[52px] bg-transparent font-display text-xl font-extrabold text-on-accent outline-none"
-            />
-          </label>
+          <span className="pb-1 text-[13px] font-semibold">{t.pool.targetOf(usdc(pool.goal))}</span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-on-accent/12">
           <div className="grow-x h-3 rounded-full bg-white/85 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
         </div>
+        {pool.paidOut > 0n && (
+          <span className="text-[13px] font-semibold">{t.pool.paidOutLine(usdc(pool.paidOut), usdc(pool.collected - pool.paidOut))}</span>
+        )}
       </section>
 
       <section aria-label={t.pool.playersAria} className="rounded-3xl bg-card px-3.5 pt-3.5 pb-1.5">
@@ -95,6 +73,9 @@ function PoolScreen({ pool }: { pool: PoolData }) {
           ))}
         </ul>
       </section>
+      <Suspense fallback={null}>
+        <Payouts pool={pool} />
+      </Suspense>
       <BottomNav />
     </Screen>
   )
