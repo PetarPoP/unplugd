@@ -24,6 +24,7 @@ import com.google.androidbrowserhelper.trusted.TwaLauncher
  *   unplugd://link?wallet=…&signature=…   kept only if the signature checks out
  *   unplugd://challenge?address=…         its schedule is read from the chain
  *   unplugd://today?from=<unix seconds>    reopens Home with the screen time since then (display only)
+ * A link to the site itself (an invite...) opens that page in the app (App Links).
  */
 class MainActivity : Activity() {
   private lateinit var store: Store
@@ -35,6 +36,8 @@ class MainActivity : Activity() {
   private var linkRejected = false
   /** Screen time the page asked for with `unplugd://today`, passed on the next page load. */
   private var today: TodayMinutes? = null
+  /** The site page a tapped link points at, opened instead of the usual page on the next load. */
+  private var page: String? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -64,6 +67,13 @@ class MainActivity : Activity() {
 
   private fun handleDeepLink(intent: Intent?) {
     val uri = intent?.data ?: return
+    if (uri.scheme == "https" && uri.host == Uri.parse(BuildConfig.SITE_URL).host) {
+      page = (uri.encodedPath?.takeIf { it.isNotEmpty() } ?: "/") + (uri.encodedQuery?.let { "?$it" } ?: "")
+      // A running activity keeps its page; drop the launcher so onResume opens this one.
+      launcher?.destroy()
+      launcher = null
+      return
+    }
     if (uri.scheme != "unplugd") return
     when (uri.host) {
       "link" -> {
@@ -135,9 +145,11 @@ class MainActivity : Activity() {
       tracked = store.challenges.map { it.address },
       rejected = linkRejected,
       today = today,
+      page = page,
     )
     linkRejected = false
     today = null
+    page = null
     // Chrome verifies the site most reliably and opens it without a URL bar.
     val twa = TwaLauncher(this, CHROME.takeIf { isInstalled(it) })
     launcher = twa
@@ -209,8 +221,17 @@ fun isTodayStart(fromMillis: Long, nowMillis: Long): Boolean = fromMillis in (no
  * the page sends a deep link for any it is missing (apps/web/src/lib/androidApp.ts).
  * Home also gets `today=<from>:<minutes>:<at>` after the page asked for it
  * (minutes empty when Android cannot tell).
+ * A `page` from a tapped site link (path and query) wins, so an invite opens
+ * even before the phone is linked; the link page comes on the next launch.
  */
-fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean, today: TodayMinutes? = null): String {
+fun webAppPath(
+  device: String?,
+  tracked: List<String>,
+  rejected: Boolean,
+  today: TodayMinutes? = null,
+  page: String? = null,
+): String {
+  if (page != null) return page + (if ('?' in page) "&" else "?") + "tracked=${tracked.joinToString(",")}"
   val query = buildList {
     if (device != null) add("device=$device")
     if (device != null && rejected) add("rejected=1")
