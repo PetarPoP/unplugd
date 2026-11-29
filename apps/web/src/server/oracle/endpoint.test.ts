@@ -1,14 +1,19 @@
 // The status codes are a contract with the Android app (T24): 400 / 401
 // make it drop a day, 503 makes it keep the day and retry.
+import type { Signature } from '@solana/kit'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { handleReportRequest } from './endpoint'
 import * as report from './report'
+import * as send from './send'
 import { newSigner, signedReport } from './test-helpers'
 
 vi.mock('./report', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./report')>()
   return { ...actual, verifyDayReport: vi.fn(actual.verifyDayReport) }
 })
+
+// No chain in unit tests: each test says what sending `report_day` returns.
+vi.mock('./send', () => ({ sendReportDay: vi.fn() }))
 
 let body: Awaited<ReturnType<typeof signedReport>>
 
@@ -28,10 +33,41 @@ function post(payload: unknown) {
 }
 
 describe('POST /api/sot/report', () => {
-  it('keeps a verified day queued with 503 and Retry-After until report_day is sent (T29)', async () => {
+  it('answers 200 with the signature once report_day is confirmed', async () => {
+    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: true, signature: 'sig1' as Signature })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const res = await post(body)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ signature: 'sig1' })
+    expect(send.sendReportDay).toHaveBeenLastCalledWith(
+      expect.objectContaining({ user: body.wallet, challenge: body.challenge, day: body.day, minutes: body.minutes }),
+    )
+  })
+
+  it('answers 400 when the program rejects the day for good', async () => {
+    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'rejected', error: 'DayAlreadyReported' })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const res = await post(body)
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'DayAlreadyReported' })
+  })
+
+  it('tells the phone when to come back for a day that is not over yet', async () => {
+    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'DayNotOver', retryAfter: 120 })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
     const res = await post(body)
     expect(res.status).toBe(503)
-    expect(res.headers.get('retry-after')).toBe('3600')
+    expect(res.headers.get('retry-after')).toBe('120')
+    expect(await res.json()).toEqual({ error: 'DayNotOver' })
+  })
+
+  it('keeps the day queued with 503 and Retry-After when sending fails on our side', async () => {
+    vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: false, reason: 'unavailable', error: 'rpc down' })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    const res = await post(body)
+    expect(res.status).toBe(503)
+    expect(res.headers.get('retry-after')).toBe('300')
     expect(await res.json()).toEqual({ error: 'report-day-unavailable' })
   })
 
