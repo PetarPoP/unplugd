@@ -275,6 +275,15 @@ screens are in `src/components/StatusScreens.tsx`.
   day; then anyone can `settle`. In `claim_refund`, **a day that was
   never reported counts as over the limit**, so turning off tracking
   does not pay.
+- **A claim waits for the final reports.** `settle` ends `report_days`,
+  and every day still only in D1 would then count as over the limit.
+  So the app's claim (`claimRefund`, `src/lib/solana/game.ts`) first
+  asks the server to finish the reports and only settles when the
+  answer says `done`; otherwise it shows "Results are still being
+  recorded" and the player tries again. Three days after `settleAfter`
+  it settles anyway, so a lost oracle key cannot lock stakes. Anyone
+  calling `settle` directly skips this; closing that gap needs a
+  program change (see TASKS.md).
 - A payout needs approvals from more than half of the current members;
   the proposer's vote counts. Anyone can execute it once it has them.
 - No `unwrap()` on user data. Use `require!` and your own
@@ -297,10 +306,18 @@ screens are in `src/components/StatusScreens.tsx`.
   on-chain (participant, day in range and over, not settled), then
   stored in D1 (`chain_reports`, the record; the first report of a day
   wins) and answered `200 { stored }`. Nothing is sent per day. Once
-  the last day is over, `sendFinalReport` (`src/server/oracle/final.ts`)
-  sends `report_days` for the player. It runs when a report arrives
-  after the last day, and from Home through the server function
-  `finalizeMyChallenge` (any page may call it; it is idempotent).
+  the last day is over, `report_days` is sent once per player
+  (`src/server/oracle/final.ts`, `finalize.ts`). It runs when a report
+  arrives after the last day (in the background, `waitUntil`), and
+  through the server function `finalizeMyChallenge` (any page may call
+  it; it is idempotent): Home asks again with a growing wait until the
+  answer says `done`, and a claim asks first (§6.3). One run sends at
+  most 4 players (a Worker call has 50 subrequests on the free plan);
+  `done` stays false until none are left. There is no cron yet, so
+  reports only go out while someone has the app open or reports.
+- Until then the page shows the stored days (`getPendingReports`) as
+  results: over the limit is lost, within it won. The chain wins where
+  it has a day.
 
 ### 6.5 SOT source: Android only
 No web API can read screen time, on Android or iOS (File System Access

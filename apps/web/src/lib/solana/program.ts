@@ -22,7 +22,7 @@ import { PROGRAM_ADDRESS } from './config'
 export const programConfig = { programAddress: PROGRAM_ADDRESS }
 
 /**
- * The key the oracle signs `report_day` with (T09 / T29); public, so it can
+ * The key the oracle signs `report_days` with (T09 / T29 / T45); public, so it can
  * live in env. Defaults to the one in .env.example, for builds without .env
  * (Cloudflare Workers Builds).
  */
