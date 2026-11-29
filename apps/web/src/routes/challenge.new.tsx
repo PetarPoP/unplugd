@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { ShareIcon, UserIcon, UsersIcon } from '../components/icons'
 import { BackButton, MonoLabel, NumberField, PrimaryCta, Screen, SlideThumb } from '../components/ui'
 import { DEMO_DAY_SECONDS, DEMO_LIMIT_MIN, formProblem, isFreePlay, type FormProblem } from '../lib/challengeForm'
-import { useCreateChallenge } from '../lib/data'
+import { ConnectWallet } from '../components/Wallet'
+import { useCreateChallenge, useWallet } from '../lib/data'
 import { errorText } from '../lib/errorText'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
@@ -43,6 +44,7 @@ function NewChallenge() {
   const [days, setDays] = useState(14)
   const [target, setTarget] = useState(200)
   const createChallenge = useCreateChallenge()
+  const wallet = useWallet()
   const [goal, setGoal] = useState('')
   const [status, setStatus] = useState<Status>(null)
   const [inviteCode, setInviteCode] = useState<string | null>(null)
@@ -88,6 +90,9 @@ function NewChallenge() {
           <BackButton />
           <h1 className="m-0 font-display text-[28px] font-bold">{t.newChallenge.title}</h1>
         </header>
+
+        {/* Without a wallet the form cannot start; connect right here instead of hunting for Settings. */}
+        {wallet.ready && !wallet.address && <ConnectWallet />}
 
         <div role="group" aria-label={t.newChallenge.playMode} className="relative grid grid-cols-2 gap-1.5 rounded-[22px] bg-card p-1.5">
           <SlideThumb count={2} index={mode === 'solo' ? 0 : 1} pad="0.375rem" gap="0.375rem" className="rounded-[17px]" />

@@ -74,7 +74,8 @@ function ConnectStep() {
   )
 }
 
-type LinkState = { idle: true } | { signing: true } | { linked: true } | { rejected: true } | { error: string }
+/** `linked` holds the deep link, so a tap can open it when the automatic try is blocked. */
+type LinkState = { idle: true } | { signing: true } | { linked: string } | { rejected: true } | { error: string }
 
 function LinkStep({ wallet, device, rejected }: { wallet: string; device: string; rejected: boolean }) {
   const { t } = useI18n()
@@ -85,15 +86,21 @@ function LinkStep({ wallet, device, rejected }: { wallet: string; device: string
     setState({ signing: true })
     try {
       const signature = await signText(deviceLinkMessage(wallet, device))
-      setState({ linked: true })
-      // The app stores the link and reopens unplugd.
-      window.location.href = linkUrl(wallet, signature)
+      const url = linkUrl(wallet, signature)
+      setState({ linked: url })
+      // The app stores the link and reopens unplugd. Chrome may block this,
+      // because it runs after the wallet, not on a tap; then the button opens it.
+      window.location.href = url
     } catch (e) {
       setState({ error: e instanceof Error ? e.message : String(e) })
     }
   }
 
-  // After linking the button stays: if the app did not come back, the player can sign again.
+  function onTap() {
+    if ('linked' in state) window.location.href = state.linked
+    else void link()
+  }
+
   const busy = 'signing' in state
   const note =
     'signing' in state ? t.linkDevice.signing
@@ -121,8 +128,10 @@ function LinkStep({ wallet, device, rejected }: { wallet: string; device: string
           ))}
         </dl>
       </div>
-      <PrimaryCta onClick={() => void link()} disabled={busy} note={note}>
-        {'idle' in state || 'signing' in state ? t.linkDevice.link : t.linkDevice.retry}
+      <PrimaryCta onClick={onTap} disabled={busy} note={note}>
+        {'linked' in state ? t.linkDevice.backToApp
+        : 'idle' in state || 'signing' in state ? t.linkDevice.link
+        : t.linkDevice.retry}
       </PrimaryCta>
     </Screen>
   )
