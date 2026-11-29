@@ -9,6 +9,7 @@ import { THEME_COOKIE } from '../lib/prefs'
 import { rememberAppLaunch } from '../lib/androidApp'
 import { setupPwa } from '../lib/pwa'
 import { client, registerMobileWallet } from '../lib/solana/client'
+import { registerTestWallet } from '../lib/solana/testWallet'
 import { getPrefs } from '../server/prefs'
 import appCss from '../styles.css?url'
 
@@ -46,6 +47,8 @@ function RootDocument({ children }: { children: ReactNode }) {
   const prefs = Route.useLoaderData()
   useEffect(setupPwa, [])
   useEffect(registerMobileWallet, [])
+  // Devnet only (SOLANA_CHAIN): play without a wallet app.
+  useEffect(registerTestWallet, [])
   useEffect(rememberAppLaunch, [])
   return (
     <html lang={prefs.locale} className={prefs.theme === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
