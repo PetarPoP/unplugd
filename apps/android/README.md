@@ -12,6 +12,19 @@ native screen asks for "Usage access" once.
   `build-tools/36.0.0`. With the Android command-line tools:
   `android sdk install platforms/android-36 build-tools/36.0.0 platform-tools`.
 
+## Install on a phone (one command)
+
+From the repo root, with the phone on USB and USB debugging on:
+
+```sh
+pnpm android                  # build, install and open, against the deployed site
+pnpm android --local          # against your own `pnpm dev` (port 3000), over the cable
+pnpm android --site https://… # another site
+pnpm android --no-build       # install the last build again
+```
+
+It installs on every connected phone (`scripts/android.mjs`).
+
 ## Build and test
 
 ```sh
