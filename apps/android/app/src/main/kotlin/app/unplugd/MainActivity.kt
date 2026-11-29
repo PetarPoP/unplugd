@@ -237,7 +237,11 @@ fun webAppPath(
 ): String {
   // The page's login (T38); base58 and base64url need no URL encoding.
   val login = session?.let { "&session=$it" } ?: ""
-  if (page != null) return page + (if ('?' in page) "&" else "?") + "tracked=${tracked.joinToString(",")}" + login
+  if (page != null) {
+    // A tapped link must not bring its own session (someone else's login) or app state.
+    val clean = withoutParams(page, setOf("session", "tracked", "today"))
+    return clean + (if ('?' in clean) "&" else "?") + "tracked=${tracked.joinToString(",")}" + login
+  }
   val query = buildList {
     if (device != null) add("device=$device")
     if (device != null && rejected) add("rejected=1")
@@ -246,4 +250,11 @@ fun webAppPath(
     if (device == null && today != null) add("today=${today.from}:${today.minutes ?: ""}:${today.at}")
   }.joinToString("&")
   return (if (device != null) "/link-device" else "/home") + "?" + query + login
+}
+
+/** `path?query` without the given query parameters. */
+fun withoutParams(page: String, names: Set<String>): String {
+  val path = page.substringBefore('?')
+  val kept = page.substringAfter('?', "").split('&').filter { it.isNotEmpty() && it.substringBefore('=') !in names }
+  return if (kept.isEmpty()) path else path + "?" + kept.joinToString("&")
 }

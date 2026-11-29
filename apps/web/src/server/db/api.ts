@@ -57,14 +57,14 @@ function withSession<T>(input: unknown): WithSession<T> {
   return input as WithSession<T>
 }
 
-/** The player's current challenge: the newest one not over yet, else the newest one. */
+/** The player's running free challenge (until the extra reporting day ends), or null. A free challenge has nothing to claim, so once over it simply leaves Home. */
 export const getMyGame = createServerFn({ method: 'POST' })
   .validator((input: unknown) => withSession(input))
   .handler(async ({ data }): Promise<DbGame | null> => {
     const id = await player(data.session)
     const all = await challengesOf(await db(), id)
     const now = nowSec()
-    const current = all.find((c) => now < c.start + (c.days + 1) * c.day_seconds) ?? all[0]
+    const current = all.find((c) => now < c.start + (c.days + 1) * c.day_seconds)
     return current ? gameOf(current, id) : null
   })
 

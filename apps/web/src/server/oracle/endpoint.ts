@@ -56,6 +56,9 @@ export async function handleReportRequest(request: Request, db?: Db): Promise<Re
     }
   }
 
+  // A phone reporting for itself only plays free challenges; on-chain ones need the wallet link (AGENTS.md §6.4).
+  if (result.report.user === result.report.device) return Response.json({ error: 'not-a-participant' }, { status: 400 })
+
   const sent = await sendReportDay(result.report)
   if (sent.ok) return Response.json({ signature: sent.signature })
   if (sent.reason === 'rejected') {

@@ -36,7 +36,8 @@ const SOURCE_KEY = 'unplugd-session-source'
 
 /** The app's session from this launch's URL, kept for later pages. Call on the first render. */
 export function rememberSession() {
-  const fromUrl = new URLSearchParams(window.location.search).get(SESSION_PARAM)
+  // The app appends its own last, after anything a tapped link carried.
+  const fromUrl = new URLSearchParams(window.location.search).getAll(SESSION_PARAM).at(-1)
   if (!fromUrl) return
   write(SESSION_KEY, fromUrl)
   write(SOURCE_KEY, 'app')

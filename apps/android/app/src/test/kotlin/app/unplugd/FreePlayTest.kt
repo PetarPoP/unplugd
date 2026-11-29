@@ -25,6 +25,14 @@ class FreePlayTest {
   }
 
   @Test
+  fun `a tapped link cannot bring its own session`() {
+    assertEquals(
+      "/j/X?a=1&tracked=T&session=mine",
+      webAppPath(null, listOf("T"), rejected = false, page = "/j/X?session=theirs&a=1&tracked=Z&today=1:2:3", session = "mine"),
+    )
+  }
+
+  @Test
   fun `a free challenge's schedule comes from the site`() {
     assertEquals(
       ChallengeSchedule(start = 1_800_000_000, days = 3, settled = false, daySeconds = 600, free = true),
