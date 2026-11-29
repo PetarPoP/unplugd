@@ -47,6 +47,11 @@ pnpm cf-deploy             # vite build && wrangler deploy
   Without it, `POST /api/sot/report` answers 503 and the phone keeps the
   days queued.
 - `pnpm preview` runs the built Worker locally (workerd) on port 4173.
+- Cloudflare Workers Builds (deploy on push) works with its defaults, from
+  the repo root: `pnpm run build` also writes `.wrangler/deploy/config.json`
+  there (`scripts/wrangler-redirect.mjs`), so `npx wrangler deploy` finds
+  this Worker. Its build has no `.env`: the `VITE_*` values fall back to
+  `.env.example`'s, and a demo RPC URL goes in the build's variables.
 
 ### Testing on a phone
 

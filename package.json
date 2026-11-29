@@ -5,7 +5,7 @@
   "scripts": {
     "task": "node scripts/task.mjs",
     "dev": "pnpm --filter @unplugd/web dev",
-    "build": "pnpm --filter @unplugd/web build",
+    "build": "pnpm --filter @unplugd/web build && node scripts/wrangler-redirect.mjs",
     "codegen": "pnpm --filter @unplugd/web codegen",
     "demo": "pnpm --filter @unplugd/web demo",
     "android": "node scripts/android.mjs",
