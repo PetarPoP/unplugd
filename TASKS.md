@@ -66,7 +66,8 @@ Crew members duel once a day for a sticker, by screen time (T44) or in a
 wiki race through Wikipedia, checked click by click on the server (T47).
 Staked days are stored in the database and go on-chain once per player after
 the last day (`report_days`); Home and Stats show the stored days meanwhile,
-and a claim waits for the final reports (T45).
+and a claim waits for the final reports (T45). The phones send live minutes
+every 3 minutes while the screen is on, and Home mutes old ones (T52).
 
 ## Overview
 
@@ -123,6 +124,7 @@ and a claim waits for the final reports (T45).
 | T49 | Cron backstop for final reports (Cloudflare cron trigger): finalize every staked challenge that is over, so the reports do not depend on someone opening the app | `feat/final-reports-cron` | P1 | T45 | |
 | T50 | Program: `settle` oracle-only until `settleAfter` + a grace period, so nobody can settle before the final reports (needs a redeploy; today only the app's claim waits) | `program/settle-grace` | P1 | T45 | |
 | T51 | Duel stakes in money: a 1v1 loss counted in the database and paid out with the final report | `feat/duel-stakes` | P2 | T45 | |
+| T52 | ~~Live crew minutes every few minutes, not every 15+~~ (done) | `fix/live-often` | P0 | T43 | punff |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -334,6 +336,13 @@ Testing on phones: nobody could see how much time the others had left, and the n
 - **Nicknames**: asked once on Home, changed in Settings (`getMe`, `saveName`, up to 16 bytes). The crew sees them instead of addresses.
 - **No pool target**: the form asks for a challenge name; the pot is whatever the crew loses. On-chain `create_pool` still wants a target above 0, so the form sends the smallest one and no screen shows it.
 - Checked in the browser on the local database: the nickname prompt, a phone's signed live minutes showing on the other player's open Home within a minute, the new form; light and dark, en and hr. Tests for the live endpoint (signature, day, age, membership).
+
+### T52 · Live crew minutes every few minutes (done)
+Testing on two phones: the others' minutes on Home showed up late or not at all. The live minutes went out with the 15-minute report job, which Doze and app standby stretch to an hour or more, so they were often older than the server's 15-minute limit; a 10-minute demo day got none.
+- `LiveWorker` (Android) sends only the live minutes, as a chain of one-time jobs: every 3 minutes, or a third of a short demo day, at least 1 minute. It starts on each app open and new challenge, and every report run starts it again if it stopped (a reboot). It stops when no free challenge runs or is still to start.
+- Screen time only grows while the screen is on, and then Doze does not hold back short jobs; while it is off the jobs wait, but the minutes do not change. Unchanged minutes are sent again only after 10 minutes, so the server's time stays fresh without a request every 3 minutes. The report job keeps the schedules, so a live run reads neither the chain nor the site.
+- Home reloads the crew every 30 s (was 60 s). Minutes older than 20 minutes are muted with "N min ago", and the crew is ranked fresh, then old, then no minutes yet (`src/lib/crewRank.ts`).
+- Checked on a Samsung A54 against the deployed site with the screen on: chained runs 3 to 4 minutes apart (the phone batches jobs a little), `live … 200` whenever the minutes grew, plus a run on each app open. Tests for the send, interval and stop rules (Android) and for the ranking (web).
 
 ### T46 · Results and where the pool money came from (done)
 Testing: a finished challenge did not show who lost what, and Pool did not say where its money came from. Decided with the team: the pot is not won by one person; it belongs to the crew (the on-chain pool, the crew wallet) and leaves only through a payout most of the crew approves.

@@ -370,12 +370,16 @@ check-in (see README, "Where SOT comes from").
 - A phone without a wallet link reports free challenges for itself (its own
   key as the wallet). On-chain challenges still need the link, and their days
   wait until it exists.
-- **Live minutes** (T43): every 15 minutes and on each app open, the phone
-  sends today's minutes so far for every running free challenge to
-  `POST /api/sot/live`, signed by the device key (`liveMessage`). They are
-  only shown to the crew; a day's result still comes from its report after it
-  ends. Home refreshes them every minute without a loading state
-  (`refreshResources`).
+- **Live minutes** (T43, T52): on each app open and then every 3 minutes
+  (`LiveWorker`, a chain of one-time jobs; a third of a short demo day, at
+  least 1 minute), the phone sends today's minutes so far for every running
+  free challenge to `POST /api/sot/live`, signed by the device key
+  (`liveMessage`). Unchanged minutes are sent again only after 10 minutes.
+  The minutes only grow while the screen is on, which is when Doze lets the
+  jobs run on time. They are only shown to the crew; a day's result still
+  comes from its report after it ends. Home refreshes them every 30 s without
+  a loading state (`refreshResources`) and mutes minutes older than 20
+  minutes (`src/lib/crewRank.ts`).
 - New tables or columns: a new numbered file in `apps/web/migrations/`,
   never an edit of an applied one. `pnpm db:migrate` locally; `pnpm cf-deploy`
   applies them remotely.

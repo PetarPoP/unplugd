@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Sends every finished, unreported challenge day to the oracle
- * (`POST /api/sot/report`), and today's minutes so far (`/api/sot/live`, T43).
+ * (`POST /api/sot/report`); today's minutes so far go out from [LiveWorker].
  * Runs every 15 minutes (WorkManager's shortest period), so missed days catch up as soon
  * as the phone is online again.
  */
@@ -38,7 +38,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val (wallet, linkSignature) = store.link ?: (store.deviceKey.address to "")
     if (!usage.hasAccess()) return@withContext Result.success()
 
-    val active = activeChallenges(store, usage)
+    val active = activeChallenges(store)
     // The oracle asked for a retry at retryAt; the run scheduled below comes back then.
     if (System.currentTimeMillis() >= store.retryAt) {
       val reporter = Reporter(store, usage, wallet, linkSignature)
@@ -56,20 +56,21 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
   /**
    * The tracked challenges that still run, with their schedules; drops the finished ones.
-   * Sends each free one's live minutes on the way: before any day report and even while the
-   * oracle asks for a retry, so an on-chain day it keeps refusing cannot hide them from the crew.
+   * Keeps the schedules for [LiveWorker] and starts its chain if it stopped (a reboot, a force stop).
    */
-  private fun activeChallenges(store: Store, usage: UsageSource): List<Pair<TrackedChallenge, ChallengeSchedule>> =
-    store.challenges.mapNotNull { challenge ->
+  private fun activeChallenges(store: Store): List<Pair<TrackedChallenge, ChallengeSchedule>> {
+    val active = store.challenges.mapNotNull { challenge ->
       val schedule = ChainReader.challengeSchedule(challenge.address) ?: return@mapNotNull null
-      val now = System.currentTimeMillis()
-      if (isOver(schedule, now)) {
+      if (isOver(schedule, System.currentTimeMillis())) {
         store.untrack(challenge.address)
         return@mapNotNull null
       }
-      if (schedule.free) sendLive(store.deviceKey, usage, challenge.address, schedule, now)
       challenge to schedule
     }
+    store.schedules = active.associate { (challenge, schedule) -> challenge.address to schedule }
+    LiveWorker.ensure(applicationContext)
+    return active
+  }
 
   private inner class Reporter(
     private val store: Store,
@@ -100,26 +101,6 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
       }
       return true
-    }
-  }
-
-  /** Screen time so far today, so the crew sees it live (T43). Display only, so a failure is just logged. */
-  private fun sendLive(key: DeviceKey, usage: UsageSource, address: String, schedule: ChallengeSchedule, now: Long) {
-    val day = runningDay(schedule, now) ?: return
-    val minutes = usage.minutes(dayWindowMillis(schedule, day).first, now) ?: return
-    val connection = URL("${BuildConfig.SITE_URL}/api/sot/live").openConnection() as HttpURLConnection
-    try {
-      connection.requestMethod = "POST"
-      connection.doOutput = true
-      connection.connectTimeout = 15_000
-      connection.readTimeout = 30_000
-      connection.setRequestProperty("content-type", "application/json")
-      connection.outputStream.use { it.write(liveBody(key, address, day, minutes, now / 1000).toByteArray()) }
-      Log.i(TAG, "live $address day $day: $minutes min, ${connection.responseCode}")
-    } catch (e: IOException) {
-      Log.w(TAG, "live failed", e)
-    } finally {
-      connection.disconnect()
     }
   }
 

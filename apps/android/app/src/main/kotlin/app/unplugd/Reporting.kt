@@ -147,6 +147,40 @@ fun runningDay(schedule: ChallengeSchedule, now: Long): Int? {
   return day.takeIf { it in 0 until schedule.days }
 }
 
+/** The last live minutes the server took for a challenge: its day, the minutes and when (Unix millis). */
+data class LiveSent(val day: Int, val minutes: Int, val at: Long)
+
+/**
+ * How often live minutes go out while a free challenge runs (T52). Screen time only grows while
+ * the screen is on, and then Doze does not hold back short work, so a few minutes is on time.
+ */
+const val LIVE_INTERVAL_MILLIS = 3 * 60_000L
+const val LIVE_MIN_INTERVAL_MILLIS = 60_000L
+
+/** Unchanged minutes are sent again after this, so the crew sees they are still current. */
+const val LIVE_RESEND_MILLIS = 10 * 60_000L
+
+/** Send unless the server already has these minutes for this day, from less than LIVE_RESEND_MILLIS ago. */
+fun shouldSendLive(last: LiveSent?, day: Int, minutes: Int, now: Long): Boolean =
+  last == null || last.day != day || last.minutes != minutes || now - last.at >= LIVE_RESEND_MILLIS
+
+/** A short demo day gets about three sends per day; never more often than once a minute. */
+fun liveInterval(schedule: ChallengeSchedule): Long =
+  minOf(LIVE_INTERVAL_MILLIS, schedule.dayMillis / 3).coerceAtLeast(LIVE_MIN_INTERVAL_MILLIS)
+
+/**
+ * When the live minutes go out next: the shortest interval of the running free challenges, or the
+ * first start of one still to come. Null when no free challenge runs or will, which ends the chain.
+ */
+fun nextLiveDelay(schedules: List<ChallengeSchedule>, now: Long): Long? =
+  schedules.filter { it.free && !it.settled }.mapNotNull { s ->
+    when {
+      runningDay(s, now) != null -> liveInterval(s)
+      now < s.start * 1000 -> s.start * 1000 - now
+      else -> null
+    }
+  }.minOrNull()?.coerceAtLeast(LIVE_MIN_INTERVAL_MILLIS)
+
 /** Body of `POST /api/sot/live`: screen time so far in the running day, signed by the device key (T43). */
 fun liveBody(key: DeviceKey, challenge: String, day: Int, minutes: Int, atSeconds: Long): String {
   val signature = Base64.getEncoder().encodeToString(key.sign(liveMessage(key.address, challenge, day, minutes, atSeconds)))

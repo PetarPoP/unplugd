@@ -106,8 +106,16 @@ oracle never sees it.
 A WorkManager job sends every finished day it still has events for
 (6 days) as `POST /api/sot/report`, signed by the phone's Ed25519 device
 key. It runs 20 s after each day ends (or at the oracle's `Retry-After`),
-and hourly as a catch-up. 200 or 400 / 401: the day is done. 401 `bad-link-signature`:
+and every 15 minutes as a catch-up. 200 or 400 / 401: the day is done. 401 `bad-link-signature`:
 the link is dropped and the days wait for a new link. 503: it waits for
 `Retry-After`. A day that is never sent counts as over the limit on-chain.
+
+`LiveWorker` sends today's minutes so far for every running free
+challenge (`POST /api/sot/live`) so the crew sees them: a chain of
+one-time jobs, every 3 minutes (a third of a short demo day, at least
+1 minute), started on each app open and kept alive by the report job.
+It skips a send when the minutes did not change, unless the last one is
+10 minutes old. While the screen is off Doze delays the next run, but
+screen time does not grow then either.
 
 Android 10+ (`minSdk` 29).
