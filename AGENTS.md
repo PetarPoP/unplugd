@@ -244,14 +244,16 @@ screens are in `src/components/StatusScreens.tsx`.
 | --- | --- | --- |
 | `Pool` | `["pool", creator, pool_id]` | name, goal (e.g. "Weekend on Hvar", 600 USDC), members, collected, paid out, payout count |
 | `pool_vault` | `["pool_vault", pool]` | token account with the pool money |
-| `Challenge` | `["challenge", pool, challenge_id]` | mode (`Sot`), daily limit (min), stake per player, number of days, start, oracle, state |
+| `Challenge` | `["challenge", pool, challenge_id]` | mode (`Sot`), daily limit (min), stake per player, number of days, start, oracle, state, day length (s) |
 | `Participant` | `["participant", challenge, user]` | staked, lost, reported days and lost days (bitmaps, bit d = day d), refunded |
 | `stake_vault` | `["stake_vault", challenge]` | token account with the stakes |
 | `Payout` | `["payout", pool, payout_id]` | recipient token account, amount, approvals, executed |
 
 - Limits (in `state.rs`): pool name up to 40 bytes, up to 16 members,
-  challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days. Players
-  can join a challenge until the end of its first day.
+  challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days, a day
+  of 60–86 400 s (86 400 for real challenges; shorter ones are for demos
+  and tests, and their limit must be shorter than the day). Players can
+  join a challenge until the end of its first day.
 - Instructions: `create_pool`, `join_pool`, `create_challenge`,
   `join_challenge` (pays the stake), `report_day` (signed by the
   oracle), `settle` / `claim_refund` (after the end), `propose_payout`,

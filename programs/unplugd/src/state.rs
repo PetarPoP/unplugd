@@ -100,6 +100,12 @@ impl Challenge {
         self.start.checked_add(days_done.checked_mul(i64::from(self.day_seconds))?)
     }
 
+    /// How many minutes one day has: 1440 for real days.
+    pub fn day_minutes(&self) -> u16 {
+        // day_seconds is at most 86 400, so this fits.
+        (self.day_seconds / 60) as u16
+    }
+
     /// Players can join until the end of the first day.
     pub fn join_until(&self) -> Option<i64> {
         self.day_end(0)

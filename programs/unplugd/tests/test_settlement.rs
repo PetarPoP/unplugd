@@ -267,7 +267,7 @@ fn a_short_day_challenge_runs_on_its_own_clock() {
     send(&mut env.svm, create_pool_ix(&creator, &env.mint, 1, "Demo", 10 * USDC), &env.creator).unwrap();
     let pool = pool_pda(&creator, 1);
     let day = 300;
-    let short = CreateChallengeArgs { days: 3, day_seconds: day as u32, ..args(1, now(&env.svm), oracle.pubkey()) };
+    let short = CreateChallengeArgs { days: 3, day_seconds: day as u32, daily_limit_min: 2, ..args(1, now(&env.svm), oracle.pubkey()) };
     send(&mut env.svm, create_challenge_ix(&creator, &pool, &env.mint, short), &env.creator).unwrap();
     let challenge = challenge_pda(&pool, 1);
     send(&mut env.svm, join_challenge_ix(&creator, &pool, &challenge, &env.mint, &env.creator_token), &env.creator).unwrap();
@@ -279,7 +279,10 @@ fn a_short_day_challenge_runs_on_its_own_clock() {
     warp(&mut env.svm, day - 1);
     assert_err(report(&mut env, 0), UnplugdError::DayNotOver);
     warp(&mut env.svm, 1);
-    report(&mut env, 0).unwrap();
+    // 60 minutes do not fit a 5-minute day: counted as 5, over the 2-minute limit.
+    let meta = report(&mut env, 0).unwrap();
+    let event = day_reported(&meta);
+    assert_eq!((event.minutes, event.over_limit), (5, true));
     let (late, late_token) = player(&mut env);
     send(&mut env.svm, join_pool_ix(&late.pubkey(), &pool), &late).unwrap();
     assert_err(

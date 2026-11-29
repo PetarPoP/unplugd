@@ -47,6 +47,13 @@ env var of the same purpose) and keeps them in memory.
    with `unplugd-oracle` directly. Both are safe to run again.
 6. `pnpm demo status` at any time: the day, each player's days
    (`ok` / `over` / `-`), losses and the pool.
+7. `pnpm demo finish` once the last day and the oracle's extra day are
+   over: it settles the challenge and claims each scripted player's
+   refund (unreported days go to the pool). The demo phone claims its own
+   in the app.
+
+Short days use a 5-minute limit (a 10-minute day has only 10 minutes of
+screen time), and the scripted minutes are scaled to match.
 
 `.demo/state.json` (git-ignored) holds the pool and challenge addresses.
 Run `create` again for a fresh challenge.

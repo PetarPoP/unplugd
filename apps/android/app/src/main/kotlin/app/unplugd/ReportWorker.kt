@@ -28,7 +28,12 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
     val (wallet, linkSignature) = store.link ?: return@withContext Result.success()
-    if (!usage.hasAccess() || System.currentTimeMillis() < store.retryAt) return@withContext Result.success()
+    if (!usage.hasAccess()) return@withContext Result.success()
+    if (System.currentTimeMillis() < store.retryAt) {
+      // Keep the chain going: the oracle asked for a retry at retryAt, not an hour later.
+      runAt(applicationContext, store.retryAt)
+      return@withContext Result.success()
+    }
 
     val reporter = Reporter(store, usage, wallet, linkSignature)
     var nextEnd: Long? = null
@@ -42,7 +47,9 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
       if (!reporter.report(challenge, schedule)) break
     }
-    nextEnd?.let { runAt(applicationContext, it) }
+    // The next day end, or the oracle's retry time if that comes first (e.g. a 503 after the last day).
+    val retry = store.retryAt.takeIf { it > System.currentTimeMillis() }
+    listOfNotNull(nextEnd, retry).minOrNull()?.let { runAt(applicationContext, it) }
     Result.success()
   }
 
@@ -120,9 +127,13 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     /** Slack after a day ends, so the chain's clock has passed it too. */
     private const val DAY_END_SLACK_MILLIS = 20_000L
 
-    /** One run right after the next day ends, so a day is sent soon after it ends, not up to an hour later. */
-    private fun runAt(context: Context, dayEnd: Long) {
-      val delay = (dayEnd - System.currentTimeMillis() + DAY_END_SLACK_MILLIS).coerceAtLeast(0)
+    /**
+     * One run just after `at` (a day end or the oracle's retry time), so a day
+     * is sent soon after it ends, not up to an hour later. REPLACE also cancels
+     * the run that calls this, which is fine: it is its last step.
+     */
+    private fun runAt(context: Context, at: Long) {
+      val delay = (at - System.currentTimeMillis() + DAY_END_SLACK_MILLIS).coerceAtLeast(0)
       val next = OneTimeWorkRequestBuilder<ReportWorker>()
         .setInitialDelay(delay, TimeUnit.MILLISECONDS)
         .setConstraints(online)

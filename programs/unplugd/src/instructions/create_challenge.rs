@@ -61,6 +61,11 @@ pub fn handle_create_challenge(ctx: Context<CreateChallenge>, args: CreateChalle
         (MIN_DAY_SECONDS..=SECONDS_PER_DAY).contains(&args.day_seconds),
         UnplugdError::InvalidDayLength
     );
+    // Real days allow the full 1..=1440 above; a short day needs a limit it can go over.
+    require!(
+        args.day_seconds == SECONDS_PER_DAY || u32::from(args.daily_limit_min) * 60 < args.day_seconds,
+        UnplugdError::InvalidDailyLimit
+    );
 
     ctx.accounts.challenge.set_inner(Challenge {
         pool: ctx.accounts.pool.key(),

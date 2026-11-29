@@ -13,8 +13,11 @@ import { findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstructionAs
 import { getTransferSolInstruction } from '@solana-program/system'
 import { signBytes, type Address, type Instruction, type KeyPairSigner } from '@solana/kit'
 import {
+  ChallengeState,
   fetchChallenge,
   fetchMaybeParticipant,
+  getClaimRefundInstructionAsync,
+  getSettleInstruction,
   fetchPool,
   findParticipantPda,
   findPoolPda,
@@ -267,12 +270,40 @@ async function status() {
   }
 }
 
+/** After the last day and the oracle's extra day: settle, then each scripted player claims the refund. */
+async function finish() {
+  const { pool, challenge, start, daySeconds } = loadState()
+  const c = await fetchChallenge(rpc, challenge)
+  const settleAt = start + (c.data.days + 1) * daySeconds
+  const players = await crew()
+  if (c.data.state === ChallengeState.Active) {
+    if (Date.now() / 1000 < settleAt) {
+      console.log(`Too early: settle opens ${new Date(settleAt * 1000).toLocaleString()} (one day after the last day).`)
+      return
+    }
+    const caller = players[0]
+    if (!caller) throw new Error('The demo crew is empty')
+    console.log(`settle -> ${await send(caller.wallet, [getSettleInstruction({ caller: caller.wallet, challenge }, programConfig)])}`)
+  }
+  for (const player of players) {
+    const [address] = await findParticipantPda({ challenge, user: player.wallet.address }, programConfig)
+    const participant = await fetchMaybeParticipant(rpc, address)
+    if (!participant.exists || participant.data.refunded) continue
+    const ix = await getClaimRefundInstructionAsync(
+      { user: player.wallet, pool, challenge, mint: USDC_MINT, userToken: await usdcAccount(player.wallet.address), tokenProgram: TOKEN_PROGRAM_ADDRESS },
+      programConfig,
+    )
+    console.log(`${player.member.name} refund -> ${await send(player.wallet, [ix])}`)
+  }
+}
+
 const commands: Record<string, () => unknown> = {
   keys,
   fund,
   create,
   report: () => report(process.argv.includes('--direct')),
   status,
+  finish,
 }
 
 const command = commands[process.argv[2] ?? '']
