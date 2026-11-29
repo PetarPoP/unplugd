@@ -6,7 +6,7 @@ import { BookIcon } from '../components/icons'
 import { BackButton, MonoLabel, PrimaryCta, Screen } from '../components/ui'
 import { WikiArticle } from '../components/WikiArticle'
 import type { GameResult, WikiScore } from '../lib/games/types'
-import { clicksOf } from '../lib/games/wiki'
+import { clicksOf, SETTLE_SLACK_S } from '../lib/games/wiki'
 import { followLink, loadCurrentArticle, loadRace, reportHidden, sayReady, type Article, type WikiRaceView } from '../lib/games/wikiClient'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
@@ -26,8 +26,9 @@ function raceErrorText(t: Messages, error: unknown): string {
   return Object.hasOwn(known, code) ? known[code]! : t.wiki.errors.unknown
 }
 
-/** Nothing can change any more: decided, declined, or loaded once the day was over (that load decides it). */
-const settled = (view: WikiRaceView | null) => view !== null && (view.result !== null || view.status === 'declined' || view.now >= view.deadline)
+/** Nothing can change any more: decided, declined, or loaded once the day was over and the decision's wait passed (that load decides it). */
+const settled = (view: WikiRaceView | null) =>
+  view !== null && (view.result !== null || view.status === 'declined' || view.now >= view.deadline + SETTLE_SLACK_S)
 
 /** The race, loaded again every few seconds while the page is visible, until nothing can change. */
 function useRace(duelId: string) {

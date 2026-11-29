@@ -44,7 +44,10 @@ A game adds four things around that duel:
 - `wiki`, the wiki race (T47): the same start and target Wikipedia article
   for both, in the language the sender picks. Both press Ready and start
   together; every click goes to the server, which checks that the link is on
-  the article the player is on (`src/server/wiki/`). First one to the target
-  wins; same second: fewer clicks. Articles are shown in our own viewer
-  (`src/components/WikiArticle.tsx`): sanitized, no images, only article
-  links clickable, with the CC BY-SA attribution and a source link.
+  the article the player is on (`src/server/wiki/`), and only links the
+  viewer shows count (`WIKI_FURNITURE_CLASSES` in `wiki.ts` is shared by
+  both). First one to the target wins; same second: fewer clicks; the
+  result waits `SETTLE_SLACK_S` for clicks still being written. Articles are
+  shown in our own viewer (`src/components/WikiArticle.tsx`): sanitized, no
+  images, only article links clickable, with the CC BY-SA attribution and a
+  source link.

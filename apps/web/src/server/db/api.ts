@@ -202,11 +202,13 @@ export const sendDuelRequest = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const me = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
-    if (!challenge) throw new DuelError('not-a-member')
+    if (!challenge || !(await isMember(await db(), challenge.id, me))) throw new DuelError('not-a-member')
     if (!isDuelGame(data.game)) throw new DuelError('bad-game')
+    const now = nowSec()
+    // Before `prepare`, which may fetch from Wikipedia: a duel that cannot be sent costs nothing.
+    if (runningDay(challenge, now) === null) throw new DuelError('not-running')
     const created = await SERVER_GAMES[data.game].prepare(data.options)
     const duel = { id: newId(), from: me, to: String(data.to ?? '') }
-    const now = nowSec()
     await sendDuel(await db(), { ...duel, challenge, game: data.game, now })
     const deadline = expiresAt(challenge, { day: runningDay(challenge, now)! })
     try {

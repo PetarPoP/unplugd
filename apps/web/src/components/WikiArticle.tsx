@@ -4,40 +4,12 @@
 // stay clickable (as buttons); every other link becomes plain text.
 import DOMPurify from 'dompurify'
 import { useLayoutEffect, useRef } from 'react'
-import { normalizeTitle } from '../lib/games/wiki'
+import { linkTarget, WIKI_FURNITURE_CLASSES } from '../lib/games/wiki'
 import type { WikiLang } from '../lib/games/types'
 import type { Article } from '../lib/games/wikiClient'
 import { useI18n } from '../lib/i18n'
 
-/** Edit links, footnotes, navigation boxes and maintenance notices: not part of the text. */
-const FURNITURE = [
-  '.mw-editsection',
-  '.reference',
-  '.reflist',
-  '.mw-references-wrap',
-  '.navbox',
-  '.navbox-styles',
-  '.metadata',
-  '.ambox',
-  '.sistersitebox',
-  '.noprint',
-  '.mw-empty-elt',
-  '.thumb',
-  '.gallery',
-  '.infobox-image',
-  '.switcher-container',
-  'table.sidebar',
-].join(',')
-
-/** The article a `/wiki/Title` link points to, or null for any other link. */
-function linkTarget(href: string | null): string | null {
-  if (!href?.startsWith('/wiki/')) return null
-  try {
-    return normalizeTitle(decodeURIComponent(href.slice('/wiki/'.length)))
-  } catch {
-    return null
-  }
-}
+const FURNITURE = WIKI_FURNITURE_CLASSES.map((c) => `.${c}`).join(',')
 
 function articleNodes(article: Article): DocumentFragment {
   const fragment = DOMPurify.sanitize(article.html, {

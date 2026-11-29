@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
+import { SETTLE_SLACK_S } from '../../lib/games/wiki'
 import type { D1Statement, Db } from '../db/store'
 import { createRace, currentArticle, followLink, markReady, noteHidden, planRace, raceOf, resolveWikiDuels, type Loader, type RaceContext } from './races'
 import { WikiError, type Article } from './wikipedia'
@@ -155,7 +156,7 @@ describe('followLink', () => {
 })
 
 describe('finish', () => {
-  it('decides the duel once the first one there has their second, and stops the race', async () => {
+  it('decides the duel a few seconds after the first one there has their second, and stops the race', async () => {
     const { db, at } = await started()
     await followLink(at(START + 4), 'D', B, { from: 'Hvar', link: 'Croatia' })
     await followLink(at(START + 10), 'D', A, { from: 'Hvar', link: 'Croatia' })
@@ -163,34 +164,49 @@ describe('finish', () => {
     // B could still tie within the same second.
     expect((await raceOf(db, 'D', A)).duel.result).toBeNull()
     const { duel } = await raceOf(db, 'D', A)
-    await resolveWikiDuels(db, [duel], START + 21)
+    await resolveWikiDuels(db, [duel], START + 20 + SETTLE_SLACK_S)
+    expect(duel.result).toBeNull()
+    await resolveWikiDuels(db, [duel], START + 21 + SETTLE_SLACK_S)
     const result = JSON.parse((await raceOf(db, 'D', A)).duel.result!)
     expect(result).toMatchObject({ game: 'wiki', winner: 'from', from: { seconds: 20, path: ['Hvar', 'Croatia', 'Nikola Tesla'] }, to: { seconds: null } })
-    expect(await code(followLink(at(START + 22), 'D', B, { from: 'Croatia', link: 'Nikola Tesla' }))).toBe('over')
+    expect(await code(followLink(at(START + 22 + SETTLE_SLACK_S), 'D', B, { from: 'Croatia', link: 'Nikola Tesla' }))).toBe('over')
+  })
+
+  it('still counts a finish from the same second that is stored after the next poll', async () => {
+    const { db, at } = await started()
+    await followLink(at(START + 1), 'D', A, { from: 'Hvar', link: 'Croatia' })
+    await followLink(at(START + 1), 'D', B, { from: 'Hvar', link: 'Croatia' })
+    await followLink(at(START + 20), 'D', A, { from: 'Croatia', link: 'Nikola Tesla' })
+    const { duel } = await raceOf(db, 'D', A)
+    // B's finish is timed at +20 but written only after a poll at +21.
+    await resolveWikiDuels(db, [duel], START + 21)
+    await followLink(at(START + 20), 'D', B, { from: 'Croatia', link: 'Nikola Tesla' })
+    expect(JSON.parse((await raceOf(db, 'D', A)).duel.result!)).toMatchObject({ winner: 'draw', from: { seconds: 20 }, to: { seconds: 20 } })
   })
 
   it('times a click when it is stored, so a slow fetch cannot finish before a decision that missed it', async () => {
     const { db, at } = await started()
     await followLink(at(START + 1), 'D', A, { from: 'Hvar', link: 'Croatia' })
     await followLink(at(START + 1), 'D', B, { from: 'Hvar', link: 'Croatia' })
-    // B clicks the target at +19, but Wikipedia answers only at +22; A gets there at +20 and is decided at +21.
+    // B clicks the target at +19, but Wikipedia answers only after A (there at +20) has been decided.
+    const late = START + 22 + SETTLE_SLACK_S
     let now = START + 19
-    const slow = followLink({ db, load: async (l, t) => ((now = START + 22), load(l, t)), now, clock: () => now }, 'D', B, { from: 'Croatia', link: 'Nikola Tesla' })
+    const slow = followLink({ db, load: async (l, t) => ((now = late), load(l, t)), now, clock: () => now }, 'D', B, { from: 'Croatia', link: 'Nikola Tesla' })
     await followLink(at(START + 20), 'D', A, { from: 'Croatia', link: 'Nikola Tesla' })
     const { duel } = await raceOf(db, 'D', A)
-    await resolveWikiDuels(db, [duel], START + 21)
+    await resolveWikiDuels(db, [duel], START + 21 + SETTLE_SLACK_S)
     await slow
     const result = JSON.parse((await raceOf(db, 'D', A)).duel.result!)
     expect(result).toMatchObject({ winner: 'from', from: { seconds: 20 } })
-    expect((await raceOf(db, 'D', B)).me.finishedAt).toBe(START + 22)
+    expect((await raceOf(db, 'D', B)).me.finishedAt).toBe(late)
   })
 
   it('is a draw when nobody gets there by the deadline, also when the race never started', async () => {
     const { db } = await setup()
     const { duel } = await raceOf(db, 'D', A)
-    await resolveWikiDuels(db, [duel], DEADLINE - 1)
+    await resolveWikiDuels(db, [duel], DEADLINE + SETTLE_SLACK_S - 1)
     expect(duel.result).toBeNull()
-    await resolveWikiDuels(db, [duel], DEADLINE)
+    await resolveWikiDuels(db, [duel], DEADLINE + SETTLE_SLACK_S)
     expect(JSON.parse(duel.result!)).toMatchObject({ winner: 'draw' })
   })
 

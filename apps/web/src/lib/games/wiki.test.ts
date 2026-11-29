@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyClick, clickProblem, decideRace, newRunner, normalizeTitle, type Race, type Runner } from './wiki'
+import { applyClick, clickProblem, decideRace, newRunner, normalizeTitle, SETTLE_SLACK_S, type Race, type Runner } from './wiki'
 
 const race: Race = { lang: 'en', start: 'Hvar', target: 'Nikola Tesla', startAt: 1000, deadline: 5000 }
 const links = new Set(['Adriatic Sea', 'Croatia', 'Split, Croatia'])
@@ -55,8 +55,11 @@ describe('decideRace', () => {
     expect(decideRace(race, runner(['Hvar', 'Nikola Tesla'], 2000), runner(['Hvar']), 2000)).toBeNull()
   })
 
-  it('gives it to the first one there, once their second is over', () => {
-    const result = decideRace(race, runner(['Hvar', 'Croatia']), runner(['Hvar', 'Nikola Tesla'], 1300, 2), 1301)
+  it('gives it to the first one there, a few seconds after their second is over', () => {
+    const [behind, first] = [runner(['Hvar', 'Croatia']), runner(['Hvar', 'Nikola Tesla'], 1300, 2)]
+    // A click timed in the same second may still be on its way to the database.
+    expect(decideRace(race, behind, first, 1300 + SETTLE_SLACK_S)).toBeNull()
+    const result = decideRace(race, behind, first, 1300 + SETTLE_SLACK_S + 1)
     expect(result).toMatchObject({ game: 'wiki', winner: 'to', start: 'Hvar', target: 'Nikola Tesla' })
     expect(result?.game === 'wiki' && result.to).toEqual({ path: ['Hvar', 'Nikola Tesla'], seconds: 300, hidden: 2 })
     expect(result?.game === 'wiki' && result.from.seconds).toBeNull()
@@ -69,7 +72,8 @@ describe('decideRace', () => {
     expect(decideRace(race, short, short, 1300)?.winner).toBe('draw')
   })
 
-  it('is a draw when nobody gets there by the deadline', () => {
-    expect(decideRace(race, runner(['Hvar']), runner(['Hvar', 'Croatia']), 5000)?.winner).toBe('draw')
+  it('is a draw when nobody gets there by the deadline, once the last clicks had time to land', () => {
+    expect(decideRace(race, runner(['Hvar']), runner(['Hvar', 'Croatia']), 5000)).toBeNull()
+    expect(decideRace(race, runner(['Hvar']), runner(['Hvar', 'Croatia']), 5000 + SETTLE_SLACK_S)?.winner).toBe('draw')
   })
 })
