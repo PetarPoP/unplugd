@@ -164,4 +164,8 @@ oracle. We should say so in the presentation.
 
 ## License
 
-TBD.
+The app, the program and this README were written with AI assistance:
+Claude Opus 5.5 for planning, architecture and the Solana program, and
+Claude Sonnet for the web app, the Android wrapper and the tests. Every
+change still went through the rules in [AGENTS.md](AGENTS.md): one task
+per branch, review before merge, and a human merge.
