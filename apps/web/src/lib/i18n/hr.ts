@@ -105,7 +105,6 @@ const hr: Messages = {
     realDays: 'Pravi dani',
     demoDays: (min) => `Demo: dani od ${min} min`,
     demoHint: (min) => `Svaki dan traje ${min} minuta, pa ekipa može odigrati cijeli izazov u jednom sjedenju.`,
-    target: 'CILJ POOLA',
     problems: {
       name: 'Daj izazovu ime.',
       nameTooLong: 'Skrati malo naziv.',
@@ -178,7 +177,6 @@ const hr: Messages = {
     whoPaid: 'Tko je ubacio',
     playersAria: 'Igrači u poolu',
     daysOver: (n) => `${n} ${n === 1 ? 'dan' : 'dana'} preko`,
-    targetOf: (amount) => `od ${amount} USDC`,
     paidOutLine: (paid, left) => `${paid} USDC isplaćeno · ${left} USDC preostalo`,
     available: (amount) => `${amount} USDC je sad u poolu`,
     payouts: 'Isplate',

@@ -107,7 +107,6 @@ const en = {
     realDays: 'Real days',
     demoDays: (min: number) => `Demo: ${min} min days`,
     demoHint: (min: number) => `Each day lasts ${min} minutes, so the crew can play a whole challenge in one sitting.`,
-    target: 'POOL TARGET',
     problems: {
       name: 'Give the challenge a name.',
       nameTooLong: 'Keep the name a bit shorter.',
@@ -180,7 +179,6 @@ const en = {
     whoPaid: 'Who paid in',
     playersAria: 'Players in the pool',
     daysOver: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} over`,
-    targetOf: (amount: string) => `of ${amount} USDC`,
     paidOutLine: (paid: string, left: string) => `${paid} USDC paid out · ${left} USDC left`,
     available: (amount: string) => `${amount} USDC in the pool now`,
     payouts: 'Payouts',

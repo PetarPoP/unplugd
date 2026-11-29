@@ -156,7 +156,8 @@ export const joinFreeChallenge = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
-const MAX_NAME_BYTES = 16
+/** Characters, as the input counts them (UTF-16 units), so Č or Đ fit the same as C. */
+const MAX_NAME_LENGTH = 16
 
 /** The player and the nickname the crew sees (null until set). */
 export const getMe = createServerFn({ method: 'POST' })
@@ -172,8 +173,8 @@ export const saveName = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const id = await player(data.session)
     const name = String(data.name ?? '').trim()
-    const length = new TextEncoder().encode(name).length
-    if (length < 1 || length > MAX_NAME_BYTES) throw new Error(`A nickname is 1 to ${MAX_NAME_BYTES} characters.`)
+    const length = name.length
+    if (length < 1 || length > MAX_NAME_LENGTH) throw new Error(`A nickname is 1 to ${MAX_NAME_LENGTH} characters.`)
     await setName(await db(), id, name)
     return { id, name }
   })

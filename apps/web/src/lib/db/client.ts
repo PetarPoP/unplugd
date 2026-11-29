@@ -64,5 +64,4 @@ export async function loadMyName(): Promise<string | null> {
 
 export async function saveMyName(name: string): Promise<void> {
   await saveName({ data: { session: await sessionToken(), name } })
-  invalidateResources()
 }

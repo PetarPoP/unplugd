@@ -7,7 +7,7 @@ import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen
 import { TodayPanel } from '../components/TodayPanel'
 import { NicknameSheet } from '../components/Nickname'
 import { ChallengeSwitcher, InviteButton } from '../components/Crew'
-import { Suspense, useEffect, useMemo, type CSSProperties } from 'react'
+import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
@@ -62,24 +62,58 @@ function ReportAll({ current }: { current: Challenge }) {
     return current.reportable ? [current.inviteCode, ...running] : running
   }, [challenges, current])
   useEffect(() => tellAppAboutChallenges(ids), [ids])
-  useLiveRefresh()
+  useLiveRefresh(current.stake === 0n)
   return <AskNickname />
 }
 
-/** A player without a nickname is asked once, on Home: the crew sees it instead of an address (T43). */
+const NICKNAME_ASKED_KEY = 'unplugd-nickname-asked'
+
+// Storage can be blocked (private mode); then the prompt just shows each time.
+function readAsked(): boolean {
+  try {
+    return localStorage.getItem(NICKNAME_ASKED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markAsked() {
+  try {
+    localStorage.setItem(NICKNAME_ASKED_KEY, '1')
+  } catch {
+    // Nothing to keep it in; asking again next time is fine.
+  }
+}
+
+/**
+ * A player without a nickname is asked once, on Home: the crew sees it instead
+ * of an address (T43). Closing it is an answer too; Settings can still set one.
+ */
 function AskNickname() {
   const me = useMyName()
-  if (!me || me.name !== null) return null
+  // Read after mounting: the server has no localStorage, so the first render matches it.
+  const [asked, setAsked] = useState(true)
+  useEffect(() => setAsked(readAsked()), [])
+  const ask = !asked && me !== null && me.name === null
+  useEffect(() => {
+    if (ask) markAsked()
+  }, [ask])
+  if (!ask) return null
   return <NicknameSheet current={null} startOpen />
 }
 
 const LIVE_REFRESH_MS = 60_000
 
-/** The crew's minutes change while Home is open: load them again every minute, and when the page comes back. */
-function useLiveRefresh() {
+/**
+ * The crew's minutes change while Home is open: load the game again every minute,
+ * and when the page comes back. Only free games have live minutes (T43), so a
+ * staked one does not hit the RPC for nothing.
+ */
+function useLiveRefresh(enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return
     const refresh = () => {
-      if (document.visibilityState === 'visible') void refreshResources()
+      if (document.visibilityState === 'visible') void refreshResources('game:')
     }
     const id = setInterval(refresh, LIVE_REFRESH_MS)
     document.addEventListener('visibilitychange', refresh)
@@ -87,7 +121,7 @@ function useLiveRefresh() {
       clearInterval(id)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
+  }, [enabled])
 }
 
 /** Free play takes new players until the last day ends; a stake only on day 1 (the program's rule). */
