@@ -199,8 +199,9 @@ and dark.
 
 ### T31 · Link the phone from the web app (done)
 - `/link-device?device=<address>` (the Android app opens it until linked): connect the wallet, sign `deviceLinkMessage(wallet, device)` with `useSignText` (Wallet Standard `signMessage`, in `src/lib/solana/wallet.ts`), then open `unplugd://link?wallet=…&signature=…` (base64 through `URLSearchParams`, so `+` stays `%2B`). Without a device it says that playing needs the Android app.
-- `src/lib/androidApp.ts`: the page knows it runs in the app once `/link-device` stored the device. After a join (`/j/$code`) and on Home (the creator never passes `/j/`), it opens `unplugd://challenge?address=…` once per challenge.
-- Checked at 390 px in light and dark, en and hr (connect step and outside the app); 7 unit tests for the links and the once-per-challenge rule.
+- The app opens every page with `tracked=<addresses>` (the challenges it reports), and `rejected=1` on `/link-device` after a link signature that did not check out. `src/lib/androidApp.ts` keeps that list per tab (sessionStorage: the app's Chrome shares localStorage with normal tabs, where deep links do nothing). After a join (`/j/$code`) and on Home it opens `unplugd://challenge?address=…` only for a challenge the app does not track, so a lost deep link (or a reinstalled app) is sent again on the next launch.
+- After signing, "Try again" stays, in case the app did not come back.
+- Checked at 390 px in light and dark, en and hr (connect step, rejected link with a test Wallet Standard wallet, outside the app); unit tests for the links and the tracked list (web), and the page the app opens (Android).
 
 ### T32 · Today's minutes on Home
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).

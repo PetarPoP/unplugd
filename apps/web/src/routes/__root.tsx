@@ -6,6 +6,7 @@ import { ErrorScreen, NotFoundScreen } from '../components/StatusScreens'
 import { PrefsProvider } from '../lib/i18n'
 import en from '../lib/i18n/en'
 import { THEME_COOKIE } from '../lib/prefs'
+import { rememberAppLaunch } from '../lib/androidApp'
 import { setupPwa } from '../lib/pwa'
 import { client, registerMobileWallet } from '../lib/solana/client'
 import { getPrefs } from '../server/prefs'
@@ -45,6 +46,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   const prefs = Route.useLoaderData()
   useEffect(setupPwa, [])
   useEffect(registerMobileWallet, [])
+  useEffect(rememberAppLaunch, [])
   return (
     <html lang={prefs.locale} className={prefs.theme === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
       <head>

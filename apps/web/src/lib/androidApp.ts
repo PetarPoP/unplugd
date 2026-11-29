@@ -4,8 +4,13 @@
 // are hints, not trusted input.
 import { isAddress } from '@solana/kit'
 
-const DEVICE_KEY = 'unplugd-device'
-const SENT_KEY = 'unplugd-app-challenges'
+/**
+ * The app opens every page with `?tracked=<addresses>`: the challenges it
+ * already reports. Kept per tab (sessionStorage), because the app's Chrome
+ * shares localStorage with normal Chrome tabs, where deep links do nothing.
+ */
+const TRACKED_PARAM = 'tracked'
+const TRACKED_KEY = 'unplugd-app-tracked'
 
 /** The device address from /link-device's search, if it is a valid address. */
 export function parseDevice(value: unknown): string | null {
@@ -21,41 +26,48 @@ export function challengeUrl(address: string): string {
   return `unplugd://challenge?${new URLSearchParams({ address })}`
 }
 
-// Storage can be blocked (private mode); then the page just treats itself as not in the app.
-function read(key: string): string | null {
+// Storage can be blocked; then the page treats itself as not in the app.
+function read(): string | null {
   try {
-    return localStorage.getItem(key)
+    return sessionStorage.getItem(TRACKED_KEY)
   } catch {
     return null
   }
 }
 
-function write(key: string, value: string) {
+function write(value: string) {
   try {
-    localStorage.setItem(key, value)
+    sessionStorage.setItem(TRACKED_KEY, value)
   } catch {
-    // Not remembering only means the app is told again later.
+    // Not remembering only means the app is told again on its next launch.
   }
 }
 
-/** Called on /link-device: only the app opens that page with a device. */
-export function rememberDevice(device: string) {
-  write(DEVICE_KEY, device)
+/** What the app said it tracks, from this launch's URL or earlier in this tab; null outside the app. */
+function trackedByApp(): Set<string> | null {
+  const fromUrl = new URLSearchParams(window.location.search).get(TRACKED_PARAM)
+  if (fromUrl !== null) write(fromUrl)
+  const value = fromUrl ?? read()
+  return value === null ? null : new Set(value.split(',').filter(Boolean))
+}
+
+/** On the first render, before the router can drop `tracked` from the URL. */
+export function rememberAppLaunch() {
+  trackedByApp()
 }
 
 export function isInAndroidApp(): boolean {
-  return read(DEVICE_KEY) !== null
+  return trackedByApp() !== null
 }
 
 /**
- * Tells the app to report a challenge the player is in. Opening the deep link
- * brings the app back, which reopens the page, so each challenge is sent once.
+ * Tells the app to report a challenge it does not track yet. The app reopens
+ * the page with its new list, so a deep link that never arrived is sent again.
  */
 export function tellAppAboutChallenge(address: string) {
-  if (!isInAndroidApp()) return
-  const sent = new Set((read(SENT_KEY) ?? '').split(',').filter(Boolean))
-  if (sent.has(address)) return
-  sent.add(address)
-  write(SENT_KEY, [...sent].join(','))
+  const tracked = trackedByApp()
+  if (!tracked || tracked.has(address)) return
+  tracked.add(address)
+  write([...tracked].join(','))
   window.location.href = challengeUrl(address)
 }

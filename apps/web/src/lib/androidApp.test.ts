@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { challengeUrl, isInAndroidApp, linkUrl, parseDevice, rememberDevice, tellAppAboutChallenge } from './androidApp'
+import { challengeUrl, isInAndroidApp, linkUrl, parseDevice, rememberAppLaunch, tellAppAboutChallenge } from './androidApp'
 
 const device = '9Xraswx9bNSiSNKxz8uwQ4BYMoL5p8ykUZELDxZeqdmQ'
 
+const other = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'
+
 beforeEach(() => {
   const store = new Map<string, string>()
-  vi.stubGlobal('localStorage', {
+  vi.stubGlobal('sessionStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => store.set(k, v),
   })
-  vi.stubGlobal('window', { location: { href: 'http://localhost/home' } })
+  open('http://localhost/home')
 })
+
+/** A page load at `url`, as the app or a normal tab opens it. */
+function open(url: string) {
+  const { search } = new URL(url)
+  vi.stubGlobal('window', { location: { href: url, search } })
+}
 
 describe('deep links for the Android app', () => {
   it('keeps "+" and "/" of a base64 signature through query decoding', () => {
@@ -37,14 +45,31 @@ describe('tellAppAboutChallenge', () => {
     expect(window.location.href).toBe('http://localhost/home')
   })
 
-  it('opens the deep link once per challenge inside the app', () => {
-    rememberDevice(device)
+  it('opens the deep link only for a challenge the app does not track', () => {
+    open(`http://localhost/home?tracked=${other}`)
     expect(isInAndroidApp()).toBe(true)
+    tellAppAboutChallenge(other)
+    expect(window.location.href).toBe(`http://localhost/home?tracked=${other}`)
     tellAppAboutChallenge(device)
     expect(window.location.href).toBe(challengeUrl(device))
+  })
 
-    window.location.href = 'http://localhost/home'
+  it('remembers the app in this tab after the page moves on, and sends each challenge once', () => {
+    open('http://localhost/home?tracked=')
+    rememberAppLaunch()
+    open('http://localhost/pool')
+    tellAppAboutChallenge(device)
+    expect(window.location.href).toBe(challengeUrl(device))
+    open('http://localhost/home')
     tellAppAboutChallenge(device)
     expect(window.location.href).toBe('http://localhost/home')
+  })
+
+  it('sends again when the app comes back without it (the deep link was lost)', () => {
+    open('http://localhost/home?tracked=')
+    tellAppAboutChallenge(device)
+    open('http://localhost/home?tracked=')
+    tellAppAboutChallenge(device)
+    expect(window.location.href).toBe(challengeUrl(device))
   })
 })

@@ -1,10 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LoadingScreen } from '../components/EmptyState'
 import { PowerIcon } from '../components/icons'
 import { ConnectWallet } from '../components/Wallet'
 import { MonoLabel, PrimaryCta, Screen } from '../components/ui'
-import { linkUrl, parseDevice, rememberDevice } from '../lib/androidApp'
+import { linkUrl, parseDevice } from '../lib/androidApp'
 import { shortAddress, useSignText, useWallet } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { deviceLinkMessage } from '../lib/oracle/messages'
@@ -15,21 +15,25 @@ import { deviceLinkMessage } from '../lib/oracle/messages'
 export const Route = createFileRoute('/link-device')({
   // Wallet code only runs in the browser (AGENTS.md §6.2).
   ssr: false,
-  validateSearch: (search: Record<string, unknown>) => ({ device: parseDevice(search.device) ?? undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    device: parseDevice(search.device) ?? undefined,
+    // The app reopens the page with `rejected=1` when the signature did not check out.
+    // The router writes it back as `rejected=true` and validates that again.
+    rejected: [1, '1', true].includes(search.rejected as never) ? true : undefined,
+    // Read by src/lib/androidApp.ts; kept so it stays in the URL.
+    tracked: typeof search.tracked === 'string' ? search.tracked : undefined,
+  }),
   component: LinkDevice,
 })
 
 function LinkDevice() {
-  const { device } = Route.useSearch()
+  const { device, rejected } = Route.useSearch()
   const { ready, address } = useWallet()
-  useEffect(() => {
-    if (device) rememberDevice(device)
-  }, [device])
 
   if (!device) return <NotInApp />
   if (!ready) return <LoadingScreen />
   if (!address) return <ConnectStep />
-  return <LinkStep wallet={address} device={device} />
+  return <LinkStep wallet={address} device={device} rejected={rejected ?? false} />
 }
 
 function StatusIcon() {
@@ -70,12 +74,12 @@ function ConnectStep() {
   )
 }
 
-type LinkState = { idle: true } | { signing: true } | { linked: true } | { error: string }
+type LinkState = { idle: true } | { signing: true } | { linked: true } | { rejected: true } | { error: string }
 
-function LinkStep({ wallet, device }: { wallet: string; device: string }) {
+function LinkStep({ wallet, device, rejected }: { wallet: string; device: string; rejected: boolean }) {
   const { t } = useI18n()
   const signText = useSignText()
-  const [state, setState] = useState<LinkState>({ idle: true })
+  const [state, setState] = useState<LinkState>(rejected ? { rejected: true } : { idle: true })
 
   async function link() {
     setState({ signing: true })
@@ -89,10 +93,12 @@ function LinkStep({ wallet, device }: { wallet: string; device: string }) {
     }
   }
 
-  const busy = 'signing' in state || 'linked' in state
+  // After linking the button stays: if the app did not come back, the player can sign again.
+  const busy = 'signing' in state
   const note =
     'signing' in state ? t.linkDevice.signing
     : 'linked' in state ? t.linkDevice.linked
+    : 'rejected' in state ? t.linkDevice.rejected
     : 'error' in state ? t.linkDevice.failed(state.error)
     : undefined
 
@@ -116,7 +122,7 @@ function LinkStep({ wallet, device }: { wallet: string; device: string }) {
         </dl>
       </div>
       <PrimaryCta onClick={() => void link()} disabled={busy} note={note}>
-        {'error' in state ? t.linkDevice.retry : t.linkDevice.link}
+        {'idle' in state || 'signing' in state ? t.linkDevice.link : t.linkDevice.retry}
       </PrimaryCta>
     </Screen>
   )
