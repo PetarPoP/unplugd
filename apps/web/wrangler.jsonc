@@ -11,6 +11,6 @@
   "main": "@tanstack/react-start/server-entry",
   // Everything but money (T38): players, challenges, members, day reports.
   // Schema in migrations/; apply with `pnpm db:migrate` (local) or `pnpm db:migrate:remote`.
-  "d1_databases": [{ "binding": "DB", "database_name": "unplugd", "database_id": "32f07882-0cb1-4203-b1d3-1f099b3119e6" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "unplugd", "database_id": "0fe5c9e7-b27a-4dc4-9c52-0aae3fc9cfa6" }],
   "observability": { "enabled": true }
 }
