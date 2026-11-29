@@ -7,6 +7,7 @@
     "dev": "vite dev --port 3000 --host",
     "build": "vite build",
     "codegen": "node scripts/codegen.mjs",
+    "demo": "tsx scripts/demo/demo.ts",
     "preview": "vite preview --host --port 4173",
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@codama/nodes-from-anchor": "1.5.6",
     "@codama/renderers-js": "2.9.1",
+    "@solana-program/system": "0.16.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
@@ -39,6 +41,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "codama": "1.11.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
