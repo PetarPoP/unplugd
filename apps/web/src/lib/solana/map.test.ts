@@ -218,9 +218,9 @@ describe('payouts', () => {
 })
 
 describe('toPlayer', () => {
-  it('names a player by the address and counts the lost days', () => {
+  it('names a player by the address and lists the lost days (1-based), where its losses came from', () => {
     const p = toPlayer(participant([0, 1, 2], [0, 2]), ME)
-    expect(p).toMatchObject({ id: ME, name: '9Hzk…NJLL', initial: '9', isMe: true, daysOver: 2, leftTodayMin: null })
+    expect(p).toMatchObject({ id: ME, name: '9Hzk…NJLL', initial: '9', isMe: true, daysOver: 2, lostDays: [1, 3], leftTodayMin: null })
     expect(toPlayer(participant([], [], OTHER), ME).isMe).toBe(false)
   })
 

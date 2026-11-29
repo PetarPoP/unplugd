@@ -19,6 +19,8 @@ export interface Player {
   /** Unix seconds when the phone measured `leftTodayMin` (T43); null without a live measurement. */
   liveAt?: number | null
   daysOver: number
+  /** The days (1-based) this player went over the limit or never reported: where their losses to the pool came from. */
+  lostDays: number[]
   paidToPool: bigint
 }
 

@@ -70,7 +70,8 @@ const en = {
     claiming: 'Confirm in your wallet…',
     claimFailed: (reason: string) => `Could not claim: ${reason}`,
     nothingBack: 'Nothing left to claim: the whole stake went to the pool.',
-    freeDone: 'Free play: nothing was at stake, so there is nothing to claim.',
+    /** A finished free challenge's score (T46). */
+    daysWithin: 'days within the limit',
     close: 'Close the challenge',
   },
   crew: {
@@ -85,6 +86,13 @@ const en = {
     close: 'Close',
     playAgain: 'Play again with this crew',
     playAgainNote: (name: string) => `Everyone from ${name} is in the new one, no new invites needed.`,
+    /** The finished challenge's results (T46). */
+    results: 'Final results',
+    lost: (amount: string) => `lost ${amount}`,
+    getsBack: (amount: string) => `gets ${amount} back`,
+    inWallet: (amount: string) => `${amount} USDC in the crew wallet`,
+    walletNote: 'It belongs to the crew. Propose where it goes; it leaves once most of you approve.',
+    decide: 'Decide together',
     nickname: 'Nickname',
     nicknameTitle: 'What does the crew call you?',
     nicknameBody: 'Your crew sees this instead of your phone’s address.',
@@ -176,7 +184,12 @@ const en = {
     invite: 'Invite a friend',
     goalAria: 'Pool goal',
     savingFor: 'IN THE POT',
-    whoPaid: 'Who paid in',
+    whoPaid: 'Where the money came from',
+    /** The same list in free play, where there is no money (T46). */
+    whoWentOver: 'Who went over',
+    /** Under a player in the pool's ledger: which days they lost (T46). */
+    lostOn: (days: number[]) => (days.length === 0 ? 'no days over' : `${days.length === 1 ? 'day' : 'days'} ${days.join(', ')}`),
+    each: (amount: string) => `${amount} each`,
     playersAria: 'Players in the pool',
     daysOver: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} over`,
     paidOutLine: (paid: string, left: string) => `${paid} USDC paid out · ${left} USDC left`,

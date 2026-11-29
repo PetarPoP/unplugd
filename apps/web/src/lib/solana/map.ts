@@ -101,6 +101,7 @@ export function toPlayer(participant: Participant, me: string | null): Player {
     // Today's minutes come from the phone (T24), not from the chain.
     leftTodayMin: null,
     daysOver: countBits(participant.lostDays),
+    lostDays: Array.from({ length: 64 }, (_, d) => d).filter((d) => bit(participant.lostDays, d)).map((d) => d + 1),
     paidToPool: participant.lost,
   }
 }

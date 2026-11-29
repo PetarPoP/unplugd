@@ -66,20 +66,21 @@ function ReportAll({ current }: { current: Challenge }) {
   return <AskNickname />
 }
 
-const NICKNAME_ASKED_KEY = 'unplugd-nickname-asked'
+// Per player: a reinstalled app is a new device key, so a new player to ask.
+const askedKey = (player: string) => `unplugd-nickname-asked:${player}`
 
 // Storage can be blocked (private mode); then the prompt just shows each time.
-function readAsked(): boolean {
+function readAsked(player: string): boolean {
   try {
-    return localStorage.getItem(NICKNAME_ASKED_KEY) === '1'
+    return localStorage.getItem(askedKey(player)) === '1'
   } catch {
     return false
   }
 }
 
-function markAsked() {
+function markAsked(player: string) {
   try {
-    localStorage.setItem(NICKNAME_ASKED_KEY, '1')
+    localStorage.setItem(askedKey(player), '1')
   } catch {
     // Nothing to keep it in; asking again next time is fine.
   }
@@ -88,16 +89,15 @@ function markAsked() {
 /**
  * A player without a nickname is asked once, on Home: the crew sees it instead
  * of an address (T43). Closing it is an answer too; Settings can still set one.
+ * Home is client-only (`ssr: false`), so localStorage can be read while rendering.
  */
 function AskNickname() {
   const me = useMyName()
-  // Read after mounting: the server has no localStorage, so the first render matches it.
-  const [asked, setAsked] = useState(true)
-  useEffect(() => setAsked(readAsked()), [])
+  const [asked] = useState(() => me === null || readAsked(me.id))
   const ask = !asked && me !== null && me.name === null
   useEffect(() => {
-    if (ask) markAsked()
-  }, [ask])
+    if (ask && me) markAsked(me.id)
+  }, [ask, me])
   if (!ask) return null
   return <NicknameSheet current={null} startOpen />
 }
@@ -164,8 +164,9 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
         <HistoryDots challenge={challenge} />
       </section>
 
+      {finished && <Results challenge={challenge} free={free} />}
       {finished && free && <PlayAgain code={challenge.inviteCode} name={name} />}
-      <TeamToday challenge={challenge} />
+      {!finished && <TeamToday challenge={challenge} />}
       <PoolCard />
       <BottomNav />
     </Screen>
@@ -173,6 +174,62 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
 }
 
 /** A finished free challenge: the same crew straight into a new one. */
+/**
+ * A finished challenge (T46): who went over how often, what each one lost and
+ * gets back, and the crew wallet those losses went into. Fewest days over first.
+ */
+function Results({ challenge, free }: { challenge: Challenge; free: boolean }) {
+  const { t } = useI18n()
+  const ranked = [...useCrew()].sort((a, b) => a.daysOver - b.daysOver)
+  return (
+    <section aria-label={t.crew.results} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2">
+      <h2 className="m-0 px-1 pb-2 font-display text-[22px] font-bold">{t.crew.results}</h2>
+      <ol className="stagger m-0 flex list-none flex-col p-0">
+        {ranked.map((p, i) => (
+          <ResultRow key={p.id} player={p} rank={i + 1} stake={free ? null : challenge.stake} />
+        ))}
+      </ol>
+      {!free && <CrewWallet />}
+    </section>
+  )
+}
+
+function ResultRow({ player: p, rank, stake }: { player: Player; rank: number; stake: bigint | null }) {
+  const { t, usdc } = useI18n()
+  return (
+    <li className={`flex items-center gap-3 px-1 py-2 ${p.isMe ? 'rounded-2xl bg-track' : ''}`}>
+      <span className={`w-[18px] font-display text-lg font-bold ${rank === 1 ? 'text-amber' : 'text-muted'}`}>{rank}</span>
+      <Avatar initial={p.initial} tone={p.tone} />
+      <span className="flex flex-1 flex-col">
+        <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
+        <span className="text-xs text-muted">{t.pool.daysOver(p.daysOver)}</span>
+      </span>
+      {stake !== null && (
+        <span className="flex flex-col items-end">
+          <span className="font-display text-lg font-bold text-danger">{t.crew.lost(usdc(p.paidToPool))}</span>
+          <span className="text-[11px] text-muted">{t.crew.getsBack(usdc(stake - p.paidToPool))}</span>
+        </span>
+      )}
+    </li>
+  )
+}
+
+/** Where the losses went: the crew's shared wallet, paid out by a majority vote on Pool. */
+function CrewWallet() {
+  const { t, usdc } = useI18n()
+  const pool = usePool()
+  if (!pool) return null
+  return (
+    <div className="mt-2 flex flex-col gap-2 rounded-2xl bg-lime-soft p-3.5 text-ink">
+      <span className="font-display text-xl font-bold">{t.crew.inWallet(usdc(pool.collected - pool.paidOut))}</span>
+      <span className="text-[13px] text-ink-soft">{t.crew.walletNote}</span>
+      <Link to="/pool" className="flex min-h-11 items-center justify-center rounded-full bg-lime font-display text-lg font-bold text-on-accent">
+        {t.crew.decide}
+      </Link>
+    </div>
+  )
+}
+
 function PlayAgain({ code, name }: { code: string; name: string }) {
   const { t } = useI18n()
   return (
@@ -208,7 +265,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
           </Link>
         </section>
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
-          <TeamToday challenge={challenge} />
+          {Date.now() / 1000 >= challenge.endsAt ? <Results challenge={challenge} free={challenge.stake === 0n} /> : <TeamToday challenge={challenge} />}
           <PoolCard showIcon={false} />
         </div>
       </main>
