@@ -14,8 +14,8 @@ pub const MAX_DAYS: u16 = 64;
 pub const MINUTES_PER_DAY: u16 = 24 * 60;
 /// The longest day, and the one real challenges use.
 pub const SECONDS_PER_DAY: u32 = 24 * 60 * 60;
-/// The shortest day, for demos and tests: a whole challenge in minutes.
-pub const MIN_DAY_SECONDS: u32 = 60;
+/// The shortest day (two minutes, so a 1-minute limit can be broken), for demos and tests.
+pub const MIN_DAY_SECONDS: u32 = 120;
 
 /// The crew's shared pot. Lost stakes flow into `pool_vault`.
 #[account]

@@ -13,7 +13,7 @@ pub struct CreateChallengeArgs {
     /// Unix time when day 1 starts.
     pub start: i64,
     pub oracle: Pubkey,
-    /// Length of one day in seconds, 60 to 86 400; real challenges use 86 400.
+    /// Length of one day in whole minutes, 120 to 86 400 seconds; real challenges use 86 400.
     pub day_seconds: u32,
 }
 
@@ -57,14 +57,16 @@ pub fn handle_create_challenge(ctx: Context<CreateChallenge>, args: CreateChalle
     // The daily loss is stake / days, so it must be at least one base unit.
     require!(args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall);
     require!(args.start >= Clock::get()?.unix_timestamp, UnplugdError::StartInPast);
+    // Whole minutes, because report_day caps the minutes at the day's length.
     require!(
-        (MIN_DAY_SECONDS..=SECONDS_PER_DAY).contains(&args.day_seconds),
+        (MIN_DAY_SECONDS..=SECONDS_PER_DAY).contains(&args.day_seconds) && args.day_seconds % 60 == 0,
         UnplugdError::InvalidDayLength
     );
     // Real days allow the full 1..=1440 above; a short day needs a limit it can go over.
+    let day_minutes = (args.day_seconds / 60) as u16;
     require!(
-        args.day_seconds == SECONDS_PER_DAY || u32::from(args.daily_limit_min) * 60 < args.day_seconds,
-        UnplugdError::InvalidDailyLimit
+        args.day_seconds == SECONDS_PER_DAY || args.daily_limit_min < day_minutes,
+        UnplugdError::LimitLongerThanDay
     );
 
     ctx.accounts.challenge.set_inner(Challenge {

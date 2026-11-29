@@ -19,8 +19,9 @@ export const START_DELAY_S = 120
 const REAL_DAY_S = 86_400
 function daySeconds(): number {
   const value = Number(process.env.DEMO_DAY_SECONDS || 10 * 60)
-  if (!Number.isInteger(value) || value < 60 || value > REAL_DAY_S) {
-    throw new Error(`DEMO_DAY_SECONDS must be a whole number from 60 to ${REAL_DAY_S}`)
+  // The program's rule: whole minutes, at least 2.
+  if (!Number.isInteger(value) || value % 60 !== 0 || value < 120 || value > REAL_DAY_S) {
+    throw new Error(`DEMO_DAY_SECONDS must be whole minutes, from 120 to ${REAL_DAY_S}`)
   }
   return value
 }
@@ -30,25 +31,32 @@ function daySeconds(): number {
  * challenge (reports, settle, refunds) fits in the demo; `DEMO_DAY_SECONDS=86400` for real days.
  */
 export const DAY_SECONDS = daySeconds()
-const realDays = DAY_SECONDS === REAL_DAY_S
+const DAY_MINUTES = DAY_SECONDS / 60
 
 /**
- * The limit and the minutes must fit in a day: in a 10-minute day the demo
- * phone can use at most 10 minutes, so short days use a 5-minute limit.
+ * 3 hours on real days. A short day must leave room to go over, so the limit
+ * is half the day (5 minutes in a 10-minute day).
  */
-export const DAILY_LIMIT_MIN = realDays ? 180 : 5
+export const DAILY_LIMIT_MIN = DAY_SECONDS === REAL_DAY_S ? 180 : Math.max(1, Math.floor(DAY_MINUTES / 2))
 
 /** SOL each scripted player gets for rent and fees (the pool creator pays the most rent). */
 export const BOT_SOL_LAMPORTS = 50_000_000n
 
+/** Minutes against the limit, on real days; short days keep the same over / under story. */
+function day(realMinutes: number): number {
+  if (DAY_SECONDS === REAL_DAY_S) return realMinutes
+  const over = realMinutes > 180
+  return over ? Math.min(DAY_MINUTES, DAILY_LIMIT_MIN + 1 + (realMinutes % 3)) : Math.max(0, DAILY_LIMIT_MIN - 1 - (realMinutes % 3))
+}
+
 /**
  * The scripted players and their screen time per day, in minutes. The first
- * one creates the pool. Day 1: Marko and Luka go over the limit, Ana stays under.
+ * one creates the pool. Marko goes over on days 1 and 3, Ana on day 2, Luka on day 1.
  */
 export const CREW = [
-  { name: 'Marko', minutes: realDays ? [254, 96, 301] : [8, 2, 9] },
-  { name: 'Ana', minutes: realDays ? [132, 188, 140] : [3, 4, 2] },
-  { name: 'Luka', minutes: realDays ? [211, 150, 175] : [7, 4, 5] },
+  { name: 'Marko', minutes: [254, 96, 301].map(day) },
+  { name: 'Ana', minutes: [132, 188, 140].map(day) },
+  { name: 'Luka', minutes: [211, 150, 175].map(day) },
 ]
 
 export type CrewMember = (typeof CREW)[number]

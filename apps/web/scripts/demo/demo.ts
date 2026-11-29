@@ -272,9 +272,10 @@ async function status() {
 
 /** After the last day and the oracle's extra day: settle, then each scripted player claims the refund. */
 async function finish() {
-  const { pool, challenge, start, daySeconds } = loadState()
+  const { pool, challenge } = loadState()
   const c = await fetchChallenge(rpc, challenge)
-  const settleAt = start + (c.data.days + 1) * daySeconds
+  // Times from the account, as the program sees them, not from the state file.
+  const settleAt = Number(c.data.start) + (c.data.days + 1) * c.data.daySeconds
   const players = await crew()
   if (c.data.state === ChallengeState.Active) {
     if (Date.now() / 1000 < settleAt) {

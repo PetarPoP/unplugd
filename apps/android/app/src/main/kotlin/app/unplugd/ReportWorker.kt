@@ -76,7 +76,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return false
           }
           is ReportOutcome.RetryLater -> {
-            store.retryAt = now + outcome.seconds * 1000
+            store.retryAt = System.currentTimeMillis() + outcome.seconds * 1000
             return false
           }
         }

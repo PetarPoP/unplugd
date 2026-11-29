@@ -251,7 +251,7 @@ screens are in `src/components/StatusScreens.tsx`.
 
 - Limits (in `state.rs`): pool name up to 40 bytes, up to 16 members,
   challenges of 1–64 days, daily limit 1–1440 min, stake ≥ days, a day
-  of 60–86 400 s (86 400 for real challenges; shorter ones are for demos
+  of 120–86 400 s in whole minutes (86 400 for real challenges; shorter ones are for demos
   and tests, and their limit must be shorter than the day). Players can
   join a challenge until the end of its first day.
 - Instructions: `create_pool`, `join_pool`, `create_challenge`,

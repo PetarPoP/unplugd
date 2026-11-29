@@ -43,7 +43,7 @@ screen time from `UsageStatsManager` and sends each finished day to the
 oracle, checked on a real phone (T24), the oracle signs and sends
 `report_day` for each verified report (T29), `/link-device` where the
 wallet links the phone, and the deep link that tells the app about a
-joined challenge (T31), a day length per challenge (60 s to 24 h) so a
+joined challenge (T31), a day length per challenge (2 min to 24 h) so a
 whole challenge fits in a demo, read by the web app, the oracle, the
 demo script and the Android app, which also reports right after each
 day ends (T33).
@@ -216,7 +216,7 @@ and dark.
 - One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
 
 ### T33 · Day length per challenge (done)
-- `Challenge.day_seconds` (60 to 86 400, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.
+- `Challenge.day_seconds` (120 to 86 400 in whole minutes, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.
 - Why: with 24 h days nobody can see a whole challenge (create, report, settle, refund, payout) before the demo, and nobody can test it end to end. A 5-minute day shows it all in one sitting, on devnet or a local validator.
 - The web app, the oracle (`send.ts`), the demo script and the Android parser (`ChallengeAccount`) read the new field. The account layout changes, so the program is redeployed and old devnet challenges stop decoding.
 - Done: `day_seconds` is the last field of `Challenge` (offset 114), so the other offsets the Android app reads stay the same. `NewChallenge.daySeconds` (default 86 400); a short-day challenge starts a minute after it is created, a real one at the next local midnight (the form option comes with T12). A short day needs a limit shorter than the day, and `report_day` caps the minutes at the day length. The demo uses 10-minute days (`DEMO_DAY_SECONDS`). The Android app also runs its report job 20 s after each day ends (the hourly job stays as the catch-up). Redeployed on devnet (program extended by 100 KB, room for T34). Tests: a 3-day challenge of 5-minute days in LiteSVM, the oracle's day check, the web day math and the Android parser and windows.

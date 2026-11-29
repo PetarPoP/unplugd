@@ -115,7 +115,7 @@ export type CreateChallengeInstructionData = {
   /** Unix time when day 1 starts. */
   start: bigint;
   oracle: Address;
-  /** Length of one day in seconds, 60 to 86 400; real challenges use 86 400. */
+  /** Length of one day in whole minutes, 120 to 86 400 seconds; real challenges use 86 400. */
   daySeconds: number;
 };
 
@@ -128,7 +128,7 @@ export type CreateChallengeInstructionDataArgs = {
   /** Unix time when day 1 starts. */
   start: number | bigint;
   oracle: Address | HasAddress;
-  /** Length of one day in seconds, 60 to 86 400; real challenges use 86 400. */
+  /** Length of one day in whole minutes, 120 to 86 400 seconds; real challenges use 86 400. */
   daySeconds: number;
 };
 
