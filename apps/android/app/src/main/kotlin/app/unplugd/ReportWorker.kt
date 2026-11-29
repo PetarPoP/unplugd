@@ -12,6 +12,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -25,7 +27,11 @@ import java.util.concurrent.TimeUnit
  * as the phone is online again.
  */
 class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-  override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+  // One run at a time: the periodic, "now" and day-end jobs have different names, so WorkManager
+  // can start them together, and parallel runs sent the same days twice.
+  override suspend fun doWork(): Result = runLock.withLock { report() }
+
+  private suspend fun report(): Result = withContext(Dispatchers.IO) {
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
     // Without a wallet link the phone reports for itself, which only free challenges (T38) accept; see the loop.
@@ -138,6 +144,7 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
   }
 
   companion object {
+    private val runLock = Mutex()
     private const val TAG = "unplugd"
     private const val NAME = "report-days"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
