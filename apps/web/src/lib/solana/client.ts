@@ -8,7 +8,9 @@ import { RPC_URL, SOLANA_CHAIN } from './config'
 
 export const client = createClient()
   .use(walletSigner({ chain: SOLANA_CHAIN, storageKey: 'unplugd-wallet' }))
-  .use(solanaRpc({ rpcUrl: RPC_URL }))
+  // v0, not the plugin's default v1: wallets (Phantom, Solflare, MWA) and
+  // validators older than Agave 4 cannot handle v1 transactions yet.
+  .use(solanaRpc({ rpcUrl: RPC_URL, transactionConfig: { version: 0 } }))
 
 export type AppClient = typeof client
 
