@@ -20,6 +20,7 @@ android {
     buildConfigField("String", "RPC_URL", "\"$rpcUrl\"")
     buildConfigField("String", "PROGRAM_ID", "\"$programId\"")
     manifestPlaceholders["siteUrl"] = siteUrl
+    manifestPlaceholders["siteHost"] = java.net.URI(siteUrl).host
     // The site this app may open full screen; the site's assetlinks.json must list this app back (T21).
     resValue(
       "string",

@@ -100,6 +100,7 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
 | T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
 | T38 | Free play: a challenge with a stake of 0 (web part done, program change pending) | `feat/free-play` | P1 | T12 | Pop |
+| T39 | Site links open the Android app (App Links; written, phone check pending) | `feat/app-links` | P1 | T24, T21 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -233,6 +234,11 @@ and dark.
 - Why: easier demos and trying the app without devnet USDC.
 - Web (done in `feat/free-play`): the New challenge form takes a stake of 0 and says it is free play ("Start for free"); create and join send no USDC and create the wallet's USDC account in the same transaction if it has none; Home hides the balance pill, Stats shows a free-play note instead of the stake tiles, the invite shows "Free play", and a finished free challenge says there is nothing to claim. Until the program allows it, creating fails with a translated "free play is not switched on yet" message.
 - Program (punff, `program/*`): `create_challenge.rs:58` requires `stake >= days` (devnet simulation: `StakeTooSmall`, 6007, for stake 0). Change it to `require!(args.stake == 0 || args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall)`, add a LiteSVM test for a whole free challenge (create, join, report over the limit, settle, claim), and redeploy. `join_challenge` then moves 0 tokens (allowed by SPL Token; or skip the transfer when the stake is 0), `report_day` already skips a 0 loss, and `claim_refund` pays 0. Mark T38 done after the redeploy.
+
+### T39 · Site links open the Android app
+- Why: an invite (`/j/<code>`) shared in a chat opened the browser even with the app installed, so the player joined outside the app.
+- Written in `feat/app-links`: an `autoVerify` intent filter for `https://<unplugd.siteUrl host>` (Android App Links, verified with the same `assetlinks.json` as the full-screen view), and `MainActivity` opens the tapped page with `tracked=…` (`webAppPath(page = …)`), before `/link-device` when the phone is not linked yet, so the invite is not lost. `WebAppPathTest` covers the page; `apps/android/README.md` says how to check it (`adb shell pm get-app-links app.unplugd`).
+- Not done yet: written without a JDK or Android SDK, so it was not built, its JVM tests were not run, and it was not tried on a phone. It works only with an APK built for the HTTPS site whose signing key is in `assetlinks.json` (T21). Mark it done after a tapped invite opens the app on a real phone.
 
 ### T33 · Day length per challenge (done)
 - `Challenge.day_seconds` (120 to 86 400 in whole minutes, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.

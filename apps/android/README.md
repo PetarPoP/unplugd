@@ -59,6 +59,18 @@ URL bar. The file lists one developer's debug key for now; T21 adds the
 release key the sideloaded APK is signed with. Your debug key:
 `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
 
+## Site links open the app
+
+A tapped link to the site (`unplugd.siteUrl`, e.g. an invite `/j/<code>`
+shared in a chat) opens that page in the app instead of the browser
+(Android App Links, `autoVerify`). Android checks the same
+`assetlinks.json` as the full-screen view, so it works only for an HTTPS
+site whose file lists the key that signed the APK. To check it on a phone:
+`adb shell pm get-app-links app.unplugd` (the site should say `verified`);
+after a new install, `adb shell pm verify-app-links --re-verify app.unplugd`.
+Chrome keeps a link in the browser when it is typed in the address bar or
+tapped on a page of the same site.
+
 ## How the page talks to the app
 
 Deep links, opened by the page (`unplugd://…`):

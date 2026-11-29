@@ -36,6 +36,12 @@ class WebAppPathTest {
   }
 
   @Test
+  fun `a tapped site link opens its page, linked or not`() {
+    assertEquals("/j/ABC?tracked=A1", webAppPath(null, listOf("A1"), rejected = false, page = "/j/ABC"))
+    assertEquals("/j/ABC?ref=x&tracked=", webAppPath(device, emptyList(), rejected = false, page = "/j/ABC?ref=x"))
+  }
+
+  @Test
   fun `the page may ask about a day start up to one day back`() {
     val now = 1_800_000_000_000L
     assertTrue(isTodayStart(now, now))

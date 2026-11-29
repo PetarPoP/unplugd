@@ -48,6 +48,14 @@
         <data android:scheme="unplugd" android:host="challenge" />
         <data android:scheme="unplugd" android:host="today" />
       </intent-filter>
+      <!-- Links to the site (invites...) open the app instead of the browser
+           once Android has checked the site's assetlinks.json (App Links). -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="${siteHost}" />
+      </intent-filter>
     </activity>
   </application>
 </manifest>
