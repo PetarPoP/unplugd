@@ -85,7 +85,10 @@ class MainActivity : Activity() {
         launcher?.destroy()
         launcher = null
       }
-      "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
+      "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let {
+        store.track(it)
+        LiveWorker.startNow(this)
+      }
       "today" -> todayFrom(uri)?.let { minutes ->
         today = minutes
         // Usually a fresh activity gets the link (the last one finished after
@@ -140,6 +143,7 @@ class MainActivity : Activity() {
   private fun openWebApp() {
     if (launcher != null) return
     ReportWorker.schedule(this)
+    LiveWorker.startNow(this)
     val path = webAppPath(
       // The phone is the player (T38): no wallet link needed to play. The link
       // page only comes back to say a link attempt did not check out.

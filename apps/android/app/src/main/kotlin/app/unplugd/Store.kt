@@ -71,11 +71,42 @@ class Store(context: Context) {
     get() = prefs.getLong(RETRY_AT, 0)
     set(value) = prefs.edit().putLong(RETRY_AT, value).apply()
 
+  /**
+   * The tracked challenges' schedules from the last report run, so the live minutes
+   * (sent every few minutes) do not read the chain and the site each time.
+   */
+  var schedules: Map<String, ChallengeSchedule>
+    get() = readMap(SCHEDULES) { o ->
+      ChallengeSchedule(o.getLong("start"), o.getInt("days"), o.getBoolean("settled"), o.getLong("daySeconds"), o.getBoolean("free"))
+    }
+    set(value) = writeMap(SCHEDULES, value) { s ->
+      JSONObject().put("start", s.start).put("days", s.days).put("settled", s.settled)
+        .put("daySeconds", s.daySeconds).put("free", s.free)
+    }
+
+  /** The last live minutes the server took, per challenge. */
+  var liveSent: Map<String, LiveSent>
+    get() = readMap(LIVE_SENT) { o -> LiveSent(o.getInt("day"), o.getInt("minutes"), o.getLong("at")) }
+    set(value) = writeMap(LIVE_SENT, value) { s -> JSONObject().put("day", s.day).put("minutes", s.minutes).put("at", s.at) }
+
+  private fun <T> readMap(key: String, read: (JSONObject) -> T): Map<String, T> {
+    val o = JSONObject(prefs.getString(key, null) ?: "{}")
+    return o.keys().asSequence().associateWith { read(o.getJSONObject(it)) }
+  }
+
+  private fun <T> writeMap(key: String, value: Map<String, T>, write: (T) -> JSONObject) {
+    val o = JSONObject()
+    value.forEach { (k, v) -> o.put(k, write(v)) }
+    prefs.edit().putString(key, o.toString()).apply()
+  }
+
   private companion object {
     const val SEED = "device_seed"
     const val WALLET = "wallet"
     const val LINK_SIGNATURE = "link_signature"
     const val CHALLENGES = "challenges"
     const val RETRY_AT = "retry_at"
+    const val SCHEDULES = "schedules"
+    const val LIVE_SENT = "live_sent"
   }
 }
