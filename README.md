@@ -79,7 +79,7 @@ not supported (see "Where SOT comes from").
    ▲               Pool, Challenge, Participant, vaults (PDA)
    │
  Server functions (TanStack Start)
-   └─ oracle: receives the daily SOT, signs `report_day`
+   └─ oracle: stores the daily SOT, signs `report_days` after the last day
         ▲
         │ minutes per day (automatic)
  Android APK: TWA wrapper around the PWA

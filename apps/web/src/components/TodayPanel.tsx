@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { retryDelayMs } from '../lib/backoff'
 import { rememberClaim } from '../lib/claimed'
 import { type Challenge, reloadData, useClaimRefund } from '../lib/data'
 import { errorText } from '../lib/errorText'
 import { formatCountdown } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useCountUp } from '../lib/motion'
-import { phaseOf } from '../lib/phase'
+import { phaseOf, type Phase } from '../lib/phase'
+import { finalizeMyChallenge } from '../server/oracle/api'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
 import { CountUsdc, LimitBar } from './ui'
@@ -35,9 +37,45 @@ export function TodayPanel({ challenge, size }: { challenge: Challenge; size: Si
       reloadData()
     }
   }, [phase])
+  useFinalReport(challenge, phase)
   if (phase === 'upcoming') return <Countdown seconds={challenge.startsAt - now} size={size} />
   if (phase === 'running') return <MinutesLeft challenge={challenge} size={size} now={now} />
   return <Finished challenge={challenge} size={size} waitSeconds={phase === 'waiting' ? challenge.settleAfter - now : null} />
+}
+
+/**
+ * A finished staked challenge: ask the oracle to put everyone's days on-chain
+ * (T45) and reload when something landed, so the refund shows what was
+ * recorded. While the answer is not `done` (RPC trouble, many players) it asks
+ * again with a growing wait, for as long as the page is open.
+ */
+function useFinalReport(challenge: Challenge, phase: Phase) {
+  const address = challenge.inviteCode
+  const staked = challenge.stake > 0n
+  const over = phase === 'waiting' || phase === 'claim'
+  useEffect(() => {
+    if (!staked || !over) return
+    let stopped = false
+    let attempt = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const retry = () => {
+      if (!stopped) timer = setTimeout(ask, retryDelayMs(attempt++))
+    }
+    const ask = () => {
+      finalizeMyChallenge({ data: { challengeAddress: address } })
+        .then(({ reported, done }) => {
+          if (stopped) return
+          if (reported > 0) reloadData()
+          if (!done) retry()
+        })
+        .catch(retry)
+    }
+    ask()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [address, staked, over])
 }
 
 function Label({ children }: { children: string }) {

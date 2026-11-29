@@ -22,7 +22,7 @@ env var of the same purpose) and keeps them in memory.
 | --- | --- | --- |
 | `unplugd-demo-seed` | the seed every crew wallet and device key comes from | `pnpm demo keys` makes it |
 | `unplugd-demo-funder` | a devnet wallet with SOL and USDC that pays the crew | you; any keypair file |
-| `unplugd-oracle` | the oracle that signs `report_day` | only punff (`report --direct`) |
+| `unplugd-oracle` | the oracle that signs `report_days` (and the legacy `report_day`) | only punff (`report --direct`, legacy) |
 
 ## Steps
 
@@ -39,18 +39,25 @@ env var of the same purpose) and keeps them in memory.
    pool and a 3-day challenge of 10-minute days that starts 2 minutes later; the crew joins.
    It prints the invite link for the demo phone (set `DEMO_SITE_URL` to
    the deployed site). The phone must join before day 1 ends.
-5. After day 1 ends: `pnpm demo report` sends each player's finished,
-   unreported days, signed like the Android app (device key linked by the
-   wallet), to `DEMO_ORACLE_URL/api/sot/report`. The web app there must
-   run the oracle (T29) with `ORACLE_SECRET_KEY`. Without it, punff runs
-   `pnpm demo report --direct` on his machine, which signs `report_day`
-   with `unplugd-oracle` directly. Both are safe to run again.
+5. After day 1 ends: `pnpm demo report` sends each player's finished
+   days, signed like the Android app (device key linked by the wallet),
+   to `DEMO_ORACLE_URL/api/sot/report`. The server stores them (a day
+   sent twice answers `"stored":false`, so running it again is
+   harmless); the web app there puts them on-chain once after the last
+   day (T45), so it needs `ORACLE_SECRET_KEY` by then. `pnpm demo status`
+   shows `-` for those days until then. `report --direct` is the legacy
+   per-day path: punff signs `report_day` with `unplugd-oracle` on his
+   machine and the days are on-chain at once. Both are safe to run again.
 6. `pnpm demo status` at any time: the day, each player's days
    (`ok` / `over` / `-`), losses and the pool.
-7. `pnpm demo finish` once the last day and the oracle's extra day are
-   over: it settles the challenge and claims each scripted player's
-   refund (unreported days go to the pool). The demo phone claims its own
-   in the app.
+7. After the last day, run `pnpm demo report` once more (or open Home
+   in the app): that puts every player's days on-chain. Then
+   `pnpm demo finish` once the oracle's extra day is over: it settles the
+   challenge and claims each scripted player's refund (unreported days go
+   to the pool). It refuses to settle while a player has no day on-chain,
+   because settling ends the final reports (`--force` settles anyway). The
+   demo phone claims its own in the app, which waits for the final
+   reports by itself.
 
 Short days use a 5-minute limit (a 10-minute day has only 10 minutes of
 screen time), and the scripted minutes are scaled to match.
@@ -67,13 +74,15 @@ Run `create` again for a fresh challenge.
    crew pool, for a trip together. Here, a weekend on Hvar."
 3. **The crew (40 s).** Home and Pool on the demo phone: four players,
    the limit, what is left today. `pnpm demo status` on the laptop:
-   Marko and Luka went over on day 1, so their loss is already in the
-   pool; Ana stayed under and keeps her stake.
+   Marko and Luka went over on day 1, so the app already shows it as
+   lost (the money moves after the last day); Ana stayed under and keeps
+   her stake.
 4. **How screen time gets in (40 s).** The Android app reads screen time
    like Digital Wellbeing and sends each finished day, signed by the
    phone's own key that the wallet linked once. The oracle checks both
-   signatures and signs `report_day`; the program moves the loss.
-   Show a `DayReported` event on the explorer.
+   signatures and stores the day; after the last day it signs one
+   `report_days` per player, and the program moves the loss in one
+   transfer. Show a `DayReported` event on the explorer.
 5. **Why on-chain (30 s).** The stakes sit in a program vault, not with
    us. The rules are public: the loss per day is `stake / days`, payouts
    need a majority of the crew. Devnet, test USDC.

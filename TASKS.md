@@ -63,6 +63,9 @@ switched, the crew invited anytime and a finished challenge played again
 and a challenge has a name instead of a pool target (T43). A finished
 challenge shows the results, and Pool where the money came from (T46).
 Crew members duel once a day for a sticker, by screen time (T44).
+Staked days are stored in the database and go on-chain once per player after
+the last day (`report_days`); Home and Stats show the stored days meanwhile,
+and a claim waits for the final reports (T45).
 
 ## Overview
 
@@ -112,10 +115,13 @@ Crew members duel once a day for a sticker, by screen time (T44).
 | T42 | ~~Switch challenges, invite anytime, play again with the same crew~~ (done) | `feat/crew-flow` | P0 | T40 | punff |
 | T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
 | T44 | ~~Daily 1v1 for a sticker (once per pair per day, accept / decline, fewer minutes wins)~~ (done) | `feat/daily-duels` | P0 | T43 | punff |
-| T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41). Part 1 done: the program's `report_days` (all days of a player in one transaction, one transfer). Part 2: the oracle stores staked day reports in D1 and sends `report_days` after the last day (`feat/settle-once-oracle`). Duel money comes after | `program/settle-once` | P1 | T44 | punff |
+| T45 | ~~Money moves once: staked losses are counted in the database daily and paid out in one transaction per player at the end (replaces T41)~~ (done). Not included: money for 1v1 duels, see T51 | `program/settle-once`, `feat/settle-once-oracle` | P1 | T44 | punff |
 | T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
 | T47 | Wiki race: a second 1v1 game next to screen time (add it to `DuelGame` in `src/lib/games/types.ts` and the duel screen's game cards) | `feat/wiki-race` | P0 | T44 | Pop |
 | T48 | Optional daily crew game: whoever joins for the day, only the one with the most minutes loses | `feat/crew-game` | P2 | T44 | |
+| T49 | Cron backstop for final reports (Cloudflare cron trigger): finalize every staked challenge that is over, so the reports do not depend on someone opening the app | `feat/final-reports-cron` | P1 | T45 | |
+| T50 | Program: `settle` oracle-only until `settleAfter` + a grace period, so nobody can settle before the final reports (needs a redeploy; today only the app's claim waits) | `program/settle-grace` | P1 | T45 | |
+| T51 | Duel stakes in money: a 1v1 loss counted in the database and paid out with the final report | `feat/duel-stakes` | P2 | T45 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -336,8 +342,17 @@ Testing: a finished challenge did not show who lost what, and Pool did not say w
 - The nickname prompt's "asked" flag is per player now (a reinstall is a new player), and the saved name is the server's.
 - Checked in the browser on the local database with a finished free challenge, light and dark, en and hr. The staked view is covered by the mapping tests only: it needs devnet USDC and a phone wallet.
 
+### T45 · Money moves once (done)
+Why: one transaction and one transfer per day and player was slow, cost fees every day, and made the oracle a daily dependency. Part 1 added the program's `report_days`; part 2 (this) uses it.
+- A phone's staked day report is checked against the chain, stored in D1 (`chain_reports`, first report of a day wins) and answered `200 { stored }`. After the last day the oracle sends `report_days` once per player (`final.ts`, `finalize.ts`): from a late report (in the background, `waitUntil`) and from Home through `finalizeMyChallenge`, which asks again with a growing wait (15 s up to 5 min) until the answer says `done`.
+- A claim never settles before the final reports landed: `claimRefund` asks the server to finish them, and if it is not `done` it throws `ResultsPendingError` ("Results are still being recorded on-chain", en + hr). Three days after `settleAfter` it settles anyway, so a lost oracle key cannot lock stakes.
+- One run stays under the free plan's 50 subrequests: 4 players per run, 10 calls per send (2 s polls, at most 8), 44 in the worst case. Players left over are done by the next call.
+- During the challenge Home, Stats and the crew show the stored days (`getPendingReports`, `withPendingDays`): over the limit is lost (its daily loss shown as paid), within it won; the chain wins where it has a day.
+- Not included: money for 1v1 duels (T51). Follow-ups: a cron backstop (T49) and an oracle-only `settle` until a grace period (T50).
+- Checked: tests for the reports, the run's `done` and budget, concurrent callers, the claim rule, the stored-day mapping and the backoff; typecheck, build. Not yet run end to end on devnet: the first staked demo challenge on the phones is that check.
+
 ### T44 · Daily 1v1 for a sticker (done)
-Decided with the team: for now a duel is decided by screen time only; Pop adds a wiki race as the second game (T47). No money in duels yet (T45).
+Decided with the team: for now a duel is decided by screen time only; Pop adds a wiki race as the second game (T47). No money in duels yet (T51).
 - Once per pair per challenge day, whoever sends it (`duels` table, migration 0003, `UNIQUE(challenge_id, day, pair_key)`); a declined one still uses up the day. Only the receiver answers; a pending duel expires when its day ends.
 - Fewer minutes that day wins once both day reports exist; the result is decided once, when the game is read (`resolveSotDuels`), and never changes. A draw changes nothing.
 - Each duel is for one sticker: a player's count is wins minus losses in the challenge, shown next to their name.

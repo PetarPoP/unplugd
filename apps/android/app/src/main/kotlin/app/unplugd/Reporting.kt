@@ -95,7 +95,7 @@ fun reportBody(
 }
 
 sealed interface ReportOutcome {
-  /** 200: on-chain, the day is done. */
+  /** 200: the server has the day (a staked one goes on-chain after the last day), the app is done with it. */
   data object Sent : ReportOutcome
   /** 400 / 401 about this report: rejected for good, drop the day. */
   data object Rejected : ReportOutcome

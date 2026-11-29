@@ -358,6 +358,7 @@ const en = {
     notConnectedBody: 'This needs your Solana wallet. Connect it on the start screen or in Settings.',
     notEnoughUsdc: 'Not enough test USDC for the stake. Settings shows where to get some.',
     freePlayUnavailable: 'Free play is not switched on yet: the unplugd program on devnet still needs a stake. Set a stake for now.',
+    resultsPending: 'Results are still being recorded on-chain. Try again in a minute.',
   },
 }
 

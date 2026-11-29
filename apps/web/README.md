@@ -13,18 +13,20 @@ pnpm dev        # http://localhost:3000 (also on the network, for a phone)
 
 ### Oracle (`POST /api/sot/report`)
 
-The server signs `report_day` with the oracle key, which only lives in
-`sec`. Without it, every report answers 503 and the phone keeps the day:
+The server stores every day a phone sends and, after the challenge's last
+day, signs one `report_days` per player with the oracle key, which only
+lives in `sec`. Without it the days stay stored (the report still answers
+200) and the final report waits until the key is there:
 
 ```sh
 ORACLE_SECRET_KEY="$(sec get unplugd-oracle)" pnpm dev
 ```
 
-The oracle (`B73t98zU…EjEWdPu`) pays each `report_day` fee, so it needs
-some devnet SOL. Answers: 200 `{ signature }` once confirmed; 400 only
-when the day can never be sent (e.g. `DayAlreadyReported`,
-`not-a-participant`), because the phone then drops it; 503 with
-`Retry-After` for the rest (a day not over yet, the RPC, the key).
+The oracle (`B73t98zU…EjEWdPu`) pays each `report_days` fee, so it needs
+some devnet SOL. Answers: 200 `{ stored }` once the day is in the
+database; 400 only when the day can never be stored (e.g.
+`ChallengeSettled`, `not-a-participant`), because the phone then drops
+it; 503 with `Retry-After` for the rest (a day not over yet, the RPC).
 
 ### Deploy (Cloudflare Workers)
 

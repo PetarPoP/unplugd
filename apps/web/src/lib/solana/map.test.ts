@@ -11,17 +11,21 @@ import {
   dayIndex,
   history,
   longestStreak,
+  mustAwaitResults,
   newestPayoutIds,
   payWithVote,
   pickCurrent,
   readChallenge,
   refundOf,
+  SETTLE_ANYWAY_AFTER_S,
   streak,
   toChallenge,
   toPayout,
   toPlayer,
   toStats,
   toneFor,
+  withPendingDays,
+  withPendingMinutes,
 } from './map'
 
 const ME: Address = address('9Hzk9rpjBKRMDpcSVq4i5NGpd73jMAmyfYU63gFMNJLL')
@@ -289,6 +293,76 @@ describe('day reports', () => {
     expect(stats.days[3]?.minutes).toBeNull()
     expect(stats).toMatchObject({ avgPerDayMin: 140, daysWithinLimit: 3, daysWithResult: 4, longestStreak: 2 })
     expect(toStats(['future'], new Map()).avgPerDayMin).toBeNull()
+  })
+})
+
+describe('days the phone sent that are not on-chain yet (T45)', () => {
+  // 7 days, 70 USDC stake, limit 180 min, so a lost day costs 10 USDC.
+  const pending = [
+    { day: 0, minutes: 120 },
+    { day: 1, minutes: 300 },
+    { day: 2, minutes: 180 },
+  ]
+
+  it('shows a stored day over the limit as lost and within it as won, with the daily loss paid', () => {
+    const me = withPendingDays(challenge(), participant([], []), pending)
+    expect(history(challenge(), me, during(3))).toEqual(['won', 'lost', 'won', 'today', 'future', 'future', 'future'])
+    expect(me.lost).toBe(10_000_000n)
+    const view = toChallenge('c', challenge(), me, during(3))
+    expect(view).toMatchObject({ streak: 1, lostByMe: 10_000_000n, myBalance: 60_000_000n })
+  })
+
+  it('keeps the chain authoritative for days it already has', () => {
+    // On-chain: day 0 lost (the phone says 120, but the oracle's word counts), day 1 won.
+    const onChain = participant([0, 1], [0])
+    const me = withPendingDays(challenge(), onChain, pending)
+    expect(history(challenge(), me, during(3))).toEqual(['lost', 'won', 'won', 'today', 'future', 'future', 'future'])
+    expect(me.lost).toBe(onChain.lost)
+  })
+
+  it('leaves a settled challenge and a refunded player alone', () => {
+    const settled = { ...challenge(), state: ChallengeState.Settled }
+    const player = participant([], [])
+    expect(withPendingDays(settled, player, pending)).toBe(player)
+    const refunded = { ...player, refunded: true }
+    expect(withPendingDays(challenge(), refunded, pending)).toBe(refunded)
+  })
+
+  it('ignores days outside the challenge and never loses more than was staked', () => {
+    const small = { ...participant([], []), staked: 7n }
+    const me = withPendingDays(challenge(2, 10n), small, [{ day: 5, minutes: 1 }, { day: -1, minutes: 1 }, { day: 0, minutes: 999 }, { day: 1, minutes: 999 }])
+    expect(me.reportedDays).toBe(0b11n)
+    // Two lost days at 5 each, capped at the 7 staked.
+    expect(me.lost).toBe(7n)
+  })
+
+  it('counts the crew players the same way and keeps the refund the claim would pay', () => {
+    const view = toPlayer(withPendingDays(challenge(), participant([], [], OTHER), pending), ME, challenge())
+    expect(view).toMatchObject({ daysOver: 1, lostDays: [2], paidToPool: 10_000_000n })
+    // 4 days never reported still count as over the limit at the claim: 60 - 4 * 10.
+    expect(view.getsBack).toBe(20_000_000n)
+  })
+
+  it('merges stored minutes into Stats only for days the chain does not have', () => {
+    const minutes = withPendingMinutes(new Map([[0, 111]]), pending)
+    expect([...minutes]).toEqual([[0, 111], [1, 300], [2, 180]])
+  })
+})
+
+describe('mustAwaitResults', () => {
+  const settleAfter = START + 8 * SECONDS_PER_DAY
+
+  it('waits for the final reports while the challenge is Active', () => {
+    expect(mustAwaitResults(challenge(), settleAfter + 1)).toBe(true)
+  })
+
+  it('settles anyway three days after settleAfter, so a lost oracle key cannot lock stakes', () => {
+    expect(mustAwaitResults(challenge(), settleAfter + SETTLE_ANYWAY_AFTER_S)).toBe(true)
+    expect(mustAwaitResults(challenge(), settleAfter + SETTLE_ANYWAY_AFTER_S + 1)).toBe(false)
+  })
+
+  it('has nothing to wait for once it is settled', () => {
+    expect(mustAwaitResults({ ...challenge(), state: ChallengeState.Settled }, settleAfter + 1)).toBe(false)
   })
 })
 

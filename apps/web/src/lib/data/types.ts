@@ -75,7 +75,7 @@ export interface Challenge {
   settleAfter: number
   /** What claiming pays out now: the stake minus losses, minus stake / days for every day never reported. */
   refund: bigint
-  /** The key that signs the day reports (`report_day`). */
+  /** The key that signs the day reports (`report_days`). */
   oracle: string
   /** Length of one day in seconds (86 400, or shorter for demo challenges). */
   daySeconds: number

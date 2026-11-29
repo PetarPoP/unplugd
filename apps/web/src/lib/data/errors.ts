@@ -25,3 +25,14 @@ export class FreePlayUnavailableError extends Error {
     super('Free play needs the program update that allows a stake of 0')
   }
 }
+
+/**
+ * Thrown by a claim while the oracle is still putting the players' days on-chain.
+ * Settling now would count every day not yet there as over the limit.
+ */
+export class ResultsPendingError extends Error {
+  override name = 'ResultsPendingError'
+  constructor() {
+    super('The results are still being recorded on-chain')
+  }
+}

@@ -3,7 +3,7 @@
 //   keys     make the demo seed and store it in sec (unplugd-demo-seed)
 //   fund     send the scripted players SOL and USDC from the funder wallet
 //   create   the pool and a challenge starting in 2 minutes; the crew joins
-//   report   send every finished, unreported day of the crew (re-runnable)
+//   report   send every finished day of the crew to the oracle (re-runnable)
 //   status   day, reports, losses and the pool
 //
 // Secrets come from env, else from `sec get` (unplugd-demo-seed,
@@ -187,7 +187,12 @@ async function signMessage(signer: KeyPairSigner, message: string) {
   return Buffer.from(await signBytes(signer.keyPair.privateKey, new TextEncoder().encode(message))).toString('base64')
 }
 
-/** Like the Android app: a signed day report to the oracle endpoint (T09), which sends report_day (T29). */
+/**
+ * Like the Android app: a signed day report to the oracle endpoint (T09). The
+ * server stores the day; the oracle puts all of a player's days on-chain once
+ * after the last day, with `report_days` (T45). A day sent twice answers
+ * `{"stored":false}`, so sending again is harmless.
+ */
 async function reportViaEndpoint(url: string, player: Player, challenge: Address, day: number, minutes: number) {
   const wallet = player.wallet.address
   const body = {
@@ -207,6 +212,7 @@ async function reportViaEndpoint(url: string, player: Player, challenge: Address
   return `${res.status} ${await res.text()}`
 }
 
+/** Legacy, one day per transaction: signs `report_day` itself, which the program still has. Not what the app does. */
 async function reportDirect(oracle: KeyPairSigner, player: Player, day: number, minutes: number) {
   const { pool, challenge } = loadState()
   const [participant] = await findParticipantPda({ challenge, user: player.wallet.address }, programConfig)
@@ -217,6 +223,11 @@ async function reportDirect(oracle: KeyPairSigner, player: Player, day: number, 
   return `sent ${await send(oracle, [ix])}`
 }
 
+/** Only `--direct` writes the days on-chain right away; the endpoint keeps them until the last day, so it gets every day again (harmless). */
+function daysToSend(days: number[], direct: boolean, reportedDays: bigint): number[] {
+  return direct ? days.filter((day) => !((reportedDays >> BigInt(day)) & 1n)) : days
+}
+
 async function report(direct: boolean) {
   const { challenge, start, daySeconds } = loadState()
   const days = finishedDays(start, daySeconds)
@@ -224,8 +235,9 @@ async function report(direct: boolean) {
     console.log(`No day is over yet; day 1 ends ${new Date((start + daySeconds) * 1000).toLocaleString()}.`)
     return
   }
-  // --direct signs report_day here with the oracle keypair (unplugd-oracle;
-  // only punff has it). Without it, the oracle endpoint signs (DEMO_ORACLE_URL).
+  // --direct (legacy) signs `report_day` per day here with the oracle keypair
+  // (unplugd-oracle; only punff has it). Without it, the days go to the oracle
+  // endpoint (DEMO_ORACLE_URL), which puts them on-chain after the last day.
   const oracle = direct
     ? await signerFromKeypairJson(
         'ORACLE_SECRET_KEY',
@@ -241,8 +253,7 @@ async function report(direct: boolean) {
       console.log(`${player.member.name}: not in the challenge`)
       continue
     }
-    for (const day of days) {
-      if ((participant.data.reportedDays >> BigInt(day)) & 1n) continue
+    for (const day of daysToSend(days, oracle !== null, participant.data.reportedDays)) {
       const minutes = player.member.minutes[day] ?? 0
       const result = oracle
         ? await reportDirect(oracle, player, day, minutes)
@@ -270,6 +281,24 @@ async function status() {
   }
 }
 
+/**
+ * Players with no day on-chain. Settling ends `report_days`, and every day not
+ * on-chain then counts as over the limit, so say so before it is too late (T45).
+ */
+async function unreportedPlayers(challenge: Address, players: Player[]): Promise<string[]> {
+  const missing: string[] = []
+  for (const player of players) {
+    const [address] = await findParticipantPda({ challenge, user: player.wallet.address }, programConfig)
+    const participant = await fetchMaybeParticipant(rpc, address)
+    if (participant.exists && participant.data.reportedDays === 0n) missing.push(player.member.name)
+  }
+  if (missing.length > 0) {
+    console.log(`Not settling: no day of ${missing.join(', ')} is on-chain yet. The final reports go on-chain after the last day`)
+    console.log('(run `pnpm demo report`, or open Home in the app), then `pnpm demo status` shows the days. `finish --force` settles anyway.')
+  }
+  return missing
+}
+
 /** After the last day and the oracle's extra day: settle, then each scripted player claims the refund. */
 async function finish() {
   const { pool, challenge } = loadState()
@@ -284,6 +313,7 @@ async function finish() {
     }
     const caller = players[0]
     if (!caller) throw new Error('The demo crew is empty')
+    if (!process.argv.includes('--force') && (await unreportedPlayers(challenge, players)).length > 0) return
     console.log(`settle -> ${await send(caller.wallet, [getSettleInstruction({ caller: caller.wallet, challenge }, programConfig)])}`)
   }
   for (const player of players) {

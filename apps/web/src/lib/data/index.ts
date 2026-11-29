@@ -30,7 +30,7 @@ import { answerDuel, createFree, joinFree, loadFreeGame, loadFreeInvite, loadMyC
 import type { DuelGame } from '../games/types'
 import { currentChallengeId } from '../currentChallenge'
 import type { ChallengeSummary } from '../../server/db/api'
-import { toStats } from '../solana/map'
+import { toStats, withPendingMinutes } from '../solana/map'
 import { refreshResources, setResource, useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
 import type { Challenge, ChallengeStats, CreatedChallenge, Duel, Invite, NewChallenge, Payout, Player, Pool } from './types'
@@ -38,7 +38,7 @@ import type { Challenge, ChallengeStats, CreatedChallenge, Duel, Invite, NewChal
 export type * from './types'
 export type { ChallengeSummary } from '../../server/db/api'
 export { pickChallenge } from '../currentChallenge'
-export { FreePlayUnavailableError, isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
+export { FreePlayUnavailableError, isNotConnected, NotConnectedError, NotEnoughUsdcError, ResultsPendingError } from './errors'
 /** Makes every data hook load again (after a transaction, or when a challenge changes phase). */
 export { invalidateResources as reloadData } from '../solana/resource'
 export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
@@ -109,10 +109,14 @@ export function useCrew(): Player[] {
 /** The wallet's challenge day by day, with the minutes the oracle reported (`DayReported` events). */
 export function useStats(challenge: Challenge): ChallengeStats {
   const address = useWalletAddress()
-  const free = useGame()?.minutes
-  const minutes = useResource(`days:${challenge.inviteCode}:${address ?? ''}`, () =>
+  const game = useGame()
+  const free = game?.minutes
+  const pending = game?.pending ?? []
+  const onChain = useResource(`days:${challenge.inviteCode}:${address ?? ''}`, () =>
     free ? Promise.resolve(free) : address ? loadDayReports(challenge, address) : Promise.resolve(new Map<number, number>()),
   )
+  // Days the phone sent that the oracle puts on-chain after the last day (T45).
+  const minutes = withPendingMinutes(onChain, pending)
   return toStats(challenge.history, minutes)
 }
 

@@ -26,11 +26,28 @@ import {
   UNPLUGD_ERROR__STAKE_TOO_SMALL,
   getProposePayoutInstruction,
 } from '../../generated'
-import { FreePlayUnavailableError, NotConnectedError, NotEnoughUsdcError } from '../data/errors'
+import { FreePlayUnavailableError, NotConnectedError, NotEnoughUsdcError, ResultsPendingError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { dayReportsFromTransaction, dayStart, type ReportSource, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool } from './map'
+import {
+  dayReportsFromTransaction,
+  dayStart,
+  mustAwaitResults,
+  newestPayoutIds,
+  payWithVote,
+  pickCurrent,
+  readChallenge,
+  toChallenge,
+  toInvite,
+  toPayout,
+  toPlayer,
+  toPool,
+  withPendingDays,
+  type PendingDay,
+  type ReportSource,
+} from './map'
+import { finalizeMyChallenge, getPendingReports, type StoredDay } from '../../server/oracle/api'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -53,6 +70,8 @@ export interface Game {
   challenge: Challenge
   pool: Pool
   crew: Player[]
+  /** The wallet's days the phone sent that are not on-chain yet (T45); Stats shows their minutes. */
+  pending?: PendingDay[]
 }
 
 /**
@@ -80,15 +99,33 @@ export async function loadGame(user: Address): Promise<Game | null> {
   if (!pick) return null
 
   const { participant, challenge } = pick
-  const [pool, crew] = await Promise.all([
+  const [pool, crew, stored] = await Promise.all([
     fetchPool(client.rpc, challenge.data.pool),
     findParticipantsOfChallenge(challenge.address),
+    storedDays(challenge.address, challenge.data.state),
   ])
   const now = nowSec()
+  const pendingOf = (wallet: string) => stored.filter((d) => d.wallet === wallet)
   return {
-    challenge: toChallenge(challenge.address, challenge.data, participant.data, now),
+    challenge: toChallenge(challenge.address, challenge.data, withPendingDays(challenge.data, participant.data, pendingOf(user)), now),
     pool: toPool(pool.address, pool.data),
-    crew: crew.map((p) => toPlayer(p.data, user, challenge.data)),
+    crew: crew.map((p) => toPlayer(withPendingDays(challenge.data, p.data, pendingOf(p.data.user)), user, challenge.data)),
+    pending: pendingOf(user),
+  }
+}
+
+/**
+ * The days the phones sent that are not on-chain yet (T45), for an Active
+ * challenge. Best effort: without the game database the screens show only
+ * what the chain has.
+ */
+async function storedDays(challenge: Address, state: ChallengeState): Promise<StoredDay[]> {
+  if (state !== ChallengeState.Active) return []
+  try {
+    return await getPendingReports({ data: { challengeAddress: challenge } })
+  } catch (error) {
+    console.warn('[unplugd] stored days unavailable', error)
+    return []
   }
 }
 
@@ -259,7 +296,10 @@ export async function createChallenge(input: NewChallenge): Promise<CreatedChall
 
 /**
  * Pays back what is left of the wallet's stake once the challenge is over:
- * `settle` first if nobody has yet, then `claim_refund`.
+ * `settle` first if nobody has yet, then `claim_refund`. Settling ends the
+ * oracle's `report_days`, so while the final reports are still going on-chain
+ * this throws `ResultsPendingError` instead (T45). Three days past
+ * `settleAfter` it settles anyway.
  */
 export async function claimRefund(code: string): Promise<void> {
   const signer = walletSigner()
@@ -268,6 +308,10 @@ export async function claimRefund(code: string): Promise<void> {
   if (!challenge?.exists) throw new Error('This challenge does not exist.')
   const instructions: Instruction[] = []
   if (challenge.data.state === ChallengeState.Active) {
+    if (mustAwaitResults(challenge.data, nowSec())) {
+      const { done } = await finalizeMyChallenge({ data: { challengeAddress: challenge.address, claim: true } })
+      if (!done) throw new ResultsPendingError()
+    }
     instructions.push(getSettleInstruction({ caller: signer, challenge: challenge.address }, programConfig))
   }
   instructions.push(
