@@ -144,7 +144,7 @@ pub fn join_pool_ix(member: &Pubkey, pool: &Pubkey) -> Instruction {
 
 /// A 14-day, 3-hour, 50 USDC challenge. The daily loss is 50 / 14 USDC.
 pub fn args(challenge_id: u64, start: i64, oracle: Pubkey) -> CreateChallengeArgs {
-    CreateChallengeArgs { challenge_id, daily_limit_min: 180, stake: 50 * USDC, days: 14, start, oracle }
+    CreateChallengeArgs { challenge_id, daily_limit_min: 180, stake: 50 * USDC, days: 14, start, oracle, day_seconds: DAY as u32 }
 }
 
 pub fn create_challenge_ix(creator: &Pubkey, pool: &Pubkey, mint: &Pubkey, args: CreateChallengeArgs) -> Instruction {

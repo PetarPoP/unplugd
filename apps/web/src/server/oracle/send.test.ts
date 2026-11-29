@@ -65,10 +65,11 @@ afterEach(() => {
 
 const b64 = (bytes: ReadonlyUint8Array) => getBase64Decoder().decode(bytes)
 
-function challengeData(start: number, challengeOracle: Address) {
+function challengeData(start: number, challengeOracle: Address, daySeconds = DAY_S) {
   return getChallengeEncoder().encode({
     pool, challengeId: 1, mode: Mode.Sot, dailyLimitMin: 60, stake: 1_000_000, days: 3, start,
     oracle: challengeOracle, state: ChallengeState.Active, participants: 1, totalStaked: 1_000_000, bump: 255, vaultBump: 255,
+    daySeconds,
   })
 }
 
@@ -128,6 +129,17 @@ describe('sendReportDay', () => {
     const rpc = fakeRpc({ challenge: challengeData(NOW_S - DAY_S / 2, oracle.address) })
     const result = await sendReportDay(report(0), { rpc, signer: oracle, oracleAddress: oracle.address, now })
     expect(result).toEqual({ ok: false, reason: 'unavailable', error: 'DayNotOver', retryAfter: DAY_S / 2 + 1 })
+  })
+
+  it("uses the challenge's own day length", async () => {
+    const short = 300
+    const rpc = fakeRpc({ challenge: challengeData(NOW_S - short - 100, oracle.address, short) })
+    expect(await sendReportDay(report(1), { rpc, signer: oracle, oracleAddress: oracle.address, now })).toEqual({
+      ok: false,
+      reason: 'unavailable',
+      error: 'DayNotOver',
+      retryAfter: 201,
+    })
   })
 
   it('rejects a challenge that names another oracle', async () => {

@@ -14,8 +14,13 @@ export const STAKE = 5n * USDC
 /** Short, so one lost day moves a visible amount (stake / days) into the pool. */
 export const DAYS = 3
 export const DAILY_LIMIT_MIN = 180
-/** Day 1 starts this soon after `create`, so the first day is over 24 h later. */
+/** Day 1 starts this soon after `create`. */
 export const START_DELAY_S = 120
+/**
+ * Length of one challenge day (T33). Short by default, so the whole challenge
+ * (reports, settle, refunds) fits in the demo; `DEMO_DAY_SECONDS=86400` for real days.
+ */
+export const DAY_SECONDS = Number(process.env.DEMO_DAY_SECONDS ?? 10 * 60)
 
 /** SOL each scripted player gets for rent and fees (the pool creator pays the most rent). */
 export const BOT_SOL_LAMPORTS = 50_000_000n
@@ -38,6 +43,8 @@ export interface DemoState {
   challenge: Address
   /** Unix seconds when day 1 starts. */
   start: number
+  /** Length of one day in seconds. */
+  daySeconds: number
 }
 
 const stateFile = fileURLToPath(new URL('../../../../.demo/state.json', import.meta.url))

@@ -54,4 +54,6 @@ pub enum UnplugdError {
     WrongRecipient,
     #[msg("The refund was already claimed")]
     AlreadyRefunded,
+    #[msg("A day lasts between 60 and 86400 seconds")]
+    InvalidDayLength,
 }

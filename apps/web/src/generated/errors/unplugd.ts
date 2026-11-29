@@ -67,6 +67,8 @@ export const UNPLUGD_ERROR__INSUFFICIENT_POOL = 0x1787; // 6023
 export const UNPLUGD_ERROR__WRONG_RECIPIENT = 0x1788; // 6024
 /** AlreadyRefunded: The refund was already claimed */
 export const UNPLUGD_ERROR__ALREADY_REFUNDED = 0x1789; // 6025
+/** InvalidDayLength: A day lasts between 60 and 86400 seconds */
+export const UNPLUGD_ERROR__INVALID_DAY_LENGTH = 0x178a; // 6026
 
 export type UnplugdError =
   | typeof UNPLUGD_ERROR__ALREADY_APPROVED
@@ -81,6 +83,7 @@ export type UnplugdError =
   | typeof UNPLUGD_ERROR__INSUFFICIENT_POOL
   | typeof UNPLUGD_ERROR__INVALID_AMOUNT
   | typeof UNPLUGD_ERROR__INVALID_DAILY_LIMIT
+  | typeof UNPLUGD_ERROR__INVALID_DAY_LENGTH
   | typeof UNPLUGD_ERROR__INVALID_DAYS
   | typeof UNPLUGD_ERROR__INVALID_GOAL
   | typeof UNPLUGD_ERROR__INVALID_NAME
@@ -111,6 +114,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [UNPLUGD_ERROR__INSUFFICIENT_POOL]: `The pool does not hold enough for this payout`,
     [UNPLUGD_ERROR__INVALID_AMOUNT]: `The payout amount must be more than zero`,
     [UNPLUGD_ERROR__INVALID_DAILY_LIMIT]: `The daily limit must be between 1 and 1440 minutes`,
+    [UNPLUGD_ERROR__INVALID_DAY_LENGTH]: `A day lasts between 60 and 86400 seconds`,
     [UNPLUGD_ERROR__INVALID_DAYS]: `A challenge lasts between 1 and 64 days`,
     [UNPLUGD_ERROR__INVALID_GOAL]: `The pool goal must be more than zero`,
     [UNPLUGD_ERROR__INVALID_NAME]: `The pool name is empty or longer than 40 bytes`,

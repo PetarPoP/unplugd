@@ -43,7 +43,7 @@ pub fn handle_join_challenge(ctx: Context<JoinChallenge>) -> Result<()> {
     require!(ctx.accounts.pool.is_member(&user), UnplugdError::NotPoolMember);
     let challenge = &ctx.accounts.challenge;
     require!(challenge.state == ChallengeState::Active, UnplugdError::JoinClosed);
-    let join_until = challenge.start.checked_add(SECONDS_PER_DAY).ok_or(UnplugdError::Overflow)?;
+    let join_until = challenge.join_until().ok_or(UnplugdError::Overflow)?;
     require!(Clock::get()?.unix_timestamp < join_until, UnplugdError::JoinClosed);
 
     let stake = challenge.stake;

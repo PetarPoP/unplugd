@@ -31,14 +31,18 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     if (!usage.hasAccess() || System.currentTimeMillis() < store.retryAt) return@withContext Result.success()
 
     val reporter = Reporter(store, usage, wallet, linkSignature)
+    var nextEnd: Long? = null
     for (challenge in store.challenges) {
       val schedule = ChainReader.challengeSchedule(challenge.address) ?: continue
-      if (isOver(schedule, System.currentTimeMillis())) {
+      val now = System.currentTimeMillis()
+      if (isOver(schedule, now)) {
         store.untrack(challenge.address)
         continue
       }
+      nextDayEnd(schedule, now)?.let { end -> nextEnd = minOf(nextEnd ?: end, end) }
       if (!reporter.report(challenge, schedule)) break
     }
+    nextEnd?.let { runAt(applicationContext, it) }
     Result.success()
   }
 
@@ -111,6 +115,19 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       // Unique, so app opens while offline do not queue up parallel runs.
       val now = OneTimeWorkRequestBuilder<ReportWorker>().setConstraints(online).build()
       work.enqueueUniqueWork("$NAME-now", ExistingWorkPolicy.KEEP, now)
+    }
+
+    /** Slack after a day ends, so the chain's clock has passed it too. */
+    private const val DAY_END_SLACK_MILLIS = 20_000L
+
+    /** One run right after the next day ends, so a day is sent soon after it ends, not up to an hour later. */
+    private fun runAt(context: Context, dayEnd: Long) {
+      val delay = (dayEnd - System.currentTimeMillis() + DAY_END_SLACK_MILLIS).coerceAtLeast(0)
+      val next = OneTimeWorkRequestBuilder<ReportWorker>()
+        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        .setConstraints(online)
+        .build()
+      WorkManager.getInstance(context).enqueueUniqueWork("$NAME-day-end", ExistingWorkPolicy.REPLACE, next)
     }
   }
 }

@@ -20,6 +20,8 @@ import {
   getStructEncoder,
   getU16Decoder,
   getU16Encoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
@@ -113,6 +115,8 @@ export type CreateChallengeInstructionData = {
   /** Unix time when day 1 starts. */
   start: bigint;
   oracle: Address;
+  /** Length of one day in seconds, 60 to 86 400; real challenges use 86 400. */
+  daySeconds: number;
 };
 
 export type CreateChallengeInstructionDataArgs = {
@@ -124,6 +128,8 @@ export type CreateChallengeInstructionDataArgs = {
   /** Unix time when day 1 starts. */
   start: number | bigint;
   oracle: Address | HasAddress;
+  /** Length of one day in seconds, 60 to 86 400; real challenges use 86 400. */
+  daySeconds: number;
 };
 
 export function getCreateChallengeInstructionDataEncoder(): FixedSizeEncoder<CreateChallengeInstructionDataArgs> {
@@ -136,6 +142,7 @@ export function getCreateChallengeInstructionDataEncoder(): FixedSizeEncoder<Cre
       ["days", getU16Encoder()],
       ["start", getI64Encoder()],
       ["oracle", getAddressEncoder()],
+      ["daySeconds", getU32Encoder()],
     ]),
     (value) => ({ ...value, discriminator: CREATE_CHALLENGE_DISCRIMINATOR }),
   );
@@ -150,6 +157,7 @@ export function getCreateChallengeInstructionDataDecoder(): FixedSizeDecoder<Cre
     ["days", getU16Decoder()],
     ["start", getI64Decoder()],
     ["oracle", getAddressDecoder()],
+    ["daySeconds", getU32Decoder()],
   ]);
 }
 
@@ -187,6 +195,7 @@ export type CreateChallengeAsyncInput<
   days: CreateChallengeInstructionDataArgs["days"];
   start: CreateChallengeInstructionDataArgs["start"];
   oracle: CreateChallengeInstructionDataArgs["oracle"];
+  daySeconds: CreateChallengeInstructionDataArgs["daySeconds"];
 };
 
 export async function getCreateChallengeInstructionAsync<
@@ -380,6 +389,7 @@ export type CreateChallengeInput<
   days: CreateChallengeInstructionDataArgs["days"];
   start: CreateChallengeInstructionDataArgs["start"];
   oracle: CreateChallengeInstructionDataArgs["oracle"];
+  daySeconds: CreateChallengeInstructionDataArgs["daySeconds"];
 };
 
 export function getCreateChallengeInstruction<

@@ -43,7 +43,10 @@ screen time from `UsageStatsManager` and sends each finished day to the
 oracle, checked on a real phone (T24), the oracle signs and sends
 `report_day` for each verified report (T29), `/link-device` where the
 wallet links the phone, and the deep link that tells the app about a
-joined challenge (T31).
+joined challenge (T31), a day length per challenge (60 s to 24 h) so a
+whole challenge fits in a demo, read by the web app, the oracle, the
+demo script and the Android app, which also reports right after each
+day ends (T33).
 
 ## Overview
 
@@ -81,7 +84,7 @@ joined challenge (T31).
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
 | T31 | ~~Link the phone from the web app (`/link-device`, deep links)~~ (done) | `feat/link-device` | P0 | T24 | punff |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
-| T33 | Program: day length per challenge (short demo days) | `program/day-length` | P0 | T07 | |
+| T33 | ~~Program: day length per challenge (short demo days)~~ (done) | `program/day-length` | P0 | T07 | punff |
 | T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
 | T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
 | T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
@@ -212,10 +215,11 @@ and dark.
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).
 - One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
 
-### T33 · Day length per challenge
+### T33 · Day length per challenge (done)
 - `Challenge.day_seconds` (60 to 86 400, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.
 - Why: with 24 h days nobody can see a whole challenge (create, report, settle, refund, payout) before the demo, and nobody can test it end to end. A 5-minute day shows it all in one sitting, on devnet or a local validator.
 - The web app, the oracle (`send.ts`), the demo script and the Android parser (`ChallengeAccount`) read the new field. The account layout changes, so the program is redeployed and old devnet challenges stop decoding.
+- Done: `day_seconds` is the last field of `Challenge` (offset 114), so the other offsets the Android app reads stay the same. `NewChallenge.daySeconds` (default 86 400); a short-day challenge starts a minute after it is created, a real one at the next local midnight. The demo uses 10-minute days (`DEMO_DAY_SECONDS`). The Android app also runs its report job 20 s after each day ends (the hourly job stays as the catch-up). Redeployed on devnet (program extended by 100 KB, room for T34). Tests: a 3-day challenge of 5-minute days in LiteSVM, the oracle's day check, the web day math and the Android parser and windows.
 
 ### T34 · Sticker album, packs and matches (program)
 The "sličice" layer, like the sticker albums we collected as kids. The

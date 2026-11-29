@@ -50,10 +50,10 @@ import {
   saveState,
   STAKE,
   START_DELAY_S,
+  DAY_SECONDS,
   type CrewMember,
 } from './plan'
 
-const SECONDS_PER_DAY = 24 * 60 * 60
 const USDC_DECIMALS = 6
 const SEED_SECRET = 'unplugd-demo-seed'
 const FUNDER_SECRET = 'unplugd-demo-funder'
@@ -152,7 +152,7 @@ async function create() {
       programConfig,
     ),
     await getCreateChallengeInstructionAsync(
-      { ...accounts, creator: creator.wallet, challengeId, dailyLimitMin: DAILY_LIMIT_MIN, stake: STAKE, days: DAYS, start: BigInt(start), oracle },
+      { ...accounts, creator: creator.wallet, challengeId, dailyLimitMin: DAILY_LIMIT_MIN, stake: STAKE, days: DAYS, start: BigInt(start), oracle, daySeconds: DAY_SECONDS },
       programConfig,
     ),
     await getJoinChallengeInstructionAsync(
@@ -166,18 +166,18 @@ async function create() {
       await getJoinChallengeInstructionAsync({ ...accounts, user: wallet, userToken: await usdcAccount(wallet.address) }, programConfig),
     ])
   }
-  saveState({ programAddress: PROGRAM_ADDRESS, pool, challenge, start })
+  saveState({ programAddress: PROGRAM_ADDRESS, pool, challenge, start, daySeconds: DAY_SECONDS })
 
   const site = process.env.DEMO_SITE_URL || 'http://localhost:3000'
   console.log(`Pool "${POOL_NAME}" ${pool}, challenge ${challenge}`)
-  console.log(`Day 1 starts ${new Date(start * 1000).toLocaleString()} and ends 24 h later.`)
+  console.log(`Day 1 starts ${new Date(start * 1000).toLocaleString()} and ends ${DAY_SECONDS / 60} min later.`)
   console.log(`Invite for the demo phone (joining closes when day 1 ends): ${site}/j/${challenge}`)
 }
 
 /** Days that are over now: day d ends at start + (d + 1) days. */
-function finishedDays(start: number): number[] {
+function finishedDays(start: number, daySeconds: number): number[] {
   const now = Math.floor(Date.now() / 1000)
-  return Array.from({ length: DAYS }, (_, d) => d).filter((d) => now >= start + (d + 1) * SECONDS_PER_DAY)
+  return Array.from({ length: DAYS }, (_, d) => d).filter((d) => now >= start + (d + 1) * daySeconds)
 }
 
 async function signMessage(signer: KeyPairSigner, message: string) {
@@ -215,10 +215,10 @@ async function reportDirect(oracle: KeyPairSigner, player: Player, day: number, 
 }
 
 async function report(direct: boolean) {
-  const { challenge, start } = loadState()
-  const days = finishedDays(start)
+  const { challenge, start, daySeconds } = loadState()
+  const days = finishedDays(start, daySeconds)
   if (days.length === 0) {
-    console.log(`No day is over yet; day 1 ends ${new Date((start + SECONDS_PER_DAY) * 1000).toLocaleString()}.`)
+    console.log(`No day is over yet; day 1 ends ${new Date((start + daySeconds) * 1000).toLocaleString()}.`)
     return
   }
   // --direct signs report_day here with the oracle keypair (unplugd-oracle;
@@ -250,9 +250,9 @@ async function report(direct: boolean) {
 }
 
 async function status() {
-  const { pool, challenge, start } = loadState()
+  const { pool, challenge, start, daySeconds } = loadState()
   const [c, p] = await Promise.all([fetchChallenge(rpc, challenge), fetchPool(rpc, pool)])
-  const day = Math.floor((Date.now() / 1000 - start) / SECONDS_PER_DAY) + 1
+  const day = Math.floor((Date.now() / 1000 - start) / daySeconds) + 1
   console.log(`${p.data.name}: ${formatUsdc(p.data.collected)} of ${formatUsdc(p.data.goal)} in the pool`)
   console.log(`Challenge ${challenge}: ${day < 1 ? 'not started' : `day ${Math.min(day, c.data.days)} of ${c.data.days}`}, ${c.data.participants} players, limit ${c.data.dailyLimitMin} min`)
   for (const player of await crew()) {

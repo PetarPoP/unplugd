@@ -16,7 +16,7 @@ import { NotConnectedError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { SECONDS_PER_DAY, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
+import { dayStart, toChallenge, toInvite, toPlayer, toPool, toWeek } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -89,7 +89,7 @@ async function fetchOpenChallenge(code: string) {
   const challenge = await fetchMaybeChallenge(client.rpc, challengeAddress).catch(() => null)
   if (!challenge?.exists || challenge.programAddress !== PROGRAM_ADDRESS) return null
   // The program takes new players until the end of day 1.
-  const joinUntil = Number(challenge.data.start) + SECONDS_PER_DAY
+  const joinUntil = dayStart(challenge.data, 1)
   if (challenge.data.state !== ChallengeState.Active || nowSec() >= joinUntil) return null
   return challenge
 }
@@ -147,6 +147,16 @@ export function nextLocalMidnight(now = new Date()): number {
   return Math.floor(midnight.getTime() / 1000)
 }
 
+export const SECONDS_PER_DAY = 86_400
+/** A short-day challenge starts this soon, so everyone has time to join before day 1 is over. */
+const SHORT_DAY_START_DELAY_S = 60
+
+/** Real days start at the next local midnight, short demo days a minute from now. */
+export function challengeStart(daySeconds: number, now = new Date()): number {
+  if (daySeconds === SECONDS_PER_DAY) return nextLocalMidnight(now)
+  return Math.floor(now.getTime() / 1000) + SHORT_DAY_START_DELAY_S
+}
+
 const MAX_NAME_BYTES = 40
 
 export interface ChallengeTransaction {
@@ -170,6 +180,7 @@ export async function createChallengeInstructions(
   if (nameBytes === 0 || nameBytes > MAX_NAME_BYTES) {
     throw new Error(`Name what you are saving for, in up to ${MAX_NAME_BYTES} characters.`)
   }
+  const daySeconds = input.daySeconds ?? SECONDS_PER_DAY
   const poolId = randomId()
   const challengeId = randomId()
   const [pool] = await findPoolPda({ creator: signer.address, poolId }, programConfig)
@@ -191,8 +202,9 @@ export async function createChallengeInstructions(
         dailyLimitMin: input.dailyLimitMin,
         stake: input.stake,
         days: input.days,
-        start: BigInt(nextLocalMidnight(now)),
+        start: BigInt(challengeStart(daySeconds, now)),
         oracle,
+        daySeconds,
       },
       programConfig,
     ),

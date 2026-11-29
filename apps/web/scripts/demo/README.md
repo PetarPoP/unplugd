@@ -6,11 +6,12 @@ fourth. The plan (amounts, limit, minutes per day) is in `plan.ts`.
 
 ## Time is real
 
-Days in the program are 24 h of real time: a challenge cannot start in
-the past, and a day can be reported only after it ends. So run `create`
-at least **24 h before the demo**: day 1 ends 24 h after it, and only
-then can it be reported. Every extra day before the demo gives one more
-reported day.
+A challenge cannot start in the past, and a day can be reported only
+after it ends. Each challenge has its own day length (T33), and the demo
+uses **10-minute days** (`DAY_SECONDS` in `plan.ts`), so the 3-day
+challenge, the reports, `settle` and the refunds all fit in about 40
+minutes. Run `create` about half an hour before the demo. For real days,
+`DEMO_DAY_SECONDS=86400 pnpm demo create` at least 24 h before.
 
 ## Keys
 
@@ -34,8 +35,8 @@ env var of the same purpose) and keeps them in memory.
 2. `pnpm demo keys` once. It stores the crew seed in `sec`.
 3. `pnpm demo fund`: each scripted player gets SOL for rent and fees and
    the 5 USDC stake. Safe to run again; it only tops up.
-4. `pnpm demo create`, **at least 24 h before the demo**. It creates the
-   pool and a 3-day challenge that starts 2 minutes later; the crew joins.
+4. `pnpm demo create`, about half an hour before the demo. It creates the
+   pool and a 3-day challenge of 10-minute days that starts 2 minutes later; the crew joins.
    It prints the invite link for the demo phone (set `DEMO_SITE_URL` to
    the deployed site). The phone must join before day 1 ends.
 5. After day 1 ends: `pnpm demo report` sends each player's finished,

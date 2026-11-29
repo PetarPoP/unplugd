@@ -13,6 +13,8 @@ pub struct CreateChallengeArgs {
     /// Unix time when day 1 starts.
     pub start: i64,
     pub oracle: Pubkey,
+    /// Length of one day in seconds, 60 to 86 400; real challenges use 86 400.
+    pub day_seconds: u32,
 }
 
 #[derive(Accounts)]
@@ -55,6 +57,10 @@ pub fn handle_create_challenge(ctx: Context<CreateChallenge>, args: CreateChalle
     // The daily loss is stake / days, so it must be at least one base unit.
     require!(args.stake >= u64::from(args.days), UnplugdError::StakeTooSmall);
     require!(args.start >= Clock::get()?.unix_timestamp, UnplugdError::StartInPast);
+    require!(
+        (MIN_DAY_SECONDS..=SECONDS_PER_DAY).contains(&args.day_seconds),
+        UnplugdError::InvalidDayLength
+    );
 
     ctx.accounts.challenge.set_inner(Challenge {
         pool: ctx.accounts.pool.key(),
@@ -70,6 +76,7 @@ pub fn handle_create_challenge(ctx: Context<CreateChallenge>, args: CreateChalle
         total_staked: 0,
         bump: ctx.bumps.challenge,
         vault_bump: ctx.bumps.stake_vault,
+        day_seconds: args.day_seconds,
     });
     Ok(())
 }
