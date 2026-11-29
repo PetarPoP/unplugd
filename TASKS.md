@@ -67,7 +67,7 @@ oracle, checked on a real phone (T24).
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
 | T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13, T29 | |
-| T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21 | |
+| T22 | Demo script and seed data (4 players, Hvar) | `chore/demo-seed` | P1 | T21, T29 | TPeran |
 | T23 | ~~Data hooks for the screens, on mock data~~ (done) | `feat/data-hooks` | P0 | — | Pop |
 | T24 | ~~Android SOT: TWA wrapper that reads `UsageStatsManager`~~ (done) | `feat/android-twa` | P0 | T04 | punff |
 | T25 | ~~Crew can dispute a reported day~~ (dropped) | `feat/crew-dispute` | — | — | |
@@ -182,6 +182,10 @@ and dark.
 - Show the automatic Android path live on a phone.
 - Before the demo, connect the wallet on that phone (Mobile Wallet Adapter inside the TWA) and fund it (T20).
 - A 3-minute presentation script.
+- In progress: `pnpm demo` (`apps/web/scripts/demo/`; runbook and the 3-minute script in its README) has `keys`, `fund`, `create`, `report` and `status`: three scripted players (Marko, Ana, Luka) plus the demo phone. Not run against devnet yet.
+- Days are real 24 h, so `create` must run at least 24 h before the demo; each extra day gives one more reported day. The phone must join before day 1 ends.
+- `report` sends the crew's days to `POST /api/sot/report` signed like the Android app, so it needs T29 running at `DEMO_ORACLE_URL`. Without that, punff runs `pnpm demo report --direct` (only he has `unplugd-oracle`).
+- Keys only in `sec`: `unplugd-demo-seed` (from `pnpm demo keys`) and `unplugd-demo-funder` (a devnet wallet with about 0.5 SOL and 20 USDC).
 
 ### T24 · Android SOT: TWA wrapper (done)
 - `apps/android/` (Gradle, AGP 9, Kotlin, no Compose): opens the PWA through `androidbrowserhelper`'s `TwaLauncher` (Chrome when installed), the same library Bubblewrap uses. The only native screen asks for Usage access. Setup and testing in `apps/android/README.md`.
