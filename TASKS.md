@@ -238,6 +238,7 @@ and dark.
 ### T39 · Site links open the Android app
 - Why: an invite (`/j/<code>`) shared in a chat opened the browser even with the app installed, so the player joined outside the app.
 - Written in `feat/app-links`: an `autoVerify` intent filter for `https://<unplugd.siteUrl host>` (Android App Links, verified with the same `assetlinks.json` as the full-screen view), and `MainActivity` opens the tapped page with `tracked=…` (`webAppPath(page = …)`), before `/link-device` when the phone is not linked yet, so the invite is not lost. `WebAppPathTest` covers the page; `apps/android/README.md` says how to check it (`adb shell pm get-app-links app.unplugd`).
+- `fix/invite-site`: invites used the page's origin, so a build deployed to another Worker (`unplugd.cakum-pakum-signaling.workers.dev`) shared links the app does not claim. Builds now link to `VITE_SITE_URL`, by default `https://unplugd.pop-sites.workers.dev`; `pnpm dev` keeps the current origin.
 - Not done yet: written without a JDK or Android SDK, so it was not built, its JVM tests were not run, and it was not tried on a phone. It works only with an APK built for the HTTPS site whose signing key is in `assetlinks.json` (T21). Mark it done after a tapped invite opens the app on a real phone.
 
 ### T33 · Day length per challenge (done)
