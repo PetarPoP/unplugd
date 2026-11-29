@@ -90,8 +90,11 @@ class LiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     /** Starts the chain unless it is already waiting or running (from the report runs, e.g. after a reboot). */
     fun ensure(context: Context) = enqueue(context, 0, ExistingWorkPolicy.KEEP)
 
-    /** The run's last step: REPLACE also cancels the run that calls it, which has nothing left to do. */
-    private fun next(context: Context, delay: Long) = enqueue(context, delay, ExistingWorkPolicy.REPLACE)
+    /**
+     * The run's last step. APPEND waits for this run to finish; REPLACE would cancel it while it
+     * still runs.
+     */
+    private fun next(context: Context, delay: Long) = enqueue(context, delay, ExistingWorkPolicy.APPEND_OR_REPLACE)
 
     private fun enqueue(context: Context, delay: Long, policy: ExistingWorkPolicy) {
       val work = OneTimeWorkRequestBuilder<LiveWorker>()
