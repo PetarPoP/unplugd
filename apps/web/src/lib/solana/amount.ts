@@ -2,8 +2,9 @@
 export const USDC_DECIMALS = 6
 const UNIT = 10n ** BigInt(USDC_DECIMALS)
 
-/** Whole USDC from a form field -> base units. Only for user input. */
+/** Whole USDC from a form field -> base units. Only for user input; nonsense (NaN, Infinity) is 0. */
 export function usdc(whole: number): bigint {
+  if (!Number.isFinite(whole)) return 0n
   return BigInt(Math.round(whole * 100)) * (UNIT / 100n)
 }
 

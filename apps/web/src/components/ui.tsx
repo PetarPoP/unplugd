@@ -179,6 +179,7 @@ export function NumberField({
   max,
   step,
   unitClass = 'text-[13px]',
+  surface = 'bg-card',
 }: {
   id?: string
   label?: string
@@ -189,9 +190,11 @@ export function NumberField({
   max?: number
   step?: number
   unitClass?: string
+  /** Field fill: bg-card on the canvas, bg-canvas inside a card. */
+  surface?: 'bg-card' | 'bg-canvas'
 }) {
   return (
-    <label className="flex h-[60px] items-center gap-2 rounded-[20px] bg-card px-5">
+    <label className={`flex h-[60px] items-center gap-2 rounded-[20px] px-5 ${surface}`}>
       <input
         id={id}
         type="number"

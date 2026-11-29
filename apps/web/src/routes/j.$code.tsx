@@ -6,7 +6,8 @@ import { ConnectWallet } from '../components/Wallet'
 import { Avatar, CountUsdc, MonoLabel, PrimaryCta, Screen } from '../components/ui'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
-import { type Invite, isNotConnected, useInvite, useJoinChallenge, useWallet } from '../lib/data'
+import { type Invite, useInvite, useJoinChallenge, useWallet } from '../lib/data'
+import { errorText } from '../lib/errorText'
 import { tellAppAboutChallenge } from '../lib/androidApp'
 import { forgetInvite, rememberInvite } from '../lib/invite'
 
@@ -107,7 +108,7 @@ function JoinStep({ code, invite }: { code: string; invite: Invite }) {
       tellAppAboutChallenge(code)
       await navigate({ to: '/home' })
     } catch (e) {
-      const reason = isNotConnected(e) ? t.error.notConnected : e instanceof Error ? e.message : String(e)
+      const reason = errorText(e, t)
       setState({ error: reason })
     }
   }, [join, code, navigate, t])

@@ -18,7 +18,7 @@ import { useWallet } from '../solana/wallet'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
-export { isNotConnected, NotConnectedError } from './errors'
+export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
 export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
