@@ -129,6 +129,17 @@ fun parseFreeSchedule(json: String): ChallengeSchedule {
   )
 }
 
+/**
+ * The challenges whose finished days to send, in order. Free ones go first, so an on-chain day
+ * the oracle keeps asking to retry cannot hold back the database ones. An on-chain challenge
+ * needs the wallet link (its participant is the wallet), so its days wait until linked.
+ */
+fun reportQueue(
+  active: List<Pair<TrackedChallenge, ChallengeSchedule>>,
+  linked: Boolean,
+): List<Pair<TrackedChallenge, ChallengeSchedule>> =
+  active.filter { (_, schedule) -> schedule.free || linked }.sortedByDescending { (_, schedule) -> schedule.free }
+
 /** The day running at `now` (0-based), or null before the first and after the last (T43). */
 fun runningDay(schedule: ChallengeSchedule, now: Long): Int? {
   val since = now - schedule.start * 1000
