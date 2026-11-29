@@ -224,6 +224,17 @@ describe('toPlayer', () => {
     expect(toPlayer(participant([], [], OTHER), ME).isMe).toBe(false)
   })
 
+  it('counts days never reported against an unclaimed result, as the claim will', () => {
+    // 7 days at 10 USDC: day 2 lost, days 6 and 7 never reported, so 30 lost, 40 back.
+    const p = toPlayer(participant([0, 1, 2, 3, 4], [1]), ME, challenge())
+    expect(p).toMatchObject({ daysOver: 1, unreportedDays: 2, getsBack: 40_000_000n })
+  })
+
+  it('takes a claimed result as it is', () => {
+    const claimed = { ...participant([0, 1, 2, 3, 4], [1, 5, 6], ME), refunded: true }
+    expect(toPlayer(claimed, ME, challenge())).toMatchObject({ unreportedDays: 0, getsBack: 40_000_000n })
+  })
+
   it('gives an address the same colour every time', () => {
     expect(toneFor(ME)).toBe(toneFor(ME))
   })

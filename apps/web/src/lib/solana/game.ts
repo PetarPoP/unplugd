@@ -88,7 +88,7 @@ export async function loadGame(user: Address): Promise<Game | null> {
   return {
     challenge: toChallenge(challenge.address, challenge.data, participant.data, now),
     pool: toPool(pool.address, pool.data),
-    crew: crew.map((p) => toPlayer(p.data, user)),
+    crew: crew.map((p) => toPlayer(p.data, user, challenge.data)),
   }
 }
 

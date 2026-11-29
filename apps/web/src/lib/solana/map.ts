@@ -87,10 +87,23 @@ export function longestStreak(days: DayResult[]): number {
   return best
 }
 
-export function toPlayer(participant: Participant, me: string | null): Player {
+/**
+ * What a player ends up with (T46): the refund they claimed, or the one they
+ * would claim now, where days never reported still count as lost (`refundOf`).
+ * Without the challenge (an invite) there is no result yet.
+ */
+function resultOf(participant: Participant, challenge: ChallengeAccount | undefined): Pick<Player, 'getsBack' | 'unreportedDays'> {
+  if (!challenge || participant.refunded) return { getsBack: participant.staked - participant.lost, unreportedDays: 0 }
+  let unreported = 0
+  for (let d = 0; d < challenge.days; d++) if (!bit(participant.reportedDays, d)) unreported++
+  return { getsBack: refundOf(challenge, participant), unreportedDays: unreported }
+}
+
+export function toPlayer(participant: Participant, me: string | null, challenge?: ChallengeAccount): Player {
   const id = participant.user
   const name = shortAddress(id)
   return {
+    ...resultOf(participant, challenge),
     id,
     name,
     // No names on-chain yet, so there is no grammatical case to build.

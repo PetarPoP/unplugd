@@ -21,6 +21,10 @@ export interface Player {
   daysOver: number
   /** The days (1-based) this player went over the limit or never reported: where their losses to the pool came from. */
   lostDays: number[]
+  /** Staked play: the refund claimed, or the one claimable now (days never reported count as lost) (T46). */
+  getsBack: bigint
+  /** Days the phone never reported; they count as over the limit at the claim. */
+  unreportedDays: number
   paidToPool: bigint
 }
 

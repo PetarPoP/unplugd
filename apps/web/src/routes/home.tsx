@@ -7,7 +7,7 @@ import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen
 import { TodayPanel } from '../components/TodayPanel'
 import { NicknameSheet } from '../components/Nickname'
 import { ChallengeSwitcher, InviteButton } from '../components/Crew'
-import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { Suspense, useEffect, useMemo, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
@@ -93,7 +93,9 @@ function markAsked(player: string) {
  */
 function AskNickname() {
   const me = useMyName()
-  const [asked] = useState(() => me === null || readAsked(me.id))
+  // Read once per player, not per render: marking it below must not close the open prompt.
+  const id = me?.id
+  const asked = useMemo(() => id === undefined || readAsked(id), [id])
   const ask = !asked && me !== null && me.name === null
   useEffect(() => {
     if (ask && me) markAsked(me.id)
@@ -152,7 +154,8 @@ function MobileHeader({ challenge, name, free }: { challenge: Challenge; name: s
 
 function HomeMobile({ challenge }: { challenge: Challenge }) {
   const pool = usePool()
-  const free = pool?.address === ''
+  // The rules need a stake of at least one unit per day, so 0 means free play (T40).
+  const free = challenge.stake === 0n
   const name = pool?.goalLabel ?? challenge.mode
   const finished = Date.now() / 1000 >= challenge.endsAt
   return (
@@ -167,7 +170,8 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
       {finished && <Results challenge={challenge} free={free} />}
       {finished && free && <PlayAgain code={challenge.inviteCode} name={name} />}
       {!finished && <TeamToday challenge={challenge} />}
-      <PoolCard />
+      {/* Once finished, the results show the crew wallet already. */}
+      {!finished && <PoolCard />}
       <BottomNav />
     </Screen>
   )
@@ -179,13 +183,19 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
  */
 function Results({ challenge, free }: { challenge: Challenge; free: boolean }) {
   const { t } = useI18n()
-  const ranked = [...useCrew()].sort((a, b) => a.daysOver - b.daysOver)
+  // Days never reported count as over, as at the claim.
+  const over = (p: Player) => p.daysOver + p.unreportedDays
+  const ranked = [...useCrew()].sort((a, b) => over(a) - over(b))
+  // Until the oracle's last report the last day counts as lost, so a staked result can still get better.
+  const provisional = !free && Date.now() / 1000 < challenge.settleAfter
   return (
     <section aria-label={t.crew.results} className="flex flex-col rounded-3xl bg-card px-3.5 pt-3.5 pb-2">
-      <h2 className="m-0 px-1 pb-2 font-display text-[22px] font-bold">{t.crew.results}</h2>
-      <ol className="stagger m-0 flex list-none flex-col p-0">
-        {ranked.map((p, i) => (
-          <ResultRow key={p.id} player={p} rank={i + 1} stake={free ? null : challenge.stake} />
+      <h2 className="m-0 px-1 font-display text-[22px] font-bold">{t.crew.results}</h2>
+      {provisional && <p className="m-0 px-1 text-[13px] text-ink-soft">{t.crew.provisional}</p>}
+      <ol className="stagger m-0 mt-2 flex list-none flex-col p-0">
+        {ranked.map((p) => (
+          // Ties share a place: 1 + everyone with fewer days over.
+          <ResultRow key={p.id} player={p} rank={1 + ranked.filter((q) => over(q) < over(p)).length} stake={free ? null : challenge.stake} />
         ))}
       </ol>
       {!free && <CrewWallet />}
@@ -201,12 +211,12 @@ function ResultRow({ player: p, rank, stake }: { player: Player; rank: number; s
       <Avatar initial={p.initial} tone={p.tone} />
       <span className="flex flex-1 flex-col">
         <span className="text-[15px] font-semibold">{p.isMe ? t.common.you : p.name}</span>
-        <span className="text-xs text-muted">{t.pool.daysOver(p.daysOver)}</span>
+        <span className="text-xs text-muted">{t.pool.daysOver(p.daysOver + p.unreportedDays)}</span>
       </span>
       {stake !== null && (
         <span className="flex flex-col items-end">
-          <span className="font-display text-lg font-bold text-danger">{t.crew.lost(usdc(p.paidToPool))}</span>
-          <span className="text-[11px] text-muted">{t.crew.getsBack(usdc(stake - p.paidToPool))}</span>
+          <span className="font-display text-lg font-bold text-danger">{t.crew.lost(usdc(stake - p.getsBack))}</span>
+          <span className="text-[11px] text-muted">{t.crew.getsBack(usdc(p.getsBack))}</span>
         </span>
       )}
     </li>

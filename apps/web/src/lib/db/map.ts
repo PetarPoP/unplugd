@@ -54,6 +54,9 @@ function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: numbe
     liveAt: live?.updated_at ?? null,
     daysOver: lostDays.length,
     lostDays,
+    // Free play has no money, and freeHistory already counts unreported days as lost.
+    getsBack: 0n,
+    unreportedDays: 0,
     paidToPool: 0n,
   }
 }

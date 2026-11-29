@@ -88,6 +88,7 @@ const en = {
     playAgainNote: (name: string) => `Everyone from ${name} is in the new one, no new invites needed.`,
     /** The finished challenge's results (T46). */
     results: 'Final results',
+    provisional: 'The last day is not reported yet, so these can still get better.',
     lost: (amount: string) => `lost ${amount}`,
     getsBack: (amount: string) => `gets ${amount} back`,
     inWallet: (amount: string) => `${amount} USDC in the crew wallet`,
