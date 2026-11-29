@@ -117,8 +117,8 @@ export const getMyChallenges = createServerFn({ method: 'POST' })
     }))
   })
 
-/** A random id in the same base58 form as a Solana address, so the phone's checks accept it as a challenge. */
-function newChallengeId(): string {
+/** A random id in the same base58 form as a Solana address; the phone's checks accept a challenge id only in that form. */
+function newId(): string {
   return getAddressDecoder().decode(crypto.getRandomValues(new Uint8Array(32)))
 }
 
@@ -132,7 +132,7 @@ export const createFreeChallenge = createServerFn({ method: 'POST' })
     if (crewFrom && !(await isMember(await db(), crewFrom.id, id))) throw new Error('You are not in that crew.')
     const now = nowSec()
     const challenge: ChallengeRow = {
-      id: newChallengeId(),
+      id: newId(),
       creator: id,
       goal_label: goal,
       team: data.team ? 1 : 0,
@@ -191,9 +191,6 @@ export const saveName = createServerFn({ method: 'POST' })
     return { id, name }
   })
 
-/** A random id for a duel. */
-const newDuelId = () => getAddressDecoder().decode(crypto.getRandomValues(new Uint8Array(32)))
-
 /** Challenges a friend to a game for today; the rules refuse with an error code (src/server/db/duels.ts). */
 export const sendDuelRequest = createServerFn({ method: 'POST' })
   .validator((input: unknown) => withSession<{ challengeId: string; to: string; game: string }>(input))
@@ -201,11 +198,11 @@ export const sendDuelRequest = createServerFn({ method: 'POST' })
     const me = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
     if (!challenge) throw new Error('not-a-member')
-    await sendDuel(await db(), { id: newDuelId(), challenge, from: me, to: String(data.to ?? ''), game: data.game, now: nowSec() })
+    await sendDuel(await db(), { id: newId(), challenge, from: me, to: String(data.to ?? ''), game: data.game, now: nowSec() })
     return { ok: true }
   })
 
-/** Only the receiver answers; accepting a chance game rolls it once, on the server. */
+/** Only the receiver answers, and only on the day the duel was sent. */
 export const answerDuelRequest = createServerFn({ method: 'POST' })
   .validator((input: unknown) => withSession<{ challengeId: string; duelId: string; accept: boolean }>(input))
   .handler(async ({ data }) => {
