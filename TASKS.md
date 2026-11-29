@@ -64,7 +64,7 @@ oracle, checked on a real phone (T24), the oracle signs and sends
 | T15 | ~~Crew invite link (`/j/<code>`)~~ (done) | `feat/invite-link` | P1 | T12 | Pop |
 | T16 | Stats: real data | `feat/screen-stats` | P1 | T13 | |
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
-| T18 | SOT duel mode (challenge a friend) | `feat/sot-duel` | P2 | T07, T12 | |
+| T18 | SOT duel mode (challenge a friend, stickers at stake) | `feat/sot-duel` | P2 | T07, T12, T37 | |
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
 | T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13, T29 | |
@@ -79,6 +79,11 @@ oracle, checked on a real phone (T24), the oracle signs and sends
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
 | T31 | Link the phone from the web app (`/link-device`, deep links) | `feat/link-device` | P0 | T24 | |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
+| T33 | Program: day length per challenge (short demo days) | `program/day-length` | P0 | T07 | |
+| T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
+| T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
+| T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
+| T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -203,6 +208,39 @@ and dark.
 ### T32 · Today's minutes on Home
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).
 - One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
+
+### T33 · Day length per challenge
+- `Challenge.day_seconds` (60 to 86 400, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.
+- Why: with 24 h days nobody can see a whole challenge (create, report, settle, refund, payout) before the demo, and nobody can test it end to end. A 5-minute day shows it all in one sitting, on devnet or a local validator.
+- The web app, the oracle (`send.ts`), the demo script and the Android parser (`ChallengeAccount`) read the new field. The account layout changes, so the program is redeployed and old devnet challenges stop decoding.
+
+### T34 · Sticker album, packs and matches (program)
+The "sličice" layer, like the sticker albums we collected as kids. The
+money stays the same; stickers are only for fun and bragging, never
+money.
+- `Album` (`["album", user]`): how many of each sticker the player owns, and unopened packs. `join_challenge` creates it with one free pack.
+- Every day under the limit (`report_day`) earns a pack; a challenge with no day lost earns two more at `claim_refund`. You collect by staying off the phone.
+- `open_pack` draws stickers (common, rare, shiny) from the slot hash.
+- `Match` (`["match", challenger, match_id]`): two players bet duplicates only (a player always keeps one of each), the winner takes all. The challenger commits to a secret, the opponent accepts with a pick and a random value, the challenger reveals; if they never reveal in time, the opponent wins. The secret and the opponent's value make the randomness, so nobody can see the result first.
+  - šareno-jednako: two stickers are flipped, the opponent calls "same" or "mixed";
+  - pole-cijele: the challenger hides an odd or even stack, the opponent guesses;
+  - bliža: both throw at a wall at a hidden distance, closer wins;
+  - SOT duel (T18): the stickers go to whoever lost fewer days in a shared challenge.
+- LiteSVM tests for every instruction.
+
+### T35 · Local end-to-end run
+- A script that starts `solana-test-validator` with the program and a test USDC mint, funds players, and runs the web app against it, so the whole flow works without devnet faucets.
+- A dev-only test wallet (Wallet Standard, keypair in the browser) for checking the screens with several players; never in a production build.
+- A phone simulator that signs the device link and the day reports like the Android app, to test the oracle without a phone.
+
+### T36 · Sličice: album and packs (web)
+- Album screen: numbered slots, owned stickers, duplicates count, missing ones; rarity frames.
+- Pack opening with a reveal animation ("NEW" / duplicate), off under reduced motion.
+- Home shows unopened packs. All text in en and hr, light and dark.
+
+### T37 · Sticker games (web)
+- Challenge a crew member to a game with duplicates, accept, reveal on its own, show the result.
+- The SOT duel (T18) uses the same flow with a shared challenge.
 
 ### T25 · Crew dispute (dropped)
 It was for screenshot check-ins, which are dropped with iOS.
