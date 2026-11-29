@@ -26,6 +26,11 @@ class WebAppPathTest {
       "/home?tracked=A1&today=1800000000:47:1800003600",
       webAppPath(null, listOf("A1"), rejected = false, today = today),
     )
+    // Without events from before `from`, the page still gets an answer, with no minutes.
+    assertEquals(
+      "/home?tracked=A1&today=1800000000::1800003600",
+      webAppPath(null, listOf("A1"), rejected = false, today = today.copy(minutes = null)),
+    )
     // The link page never gets them.
     assertEquals("/link-device?device=$device&tracked=", webAppPath(device, emptyList(), rejected = false, today = today))
   }

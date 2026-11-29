@@ -46,6 +46,7 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="unplugd" android:host="link" />
         <data android:scheme="unplugd" android:host="challenge" />
+        <data android:scheme="unplugd" android:host="today" />
       </intent-filter>
     </activity>
   </application>

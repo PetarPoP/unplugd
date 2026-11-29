@@ -313,7 +313,10 @@ check-in (see README, "Where SOT comes from").
     open, so the app trusts neither as is: `unplugd://link` (kept only if
     the wallet's signature of `deviceLinkMessage` checks out) and
     `unplugd://challenge?address=…` (the app reads `start` and `days`
-    from the challenge account). The wrapper opens the page at
+    from the challenge account). Home asks for today's minutes with
+    `unplugd://today?from=…`; the app reopens it with
+    `today=<from>:<minutes>:<at>`, a number that is only shown and never
+    reaches the oracle (T32). The wrapper opens the page at
     `/link-device?device=…` until it is linked. Details in
     `apps/android/README.md`.
   - The app opens straight into the web app (Chrome when installed); its

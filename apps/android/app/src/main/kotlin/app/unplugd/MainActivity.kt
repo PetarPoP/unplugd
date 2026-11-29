@@ -69,7 +69,9 @@ class MainActivity : Activity() {
       "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
       "today" -> todayFrom(uri)?.let { minutes ->
         today = minutes
-        // Open the page again so it gets the minutes; onResume opens it.
+        // Usually a fresh activity gets the link (the last one finished after
+        // launching the page). If this one is still running, drop its launcher
+        // so onResume opens the page again, with the minutes.
         launcher?.destroy()
         launcher = null
       }
@@ -79,12 +81,13 @@ class MainActivity : Activity() {
   /**
    * Screen time since `from`, the start of the challenge's current day (the
    * page knows it). Home only shows it; the oracle never sees this number.
+   * Minutes are null when Android has no events from before `from`; the page
+   * still gets an answer, so it does not ask again right away.
    */
   private fun todayFrom(uri: Uri): TodayMinutes? {
     val now = System.currentTimeMillis()
     val from = uri.getQueryParameter("from")?.toLongOrNull()?.takeIf { isTodayStart(it * 1000, now) } ?: return null
-    val minutes = usage.minutes(from * 1000, now) ?: return null
-    return TodayMinutes(from, minutes, now / 1000)
+    return TodayMinutes(from, usage.minutes(from * 1000, now), now / 1000)
   }
 
   /** The link if the wallet really signed this phone's device key; anything else is ignored. */
@@ -183,8 +186,8 @@ class MainActivity : Activity() {
   }
 }
 
-/** Whole minutes of screen time from `from` until `at` (both Unix seconds). */
-data class TodayMinutes(val from: Long, val minutes: Int, val at: Long)
+/** Whole minutes of screen time from `from` until `at` (both Unix seconds); null when Android cannot tell. */
+data class TodayMinutes(val from: Long, val minutes: Int?, val at: Long)
 
 /** A day start the page may ask about: not in the future, and at most one real day back. */
 fun isTodayStart(fromMillis: Long, nowMillis: Long): Boolean = fromMillis in (nowMillis - DAY_MILLIS)..nowMillis
@@ -194,7 +197,8 @@ fun isTodayStart(fromMillis: Long, nowMillis: Long): Boolean = fromMillis in (no
  * (with `rejected=1` after a link that did not check out), else `/home`.
  * Every page gets `tracked=<addresses>`, the challenges the app reports, so
  * the page sends a deep link for any it is missing (apps/web/src/lib/androidApp.ts).
- * Home also gets `today=<from>:<minutes>:<at>` after the page asked for it.
+ * Home also gets `today=<from>:<minutes>:<at>` after the page asked for it
+ * (minutes empty when Android cannot tell).
  */
 fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean, today: TodayMinutes? = null): String {
   val query = buildList {
@@ -202,7 +206,7 @@ fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean, today:
     if (device != null && rejected) add("rejected=1")
     // Base58 addresses need no URL encoding.
     add("tracked=${tracked.joinToString(",")}")
-    if (device == null && today != null) add("today=${today.from}:${today.minutes}:${today.at}")
+    if (device == null && today != null) add("today=${today.from}:${today.minutes ?: ""}:${today.at}")
   }.joinToString("&")
   return (if (device != null) "/link-device" else "/home") + "?" + query
 }
