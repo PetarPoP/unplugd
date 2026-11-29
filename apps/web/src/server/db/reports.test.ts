@@ -1,12 +1,12 @@
-import { address } from '@solana/kit'
+import { address, type Address } from '@solana/kit'
 import { describe, expect, it } from 'vitest'
 import type { DayReport } from '../oracle/report'
 import { storeFreeReport } from './reports'
 import type { ChallengeRow, D1Statement, Db } from './store'
 
-const PHONE = address('9Xraswx9bNSiSNKxz8uwQ4BYMoL5p8ykUZELDxZeqdmQ')
-const STRANGER = address('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
-const CHALLENGE = address('GeqLVQzBweDhCb63tRWSaHF2Eh1utug5ATFHArWwZ7tS')
+const PHONE: Address = address('9Xraswx9bNSiSNKxz8uwQ4BYMoL5p8ykUZELDxZeqdmQ')
+const STRANGER: Address = address('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
+const CHALLENGE: Address = address('GeqLVQzBweDhCb63tRWSaHF2Eh1utug5ATFHArWwZ7tS')
 const START = 1_800_000_000
 const DAY = 600
 
