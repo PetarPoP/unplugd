@@ -218,10 +218,21 @@ describe('payouts', () => {
 })
 
 describe('toPlayer', () => {
-  it('names a player by the address and counts the lost days', () => {
+  it('names a player by the address and lists the lost days (1-based), where its losses came from', () => {
     const p = toPlayer(participant([0, 1, 2], [0, 2]), ME)
-    expect(p).toMatchObject({ id: ME, name: '9Hzk…NJLL', initial: '9', isMe: true, daysOver: 2, leftTodayMin: null })
+    expect(p).toMatchObject({ id: ME, name: '9Hzk…NJLL', initial: '9', isMe: true, daysOver: 2, lostDays: [1, 3], leftTodayMin: null })
     expect(toPlayer(participant([], [], OTHER), ME).isMe).toBe(false)
+  })
+
+  it('counts days never reported against an unclaimed result, as the claim will', () => {
+    // 7 days at 10 USDC: day 2 lost, days 6 and 7 never reported, so 30 lost, 40 back.
+    const p = toPlayer(participant([0, 1, 2, 3, 4], [1]), ME, challenge())
+    expect(p).toMatchObject({ daysOver: 1, unreportedDays: 2, getsBack: 40_000_000n })
+  })
+
+  it('takes a claimed result as it is', () => {
+    const claimed = { ...participant([0, 1, 2, 3, 4], [1, 5, 6], ME), refunded: true }
+    expect(toPlayer(claimed, ME, challenge())).toMatchObject({ unreportedDays: 0, getsBack: 40_000_000n })
   })
 
   it('gives an address the same colour every time', () => {

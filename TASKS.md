@@ -60,7 +60,8 @@ day with the minutes from the oracle's `DayReported` events (T16).
 Free play lives in the database without a wallet (T40); challenges can be
 switched, the crew invited anytime and a finished challenge played again
 (T42); the crew sees each other's minutes live, players have nicknames,
-and a challenge has a name instead of a pool target (T43).
+and a challenge has a name instead of a pool target (T43). A finished
+challenge shows the results, and Pool where the money came from (T46).
 
 ## Overview
 
@@ -111,6 +112,7 @@ and a challenge has a name instead of a pool target (T43).
 | T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
 | T44 | Daily 1v1 (once per pair per day, accept / decline, fewer minutes wins) and an optional daily crew game (the worst one loses) | `feat/daily-duels` | P0 | T43 | |
 | T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41) | `program/settle-once` | P1 | T44 | |
+| T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -322,3 +324,11 @@ Testing on phones: nobody could see how much time the others had left, and the n
 - **Nicknames**: asked once on Home, changed in Settings (`getMe`, `saveName`, up to 16 bytes). The crew sees them instead of addresses.
 - **No pool target**: the form asks for a challenge name; the pot is whatever the crew loses. On-chain `create_pool` still wants a target above 0, so the form sends the smallest one and no screen shows it.
 - Checked in the browser on the local database: the nickname prompt, a phone's signed live minutes showing on the other player's open Home within a minute, the new form; light and dark, en and hr. Tests for the live endpoint (signature, day, age, membership).
+
+### T46 · Results and where the pool money came from (done)
+Testing: a finished challenge did not show who lost what, and Pool did not say where its money came from. Decided with the team: the pot is not won by one person; it belongs to the crew (the on-chain pool, the crew wallet) and leaves only through a payout most of the crew approves.
+- **Results** (Home, mobile and desktop): when a challenge ends, a ranking by days over; with a stake, what each player lost and gets back, and the crew wallet's balance with a link to propose a payout. It replaces *Crew today*.
+- **Pool ledger**: *Where the money came from*, per player the days they went over (`Player.lostDays`, from the on-chain bitmap or the free reports) and what each day cost.
+- Free play shows no money: the finished panel shows days within the limit instead of "0 USDC" and a close button, and Pool shows only *Who went over* (no pot, no payouts).
+- The nickname prompt's "asked" flag is per player now (a reinstall is a new player), and the saved name is the server's.
+- Checked in the browser on the local database with a finished free challenge, light and dark, en and hr. The staked view is covered by the mapping tests only: it needs devnet USDC and a phone wallet.

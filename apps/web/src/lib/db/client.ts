@@ -57,11 +57,11 @@ export async function joinFree(code: string): Promise<void> {
   }
 }
 
-/** The player's nickname, null until they chose one (T43). */
-export async function loadMyName(): Promise<string | null> {
-  return (await getMe({ data: { session: await sessionToken() } })).name
+/** The player and their nickname, null until they chose one (T43). */
+export async function loadMe(): Promise<{ id: string; name: string | null }> {
+  return getMe({ data: { session: await sessionToken() } })
 }
 
-export async function saveMyName(name: string): Promise<void> {
-  await saveName({ data: { session: await sessionToken(), name } })
+export async function saveMyName(name: string): Promise<{ id: string; name: string }> {
+  return saveName({ data: { session: await sessionToken(), name } })
 }

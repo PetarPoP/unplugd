@@ -75,8 +75,24 @@ function MinutesLeft({ challenge, size, now }: { challenge: Challenge; size: Siz
   )
 }
 
+/** Free play has no money to claim (T46): the score is the days kept within the limit. */
+function FinishedFree({ challenge, size }: { challenge: Challenge; size: Size }) {
+  const { t } = useI18n()
+  const within = challenge.history.filter((d) => d === 'won').length
+  return (
+    <>
+      <Label>{t.home.finished}</Label>
+      <span className={`font-display leading-[0.9] font-extrabold ${sizes[size].mid}`}>
+        {within} / {challenge.days}
+      </span>
+      <span className="text-sm font-semibold text-muted">{t.home.daysWithin}</span>
+    </>
+  )
+}
+
 function Finished({ challenge, size, waitSeconds }: { challenge: Challenge; size: Size; waitSeconds: number | null }) {
   const { t } = useI18n()
+  if (challenge.stake === 0n) return <FinishedFree challenge={challenge} size={size} />
   return (
     <>
       <Label>{t.home.finished}</Label>
@@ -113,7 +129,7 @@ function ClaimButton({ challenge }: { challenge: Challenge }) {
   return (
     <div className="flex w-full max-w-[340px] flex-col items-center gap-2">
       {challenge.refund === 0n && (
-        <p className="m-0 text-sm text-ink-soft">{challenge.stake === 0n ? t.home.freeDone : t.home.nothingBack}</p>
+        <p className="m-0 text-sm text-ink-soft">{t.home.nothingBack}</p>
       )}
       <button
         type="button"

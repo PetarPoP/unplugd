@@ -43,9 +43,9 @@ describe('toFreeGame', () => {
     const { challenge, pool, crew, minutes } = toFreeGame(game, during(3))
     expect(challenge).toMatchObject({ day: 4, days: 4, dailyLimitMin: 5, stake: 0n, inviteCode: 'C', reportable: true, daySeconds: DAY })
     expect(pool).toMatchObject({ address: '', goalLabel: 'Hvar', collected: 0n })
-    expect(crew.map((p) => [p.name, p.isMe, p.daysOver])).toEqual([
-      [crew[0]?.name, true, 1],
-      ['Ana', false, 1],
+    expect(crew.map((p) => [p.name, p.isMe, p.daysOver, p.lostDays])).toEqual([
+      [crew[0]?.name, true, 1, [2]],
+      ['Ana', false, 1, [1]],
     ])
     expect([...minutes]).toEqual([
       [0, 3],

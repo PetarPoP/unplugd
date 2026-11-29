@@ -42,6 +42,7 @@ function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: numbe
   const id = member.player_id
   const name = member.name ?? shortAddress(id)
   const live = liveToday(game, id, nowSec)
+  const lostDays = freeHistory(game, id, nowSec).flatMap((d, i) => (d === 'lost' ? [i + 1] : []))
   return {
     id,
     name,
@@ -51,7 +52,11 @@ function toPlayer(game: DbGame, member: DbGame['members'][number], nowSec: numbe
     isMe: id === game.me,
     leftTodayMin: live ? game.challenge.daily_limit_min - live.minutes : null,
     liveAt: live?.updated_at ?? null,
-    daysOver: freeHistory(game, id, nowSec).filter((d) => d === 'lost').length,
+    daysOver: lostDays.length,
+    lostDays,
+    // Free play has no money, and freeHistory already counts unreported days as lost.
+    getsBack: 0n,
+    unreportedDays: 0,
     paidToPool: 0n,
   }
 }
