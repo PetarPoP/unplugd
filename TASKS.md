@@ -62,7 +62,8 @@ switched, the crew invited anytime and a finished challenge played again
 (T42); the crew sees each other's minutes live, players have nicknames,
 and a challenge has a name instead of a pool target (T43). A finished
 challenge shows the results, and Pool where the money came from (T46).
-Crew members duel once a day for a sticker, by screen time (T44).
+Crew members duel once a day for a sticker, by screen time (T44) or in a
+wiki race through Wikipedia, checked click by click on the server (T47).
 Staked days are stored in the database and go on-chain once per player after
 the last day (`report_days`); Home and Stats show the stored days meanwhile,
 and a claim waits for the final reports (T45).
@@ -117,7 +118,7 @@ and a claim waits for the final reports (T45).
 | T44 | ~~Daily 1v1 for a sticker (once per pair per day, accept / decline, fewer minutes wins)~~ (done) | `feat/daily-duels` | P0 | T43 | punff |
 | T45 | ~~Money moves once: staked losses are counted in the database daily and paid out in one transaction per player at the end (replaces T41)~~ (done). Not included: money for 1v1 duels, see T51 | `program/settle-once`, `feat/settle-once-oracle` | P1 | T44 | punff |
 | T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
-| T47 | Wiki race: a second 1v1 game next to screen time (add it to `DuelGame` in `src/lib/games/types.ts` and the duel screen's game cards) | `feat/wiki-race` | P0 | T44 | Pop |
+| T47 | ~~Wiki race: a second 1v1 game next to screen time, and a game registry for more~~ (done) | `feat/wiki-race` | P0 | T44 | Pop |
 | T48 | Optional daily crew game: whoever joins for the day, only the one with the most minutes loses | `feat/crew-game` | P2 | T44 | |
 | T49 | Cron backstop for final reports (Cloudflare cron trigger): finalize every staked challenge that is over, so the reports do not depend on someone opening the app | `feat/final-reports-cron` | P1 | T45 | |
 | T50 | Program: `settle` oracle-only until `settleAfter` + a grace period, so nobody can settle before the final reports (needs a redeploy; today only the app's claim waits) | `program/settle-grace` | P1 | T45 | |
@@ -357,6 +358,16 @@ Decided with the team: for now a duel is decided by screen time only; Pop adds a
 - Fewer minutes that day wins once both day reports exist; the result is decided once, when the game is read (`resolveSotDuels`), and never changes. A draw changes nothing.
 - Each duel is for one sticker: a player's count is wins minus losses in the challenge, shown next to their name.
 - Home: an inbox card for duels you got (accept / decline), "waiting for Pop" for ones you sent, and today's results. The bolt button shows only when you can still duel that player today. Staked challenges have no duels yet.
-- `DuelGame` (`src/lib/games/types.ts`) is a union with only `'sot'`, so a new game is one more member and one more card on the duel screen.
+- `DuelGame` (`src/lib/games/types.ts`) is a union of the games; T47 turned it into a registry (`src/lib/games/README.md`).
 - Also: before the phone's first minutes, Home shows the whole limit with "no minutes yet" instead of a dash.
 - Checked with two players in the browser on the local database (send, inbox, second duel refused, accept, result after both reports), light and dark, en and hr. Server tests for every rule.
+
+### T47 · Wiki race (done)
+Decided with Pop: a second 1v1 game, only as a duel inside a crew, never when starting a challenge. For a sticker like every duel; money in duels is T51, so no program change.
+- **Game registry**: every duel game is an id in `DUEL_GAMES`, its rules in `src/lib/games/<id>.ts`, its screens in `GAME_SCREENS` (`registry.tsx`) and its server side in `SERVER_GAMES` (`src/server/games/index.ts`). Screen time moved onto it without a change in behaviour. How to add a game: `src/lib/games/README.md`.
+- **Race**: the sender picks English or Croatian Wikipedia; the server picks a start and target from a list of pairs a few clicks apart (`src/server/wiki/pairs.ts`) and stores them as Wikipedia titles them (migration 0004). Both press Ready, the race starts 5 s later for both, and runs until the duel's day ends.
+- **Every click is checked on the server**: the link must be on the article the player is on now, from the article's own link list (`action=parse`); a click from anywhere else (a replay, a second tab) is refused, and two clicks at once cannot both land (the path is updated only from the path it had). First one to the target wins once their second is over; same second: fewer clicks; nobody there by the end of the day: a draw.
+- **Viewer** (`src/components/WikiArticle.tsx`): our own page, no iframe, no address bar, no search. The HTML is sanitized (DOMPurify), images, footnotes and navigation boxes are dropped, and only links to articles in the server's link list are clickable. Every article carries the CC BY-SA attribution and a source link.
+- **Screens**: timer, clicks and path while racing, the other player's click count, and a result that compares both paths with times, clicks and how often each player left the page during the race (counted from the page's visibility).
+- **Wikipedia**: a User-Agent that names the app and the repo, articles cached in memory and in the Worker's cache for a day.
+- Checked with two players in the browser on the local database (send in hr, accept, ready, countdown, a real race Dubrovnik → Jupiter, result on both sides), light and dark, en and hr, 390 px. Server tests on a real SQLite with the migrations: valid path, link not on the article, wrong start, replay and two clicks at once, deadline, race finish and the draw.

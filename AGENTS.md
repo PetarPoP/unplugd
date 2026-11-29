@@ -156,7 +156,8 @@ unplugd/
 
 ### 5.1 Routes
 English paths: `/` (start), `/home`, `/challenge/new`, `/pool`,
-`/modes`, `/stats`, `/duel/$friendId`, `/settings`, `/j/$code` (crew
+`/modes`, `/stats`, `/duel/$friendId`, `/race/$duelId` (wiki race, T47;
+duel games: `src/lib/games/README.md`), `/settings`, `/j/$code` (crew
 invite link), `/link-device` (the Android app links the phone to the
 wallet). The 404 and error
 screens are in `src/components/StatusScreens.tsx`.
