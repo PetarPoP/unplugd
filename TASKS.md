@@ -349,7 +349,7 @@ Why: one transaction and one transfer per day and player was slow, cost fees eve
 - One run stays under the free plan's 50 subrequests: 4 players per run, 10 calls per send (2 s polls, at most 8), 44 in the worst case. Players left over are done by the next call.
 - During the challenge Home, Stats and the crew show the stored days (`getPendingReports`, `withPendingDays`): over the limit is lost (its daily loss shown as paid), within it won; the chain wins where it has a day.
 - Not included: money for 1v1 duels (T51). Follow-ups: a cron backstop (T49) and an oracle-only `settle` until a grace period (T50).
-- Checked: tests for the reports, the run's `done` and budget, concurrent callers, the claim rule, the stored-day mapping and the backoff; typecheck, build.
+- Checked: tests for the reports, the run's `done` and budget, concurrent callers, the claim rule, the stored-day mapping and the backoff; typecheck, build. Not yet run end to end on devnet: the first staked demo challenge on the phones is that check.
 
 ### T44 · Daily 1v1 for a sticker (done)
 Decided with the team: for now a duel is decided by screen time only; Pop adds a wiki race as the second game (T47). No money in duels yet (T51).

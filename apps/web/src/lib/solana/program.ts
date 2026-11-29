@@ -67,6 +67,8 @@ async function findParticipants(offset: bigint, key: Address): Promise<Participa
   const base58 = (bytes: ReadonlyUint8Array) => getBase58Decoder().decode(bytes) as Base58EncodedBytes
   const accounts = await client.rpc
     .getProgramAccounts(PROGRAM_ADDRESS, {
+      // As fresh as the oracle's confirmations: a player just reported must not look unreported.
+      commitment: 'confirmed',
       encoding: 'base64',
       filters: [
         { memcmp: { offset: 0n, bytes: base58(PARTICIPANT_DISCRIMINATOR), encoding: 'base58' } },

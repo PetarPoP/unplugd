@@ -147,12 +147,13 @@ describe('finalizeIfOver', () => {
     expect(participants).not.toHaveBeenCalled()
   })
 
-  it('is done for a challenge that is settled or unknown', async () => {
+  it('is done for a settled challenge, but not for one the server cannot see', async () => {
     const challenge = await freshChallenge()
     const settled = await finalizeIfOver(fakeChainDb().db, challenge, deps(chain(challenge, { state: ChallengeState.Settled })))
     expect(settled.done).toBe(true)
     const unknown = await finalizeIfOver(fakeChainDb().db, await freshChallenge(), deps(fakeRpc(new Map())))
-    expect(unknown.done).toBe(true)
+    // The claimer just read it, so an unseen challenge is a bad read, not "nothing to wait for".
+    expect(unknown.done).toBe(false)
   })
 
   it('answers a repeated Home call from the last run, but a claim always runs', async () => {
@@ -161,11 +162,19 @@ describe('finalizeIfOver', () => {
     const d = deps(chain(challenge), { participants })
     const { db } = fakeChainDb()
     const first = await finalizeIfOver(db, challenge, d, { cooldown: true })
-    expect(first).toEqual({ reported: 0, skipped: 0, failed: 0, done: true })
+    expect(first).toEqual({ reported: 0, skipped: 0, failed: 0, done: false })
     expect(await finalizeIfOver(db, challenge, d, { cooldown: true })).toBe(first)
     expect(participants).toHaveBeenCalledTimes(1)
 
     await finalizeIfOver(db, challenge, d)
     expect(participants).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('finalizeChallenge against a stale read', () => {
+  it('is not done when the read sees no players (a claim must not settle on it)', async () => {
+    const challenge = await freshChallenge()
+    const empty = await finalizeChallenge(fakeChainDb().db, challenge, deps(chain(challenge), { participants: players([]) }))
+    expect(empty.done).toBe(false)
   })
 })

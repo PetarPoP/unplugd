@@ -55,12 +55,16 @@ function challengeLevel(problem: FinalResult, players: number): FinalizeSummary 
 
 async function runFinalize(db: Db, challengeAddress: Address, deps: FinalDeps): Promise<FinalizeSummary> {
   const participants = await (deps.participants ?? findParticipantsOfChallenge)(challengeAddress)
-  if (participants.length === 0) return nothing(true)
+  // A finished challenge always has players (the claimer is one): an empty list means the read
+  // missed them (an index lagging, the wrong program or cluster), so a claim must not settle.
+  if (participants.length === 0) return nothing(false)
   const ctx = await prepareFinal(challengeAddress, deps)
   if ('ok' in ctx) return challengeLevel(ctx, participants.length)
 
   const reports = groupByWallet(await chainReportsOfChallenge(db, challengeAddress))
-  const summary = nothing(true)
+  // Days are stored only for participants, so a stored wallet missing from the list is a stale read.
+  const missing = [...reports.keys()].some((wallet) => !participants.some(({ data }) => data.user === wallet))
+  const summary = nothing(!missing)
   let sends = 0
   for (const { data } of participants) {
     const own = reports.get(data.user) ?? []
@@ -108,8 +112,8 @@ const COOLDOWN_MS = 10_000
 const lastRun = new Map<string, { at: number; summary: FinalizeSummary }>()
 
 /**
- * `finalizeChallenge` for a request from a page. Not Active any more (or
- * unknown): nothing to wait for, done. Not over yet: not done. With
+ * `finalizeChallenge` for a request from a page. Not Active any more:
+ * nothing to wait for, done. Unknown or not over yet: not done. With
  * `cooldown`, a run within the last 10 s answers with that run's summary.
  */
 export async function finalizeIfOver(
@@ -122,7 +126,9 @@ export async function finalizeIfOver(
   const last = lastRun.get(challengeAddress)
   if (options.cooldown && last && nowMs - last.at < COOLDOWN_MS) return last.summary
   const challenge = await readChallenge(deps.rpc ?? newRpc(), challengeAddress)
-  if (!challenge || challenge.state !== ChallengeState.Active) return nothing(true)
+  // Unseen is not "nothing to wait for": the claimer's client just read it, so the server's read is off.
+  if (!challenge) return nothing(false)
+  if (challenge.state !== ChallengeState.Active) return nothing(true)
   if (BigInt(Math.floor(nowMs / 1000)) < lastDayEnd(challenge)) return nothing(false)
   const summary = await finalizeChallenge(db, challengeAddress, deps)
   lastRun.set(challengeAddress, { at: nowMs, summary })
