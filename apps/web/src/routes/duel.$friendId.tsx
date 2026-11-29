@@ -5,7 +5,8 @@ import { duelErrorText } from '../components/Duels'
 import { Avatar, BackButton, MonoLabel, PrimaryCta, Screen } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { NotFoundScreen } from '../components/StatusScreens'
-import { type Player, useCrew, useMyChallenge, useSendDuel } from '../lib/data'
+import { type Challenge, type Player, useCrew, useMyChallenge, useSendDuel } from '../lib/data'
+import { isFreePlay } from '../lib/challengeForm'
 import type { DuelGame } from '../lib/games/types'
 
 export const Route = createFileRoute('/duel/$friendId')({
@@ -14,16 +15,27 @@ export const Route = createFileRoute('/duel/$friendId')({
   component: Duel,
 })
 
+type DuelBlock = 'staked' | 'not-running' | 'already-dueled-today'
+
+/** Why no duel can be sent to this friend now, or null if one can. */
+function blockedReason(challenge: Challenge, friend: Player): DuelBlock | null {
+  // Duels are free play only until money moves once at the end (T45).
+  if (!isFreePlay(challenge.stake)) return 'staked'
+  const now = Date.now() / 1000
+  if (now < challenge.startsAt || now >= challenge.endsAt) return 'not-running'
+  return friend.canDuel ? null : 'already-dueled-today'
+}
+
 function Duel() {
   const { friendId } = Route.useParams()
   const crew = useCrew()
   const challenge = useMyChallenge()
   const friend = crew.find((p) => p.id === friendId && !p.isMe)
   if (!friend || !challenge) return <NotFoundScreen />
-  return <DuelScreen friend={friend} me={crew.find((p) => p.isMe)} challengeId={challenge.inviteCode} />
+  return <DuelScreen friend={friend} me={crew.find((p) => p.isMe)} challengeId={challenge.inviteCode} blocked={blockedReason(challenge, friend)} />
 }
 
-function DuelScreen({ friend, me, challengeId }: { friend: Player; me?: Player; challengeId: string }) {
+function DuelScreen({ friend, me, challengeId, blocked }: { friend: Player; me?: Player; challengeId: string; blocked: DuelBlock | null }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const send = useSendDuel()
@@ -94,8 +106,8 @@ function DuelScreen({ friend, me, challengeId }: { friend: Player; me?: Player; 
       <PrimaryCta
         tone="lavender"
         onClick={() => void submit()}
-        disabled={busy || !friend.canDuel}
-        note={error ?? (friend.canDuel ? undefined : t.duel.errors['already-dueled-today'])}
+        disabled={busy || blocked !== null}
+        note={error ?? (blocked ? t.duel.errors[blocked] : undefined)}
       >
         <BoltIcon filled size={20} />
         {busy ? t.duel.sending : t.duel.send}

@@ -1,7 +1,8 @@
 // Daily duels on Home (T44): the inbox of duels sent to me, and the lines for
-// today's duels. A duel is for a sticker, never for money.
+// today's and yesterday's duels. A duel is for a sticker, never for money.
 import { useState } from 'react'
 import { useAnswerDuel, useDuels, type Challenge, type Duel } from '../lib/data'
+import { duelLines } from '../lib/duelLines'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
 
@@ -22,7 +23,7 @@ export function StickerGlyph({ size = 14, onAccent = false }: { size?: number; o
 export function StickerCount({ count }: { count: number }) {
   const { t } = useI18n()
   return (
-    <span aria-label={t.duel.stickers(count)} className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-muted">
+    <span role="img" aria-label={t.duel.stickers(count)} className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-muted">
       <StickerGlyph size={9} />
       {count}
     </span>
@@ -120,12 +121,9 @@ function InboxCard({ duel, challengeId }: { duel: Duel; challengeId: string }) {
   )
 }
 
-/** Duels sent to me to answer, and today's duels of mine. Nothing when there are none (a staked challenge has none). */
+/** Duels sent to me to answer, and my duels of today and yesterday. Nothing when there are none (a staked challenge has none). */
 export function DuelInbox({ challenge }: { challenge: Challenge }) {
-  const duels = useDuels().filter((d) => d.mine !== null)
-  const today = challenge.day - 1
-  const inbox = duels.filter((d) => d.mine === 'received' && d.status === 'pending')
-  const lines = duels.filter((d) => !inbox.includes(d) && (d.day === today || (d.status === 'accepted' && !d.result)))
+  const { inbox, lines } = duelLines(useDuels(), challenge.day - 1)
   if (inbox.length === 0 && lines.length === 0) return null
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">

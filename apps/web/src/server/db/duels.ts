@@ -70,17 +70,21 @@ export async function answerDuel(db: Db, a: Answer): Promise<void> {
   if (!done) throw new DuelError('not-pending')
 }
 
+/** A report checked just before reporting closes can still be written a moment after it. */
+const CLOSE_SLACK_S = 60
+
 /**
- * or once the challenge's reporting closed (`reportingClosesAt`, as for day reports). Then a
- * or once reporting closed (a day after it ended, as for the oracle). Then a
- * missing report counts as the whole day on the phone, as a day never reported
- * counts as over the limit (AGENTS.md §6.3), so not reporting never dodges a loss.
+ * The minutes of both players on the duel's day: once both phones reported it,
+ * or once the challenge's reporting closed (`reportingClosesAt`, as for day
+ * reports, plus a little slack). Then a missing report counts as the whole day
+ * on the phone, as a day never reported counts as over the limit (AGENTS.md
+ * §6.3), so not reporting never dodges a loss.
  */
 function minutesOf(duel: DuelRow, reports: ReportRow[], challenge: ChallengeRow, now: number): [number, number] | null {
   const of = (player: string) => reports.find((r) => r.player_id === player && r.day === duel.day)?.minutes
   const [from, to] = [of(duel.from_player), of(duel.to_player)]
   if (from !== undefined && to !== undefined) return [from, to]
-  const reportingClosed = now >= reportingClosesAt(challenge)
+  const reportingClosed = now >= reportingClosesAt(challenge) + CLOSE_SLACK_S
   if (!reportingClosed) return null
   const wholeDay = challenge.day_seconds / 60
   return [from ?? wholeDay, to ?? wholeDay]

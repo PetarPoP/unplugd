@@ -140,7 +140,7 @@ describe('resolveSotDuels', () => {
   it('counts a report still missing when reporting closes as the whole day, so not reporting loses', async () => {
     const { db, duels } = await accepted()
     // Only when reporting closes for the whole challenge: a late report for day 1 can still arrive before.
-    const closed = reportingClosesAt(challenge)
+    const closed = reportingClosesAt(challenge) + 60
     await resolveSotDuels(db, duels, reports(4), challenge, closed - 1)
     expect(duels[0]?.result).toBeNull()
     await resolveSotDuels(db, duels, reports(4), challenge, closed)
@@ -149,7 +149,7 @@ describe('resolveSotDuels', () => {
 
   it('makes it a draw when neither phone reported the day', async () => {
     const { db, duels } = await accepted()
-    await resolveSotDuels(db, duels, reports(), challenge, reportingClosesAt(challenge))
+    await resolveSotDuels(db, duels, reports(), challenge, reportingClosesAt(challenge) + 60)
     expect(JSON.parse(duels[0]?.result ?? 'null').winner).toBe('draw')
   })
 

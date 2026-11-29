@@ -7,7 +7,7 @@ CREATE TABLE duels (
   from_player TEXT NOT NULL REFERENCES players(id),
   to_player TEXT NOT NULL REFERENCES players(id),
   pair_key TEXT NOT NULL,         -- both ids sorted and joined, so direction does not matter
-  game TEXT NOT NULL,             -- 'sot' | 'sareno' | 'bliza' | 'pole'
+  game TEXT NOT NULL,             -- 'sot' (screen time); more games join later (T47)
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'accepted' | 'declined'
   result TEXT,                    -- JSON GameResult, set once
   created_at INTEGER NOT NULL,

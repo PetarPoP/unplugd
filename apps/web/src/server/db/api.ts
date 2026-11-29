@@ -2,8 +2,8 @@
 // phone's session is the login. Every call checks the session itself.
 import { createServerFn } from '@tanstack/react-start'
 import { getAddressDecoder, type Address } from '@solana/kit'
-import { answerDuel, resolveSotDuels, sendDuel } from './duels'
-import { checkNew, startOf, type NewFreeChallenge } from './rules'
+import { answerDuel, DuelError, resolveSotDuels, sendDuel } from './duels'
+import { checkNew, reportingClosesAt, startOf, type NewFreeChallenge } from './rules'
 import { verifySession } from './session'
 import {
   addMember,
@@ -76,7 +76,7 @@ function withSession<T>(input: unknown): WithSession<T> {
 /** Free play can be joined until the last day ends; days that ended before someone joined do not count (src/lib/db/map.ts). */
 const joinableUntil = (c: ChallengeRow) => c.start + c.days * c.day_seconds
 /** Reports are taken one more day; after that a challenge is finished. */
-const runsUntil = (c: ChallengeRow) => c.start + (c.days + 1) * c.day_seconds
+const runsUntil = (c: ChallengeRow) => reportingClosesAt(c)
 
 /**
  * The challenge Home shows: the one the player picked (`challengeId`, if they
@@ -197,7 +197,7 @@ export const sendDuelRequest = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const me = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
-    if (!challenge) throw new Error('not-a-member')
+    if (!challenge) throw new DuelError('not-a-member')
     await sendDuel(await db(), { id: newId(), challenge, from: me, to: String(data.to ?? ''), game: data.game, now: nowSec() })
     return { ok: true }
   })
@@ -208,7 +208,7 @@ export const answerDuelRequest = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const me = await player(data.session)
     const challenge = await getChallenge(await db(), String(data.challengeId ?? ''))
-    if (!challenge || !(await isMember(await db(), challenge.id, me))) throw new Error('not-a-member')
+    if (!challenge || !(await isMember(await db(), challenge.id, me))) throw new DuelError('not-a-member')
     await answerDuel(await db(), { duelId: String(data.duelId ?? ''), me, accept: data.accept === true, challenge, now: nowSec() })
     return { ok: true }
   })
