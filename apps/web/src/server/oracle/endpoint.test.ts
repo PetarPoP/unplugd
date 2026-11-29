@@ -32,6 +32,33 @@ function post(payload: unknown) {
   )
 }
 
+describe('POST /api/sot/report, free play (T40)', () => {
+  it('stores a free challenge in the database and never sends it on-chain', async () => {
+    const db = await import('../db/reports')
+    const spy = vi.spyOn(db, 'storeFreeReport').mockResolvedValueOnce({ ok: true, stored: true })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.mocked(send.sendReportDay).mockClear()
+    const res = await handleReportRequest(
+      new Request('http://localhost/api/sot/report', { method: 'POST', body: JSON.stringify(body) }),
+      {} as import('../db/store').Db,
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ stored: true })
+    expect(send.sendReportDay).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('rejects a self-report for a challenge that is not free: on-chain needs the wallet link', async () => {
+    const device = await newSigner()
+    const self = { ...(await signedReport(device, device, (await newSigner()).address)), linkSignature: '' }
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.mocked(send.sendReportDay).mockClear()
+    const res = await post(self)
+    expect(res.status).toBe(400)
+    expect(send.sendReportDay).not.toHaveBeenCalled()
+  })
+})
+
 describe('POST /api/sot/report', () => {
   it('answers 200 with the signature once report_day is confirmed', async () => {
     vi.mocked(send.sendReportDay).mockResolvedValueOnce({ ok: true, signature: 'sig1' as Signature })
