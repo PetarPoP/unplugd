@@ -2,7 +2,7 @@
 // Pure functions of the decoded accounts and the current time, so they are
 // easy to test. Nothing here is made up: what the chain does not know (today's
 // minutes, names) is null or derived from the wallet address.
-import type { Challenge as ChallengeAccount, Participant, Pool as PoolAccount } from '../../generated'
+import { ChallengeState, type Challenge as ChallengeAccount, type Participant, type Pool as PoolAccount } from '../../generated'
 import type { Challenge, DayResult, Invite, Player, Pool, Tone, WeekStats } from '../data/types'
 import { shortAddress } from './wallet'
 
@@ -109,6 +109,8 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
     leftTodayMin: null,
     history: days,
     inviteCode: address,
+    // The oracle can report until one day after the last day; then anyone can settle.
+    reportable: challenge.state === ChallengeState.Active && current <= challenge.days,
   }
 }
 

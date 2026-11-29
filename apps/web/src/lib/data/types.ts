@@ -37,6 +37,8 @@ export interface Challenge {
   history: DayResult[]
   /** Code of the crew invite link (`/j/<code>`, see inviteUrl). */
   inviteCode: string
+  /** Not settled and before the oracle's last report: the phone still reports this challenge. */
+  reportable: boolean
 }
 
 export interface Pool {

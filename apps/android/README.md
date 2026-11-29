@@ -54,7 +54,10 @@ it reads a challenge's `start` and `days` from its on-chain account
 (`unplugd.rpcUrl`, `unplugd.programId` in `gradle.properties`).
 
 The app opens the page at `/link-device?device=<address>` until it is
-linked, then at `/home`.
+linked (with `rejected=1` after a link that did not check out), then at
+`/home`. Every page gets `tracked=<addresses>`, the challenges the app
+reports, so the page sends `unplugd://challenge` only for a missing one
+that can still be reported.
 
 ## Reporting
 

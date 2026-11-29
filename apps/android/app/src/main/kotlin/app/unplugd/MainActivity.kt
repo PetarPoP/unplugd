@@ -29,6 +29,8 @@ class MainActivity : Activity() {
   private var launcher: TwaLauncher? = null
   /** A valid link to another wallet, waiting for the player to confirm it. */
   private var pendingLink: Pair<String, String>? = null
+  /** The last `unplugd://link` did not check out; the page says so and offers to sign again. */
+  private var linkRejected = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -60,7 +62,7 @@ class MainActivity : Activity() {
     val uri = intent?.data ?: return
     if (uri.scheme != "unplugd") return
     when (uri.host) {
-      "link" -> linkFrom(uri)?.let(::acceptLink)
+      "link" -> linkFrom(uri)?.let(::acceptLink) ?: run { linkRejected = true }
       "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
     }
   }
@@ -96,7 +98,12 @@ class MainActivity : Activity() {
   private fun openWebApp() {
     if (launcher != null) return
     ReportWorker.schedule(this)
-    val path = if (store.link != null) "/home" else "/link-device?device=${store.deviceKey.address}"
+    val path = webAppPath(
+      device = store.deviceKey.address.takeIf { store.link == null },
+      tracked = store.challenges.map { it.address },
+      rejected = linkRejected,
+    )
+    linkRejected = false
     // Chrome verifies the site most reliably and opens it without a URL bar.
     val twa = TwaLauncher(this, CHROME.takeIf { isInstalled(it) })
     launcher = twa
@@ -152,4 +159,20 @@ class MainActivity : Activity() {
   private companion object {
     const val CHROME = "com.android.chrome"
   }
+}
+
+/**
+ * The page the app opens: `/link-device?device=…` until the phone is linked
+ * (with `rejected=1` after a link that did not check out), else `/home`.
+ * Every page gets `tracked=<addresses>`, the challenges the app reports, so
+ * the page sends a deep link for any it is missing (apps/web/src/lib/androidApp.ts).
+ */
+fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean): String {
+  val query = buildList {
+    if (device != null) add("device=$device")
+    if (device != null && rejected) add("rejected=1")
+    // Base58 addresses need no URL encoding.
+    add("tracked=${tracked.joinToString(",")}")
+  }.joinToString("&")
+  return (if (device != null) "/link-device" else "/home") + "?" + query
 }

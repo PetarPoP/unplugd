@@ -41,7 +41,9 @@ tests (T07), `DayReported` event (user, day, minutes, loss) on every
 report (T30), Android app in `apps/android/`: opens the PWA (TWA), reads
 screen time from `UsageStatsManager` and sends each finished day to the
 oracle, checked on a real phone (T24), the oracle signs and sends
-`report_day` for each verified report (T29).
+`report_day` for each verified report (T29), `/link-device` where the
+wallet links the phone, and the deep link that tells the app about a
+joined challenge (T31).
 
 ## Overview
 
@@ -77,7 +79,7 @@ oracle, checked on a real phone (T24), the oracle signs and sends
 | T28 | ~~Motion: transitions, entrances, count-ups, press feedback~~ (done) | `feat/motion` | P1 | T27 | Pop |
 | T29 | ~~Oracle: sign and send `report_day`~~ (done) | `feat/oracle-send` | P0 | T07, T09, T10 | punff |
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
-| T31 | Link the phone from the web app (`/link-device`, deep links) | `feat/link-device` | P0 | T24 | |
+| T31 | ~~Link the phone from the web app (`/link-device`, deep links)~~ (done) | `feat/link-device` | P0 | T24 | punff |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
 | T33 | Program: day length per challenge (short demo days) | `program/day-length` | P0 | T07 | |
 | T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
@@ -200,10 +202,11 @@ and dark.
 - Deep links are not trusted as is: a link is kept only if the wallet's signature verifies on the phone, and a challenge's `start` and `days` are read from its account over RPC. A `bad-link-signature` answer drops the link but keeps the days; a day Android no longer has events for is not sent.
 - 23 JVM tests: screen time (including screen on without a lock screen), day schedule, challenge account parsing (field by field, as in the IDL) and when a challenge is over, response handling, the device key against the RFC 8032 vector, the link check, and the signed messages against `messages.ts`.
 
-### T31 · Link the phone from the web app
-- Page `/link-device?device=<address>` (the Android app opens it until linked): connect the wallet, sign `deviceLinkMessage(wallet, device)` with Wallet Standard `signMessage`, then open `unplugd://link?wallet=…&signature=…` (signature base64, URL-encoded).
-- After joining a challenge (T12, T15), open `unplugd://challenge?address=…` so the phone reports it (the app reads `start` and `days` from the chain).
-- All text through i18n; outside the Android app, explain that playing needs the APK.
+### T31 · Link the phone from the web app (done)
+- `/link-device?device=<address>` (the Android app opens it until linked): connect the wallet, sign `deviceLinkMessage(wallet, device)` with `useSignText` (Wallet Standard `signMessage`, in `src/lib/solana/wallet.ts`), then open `unplugd://link?wallet=…&signature=…` (base64 through `URLSearchParams`, so `+` stays `%2B`). Without a device it says that playing needs the Android app.
+- The app opens every page with `tracked=<addresses>` (the challenges it reports), and `rejected=1` on `/link-device` after a link signature that did not check out. `src/lib/androidApp.ts` keeps that list per tab (sessionStorage: the app's Chrome shares localStorage with normal tabs, where deep links do nothing). After a join (`/j/$code`) and on Home it opens `unplugd://challenge?address=…` only for a challenge the app does not track, so a lost deep link (or a reinstalled app) is sent again on the next launch.
+- After signing, "Try again" stays, in case the app did not come back.
+- Checked at 390 px in light and dark, en and hr (connect step, rejected link with a test Wallet Standard wallet, outside the app); unit tests for the links and the tracked list (web), and the page the app opens (Android).
 
 ### T32 · Today's minutes on Home
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).

@@ -4,12 +4,13 @@
 // Unlike the challenge hooks, these never suspend: the wallet state settles
 // only in the browser, so they report `ready: false` / `loading: true` instead.
 import { fetchMaybeToken, findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token'
-import { address as toAddress, type Address } from '@solana/kit'
+import { address as toAddress, getBase64Decoder, type Address } from '@solana/kit'
 import {
   useConnect,
   useConnectedWallet,
   useDisconnect,
   useIsWalletReady,
+  useSignMessage,
   useWallets,
 } from '@solana/kit-plugin-wallet/react'
 import { useRequest } from '@solana/react'
@@ -113,6 +114,19 @@ export function useBalances(): BalancesResult {
     error: error instanceof Error ? error : error ? new Error(String(error)) : null,
     refresh: () => refresh(),
   }
+}
+
+/**
+ * Signs a text with the connected wallet (`solana:signMessage`) and resolves
+ * with the signature in base64. Rejects if the wallet declines or cannot sign
+ * messages.
+ */
+export function useSignText(): (text: string) => Promise<string> {
+  const { dispatchAsync } = useSignMessage(client)
+  return useCallback(
+    async (text: string) => getBase64Decoder().decode(await dispatchAsync(new TextEncoder().encode(text))),
+    [dispatchAsync],
+  )
 }
 
 /** "7KQ2…9xHv" */
