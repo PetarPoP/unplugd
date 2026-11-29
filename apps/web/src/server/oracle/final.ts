@@ -2,10 +2,9 @@
 // database (staked.ts); once the challenge's last day is over, `report_days`
 // puts them on-chain in one transaction with one transfer. Days the phone
 // never sent stay unreported, so the program counts them as over the limit.
-import { type Address, type KeyPairSigner } from '@solana/kit'
-import { ChallengeState, decodePool, findParticipantPda, getReportDaysInstructionAsync, type Challenge } from '../../generated'
+import { type Account, type Address, type KeyPairSigner } from '@solana/kit'
+import { ChallengeState, decodePool, findParticipantPda, getReportDaysInstructionAsync, type Challenge, type Pool } from '../../generated'
 import { PROGRAM_ADDRESS } from '../../lib/solana/config'
-import { findParticipantsOfChallenge } from '../../lib/solana/program'
 import { chainReportsOf } from '../db/chainReports'
 import type { Db } from '../db/store'
 import {
@@ -35,8 +34,8 @@ export type FinalResult =
 export interface FinalDeps {
   rpc?: Rpc
   signer?: KeyPairSigner
-  /** Participants of a challenge; defaults to the chain lookup. */
-  participants?: (challenge: Address) => Promise<{ data: { user: Address } }[]>
+  /** Participants of a challenge; defaults to the chain lookup. `reportedDays` lets a run skip players already on-chain. */
+  participants?: (challenge: Address) => Promise<{ data: { user: Address; reportedDays?: bigint } }[]>
   oracleAddress?: Address
   now?: () => number
 }
@@ -78,70 +77,65 @@ function checkChallenge(challenge: Challenge, signer: KeyPairSigner, deps: Final
   return null
 }
 
-/** Sends the stored days of one participant with `report_days`. Safe to call again and again. */
-export async function sendFinalReport(db: Db, challengeAddress: Address, wallet: Address, deps: FinalDeps = {}): Promise<FinalResult> {
+/** What the oracle needs to report in a challenge: read once, shared by every player's report. */
+export interface FinalContext {
+  rpc: Rpc
+  signer: KeyPairSigner
+  challengeAddress: Address
+  challenge: Challenge
+  /** The pool is read on the first send only (one RPC call), then reused. */
+  pool: () => Promise<Account<Pool> | null>
+}
+
+/** The challenge ready to be reported, or why not (a result). Costs 1 RPC call. */
+export async function prepareFinal(challengeAddress: Address, deps: FinalDeps): Promise<FinalContext | FinalResult> {
+  const rpc = deps.rpc ?? newRpc()
+  const signer = deps.signer ?? (await oracleSigner())
+  const challenge = await readChallenge(rpc, challengeAddress)
+  if (!challenge) return { ok: false, reason: 'final', error: 'unknown-challenge' }
+  const problem = checkChallenge(challenge, signer, deps)
+  if (problem) return problem
+  let pool: Promise<Account<Pool> | null> | undefined
+  const readPool = async () => {
+    const encoded = await programAccount(rpc, challenge.pool)
+    return encoded ? decodePool(encoded) : null
+  }
+  return { rpc, signer, challengeAddress, challenge, pool: () => (pool ??= readPool()) }
+}
+
+/** Sends `report_days` for one player: at most `SEND_SUBREQUESTS` RPC calls (+1 for the first pool read). */
+export async function sendReport(ctx: FinalContext, wallet: Address, reports: { day: number; minutes: number }[]): Promise<FinalResult> {
   try {
-    const rpc = deps.rpc ?? newRpc()
-    const signer = deps.signer ?? (await oracleSigner())
-    const challenge = await readChallenge(rpc, challengeAddress)
-    if (!challenge) return { ok: false, reason: 'final', error: 'unknown-challenge' }
-    const problem = checkChallenge(challenge, signer, deps)
-    if (problem) return problem
-
-    const reports = await chainReportsOf(db, challengeAddress, wallet)
-    if (reports.length === 0) return { ok: true, skipped: 'NothingToReport' }
-    const encodedPool = await programAccount(rpc, challenge.pool)
-    if (!encodedPool) return { ok: false, reason: 'final', error: 'unknown-pool' }
-    const pool = decodePool(encodedPool)
-
+    const pool = await ctx.pool()
+    if (!pool) return { ok: false, reason: 'final', error: 'unknown-pool' }
     const config = { programAddress: PROGRAM_ADDRESS }
-    const [participant] = await findParticipantPda({ challenge: challengeAddress, user: wallet }, config)
+    const [participant] = await findParticipantPda({ challenge: ctx.challengeAddress, user: wallet }, config)
     const instruction = await getReportDaysInstructionAsync(
-      { oracle: signer, pool: pool.address, challenge: challengeAddress, participant, mint: pool.data.mint, minutes: minutesVector(challenge.days, reports) },
+      {
+        oracle: ctx.signer,
+        pool: pool.address,
+        challenge: ctx.challengeAddress,
+        participant,
+        mint: pool.data.mint,
+        minutes: minutesVector(ctx.challenge.days, reports),
+      },
       config,
     )
-    return { ok: true, signature: await sendAndConfirm(rpc, signer, instruction) }
+    return { ok: true, signature: await sendAndConfirm(ctx.rpc, ctx.signer, instruction) }
   } catch (error) {
     return failure(error)
   }
 }
 
-export interface FinalizeSummary {
-  reported: number
-  skipped: number
-  failed: number
-}
-
-/** Anyone may ask for a finalize; one per challenge per minute is plenty (per Worker instance). */
-const COOLDOWN_MS = 60_000
-const lastAsked = new Map<string, number>()
-
-/**
- * `finalizeChallenge` for a request from a page: only for a challenge that is
- * Active with its last day over, and not again within a minute. Null when
- * there was nothing to do.
- */
-export async function finalizeIfOver(db: Db, challengeAddress: Address, deps: FinalDeps = {}): Promise<FinalizeSummary | null> {
-  const nowMs = (deps.now ?? Date.now)()
-  if (nowMs - (lastAsked.get(challengeAddress) ?? 0) < COOLDOWN_MS) return null
-  const challenge = await readChallenge(deps.rpc ?? newRpc(), challengeAddress)
-  if (!challenge || challenge.state !== ChallengeState.Active || BigInt(Math.floor(nowMs / 1000)) < lastDayEnd(challenge)) return null
-  lastAsked.set(challengeAddress, nowMs)
-  return finalizeChallenge(db, challengeAddress, deps)
-}
-
-/** Reports every participant of a finished challenge, one after the other. Idempotent. */
-export async function finalizeChallenge(db: Db, challengeAddress: Address, deps: FinalDeps = {}): Promise<FinalizeSummary> {
-  const participants = await (deps.participants ?? findParticipantsOfChallenge)(challengeAddress)
-  const summary: FinalizeSummary = { reported: 0, skipped: 0, failed: 0 }
-  for (const { data } of participants) {
-    const result = await sendFinalReport(db, challengeAddress, data.user, deps)
-    if (result.ok && result.signature) summary.reported++
-    else if (result.ok) summary.skipped++
-    else {
-      summary.failed++
-      console.error('[oracle] final report failed', challengeAddress, data.user, result.reason, result.error)
-    }
+/** Sends the stored days of one participant with `report_days`. Safe to call again and again. */
+export async function sendFinalReport(db: Db, challengeAddress: Address, wallet: Address, deps: FinalDeps = {}): Promise<FinalResult> {
+  try {
+    const ctx = await prepareFinal(challengeAddress, deps)
+    if ('ok' in ctx) return ctx
+    const reports = await chainReportsOf(db, challengeAddress, wallet)
+    if (reports.length === 0) return { ok: true, skipped: 'NothingToReport' }
+    return await sendReport(ctx, wallet, reports)
+  } catch (error) {
+    return failure(error)
   }
-  return summary
 }

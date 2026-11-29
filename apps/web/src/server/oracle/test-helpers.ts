@@ -95,8 +95,11 @@ export function fakeChainDb() {
         },
         all: async <T,>() => {
           const [challenge, wallet] = args
-          const results = [...rows.values()].filter((r) => r.challenge === challenge && r.wallet === wallet).sort((a, b) => a.day - b.day)
-          return { results: results.map(({ day, minutes }) => ({ day, minutes })) as T[] }
+          // One bound value is the whole challenge's query, two is one wallet's.
+          const results = [...rows.values()]
+            .filter((r) => r.challenge === challenge && (wallet === undefined || r.wallet === wallet))
+            .sort((a, b) => a.wallet.localeCompare(b.wallet) || a.day - b.day)
+          return { results: results.map(({ wallet: w, day, minutes }) => ({ wallet: w, day, minutes })) as T[] }
         },
         run: async () => {
           const [challenge, wallet, day, minutes, device, at] = args as [string, string, number, number, string, number]

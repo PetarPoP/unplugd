@@ -29,9 +29,16 @@ import { PROGRAM_ADDRESS, RPC_URL } from '../../lib/solana/config'
 
 export type Rpc = ReturnType<typeof createSolanaRpc>
 
-/** Below the phone's 30 s read timeout, so it gets an answer instead of a timeout. */
-const CONFIRM_TIMEOUT_MS = 20_000
-const CONFIRM_POLL_MS = 1_000
+/**
+ * Confirmation polls: every `getSignatureStatuses` is a subrequest, and a
+ * Worker invocation has 50 on the free plan (see `MAX_SENDS_PER_RUN` in final.ts).
+ * 8 polls 2 s apart is about 16 s.
+ */
+const CONFIRM_POLL_MS = 2_000
+const CONFIRM_MAX_POLLS = 8
+
+/** Subrequests one `sendAndConfirm` uses at most: blockhash, send, and every poll. */
+export const SEND_SUBREQUESTS = 2 + CONFIRM_MAX_POLLS
 
 const programErrors = new Map(idl.errors.map((e) => [e.code, e.name]))
 /** Anchor's own error for a missing account, e.g. a user who never joined (no Participant). */
@@ -106,8 +113,7 @@ export async function sendAndConfirm(rpc: Rpc, signer: KeyPairSigner, instructio
 
 /** Waits until the transaction is confirmed. A timeout throws: the caller retries, and a landed duplicate fails with a program error. */
 async function confirm(rpc: Rpc, signature: Signature): Promise<Signature> {
-  const deadline = Date.now() + CONFIRM_TIMEOUT_MS
-  while (Date.now() < deadline) {
+  for (let poll = 0; poll < CONFIRM_MAX_POLLS; poll++) {
     const { value } = await rpc.getSignatureStatuses([signature]).send()
     const status = value[0]
     if (status?.err) throw getSolanaErrorFromTransactionError(status.err)

@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => {})
 })
 
-function post(payload: unknown) {
+function post(payload: unknown, defer?: (work: Promise<unknown>) => unknown) {
   return handleReportRequest(
     new Request('http://localhost/api/sot/report', {
       method: 'POST',
@@ -41,6 +41,7 @@ function post(payload: unknown) {
       body: typeof payload === 'string' ? payload : JSON.stringify(payload),
     }),
     db,
+    defer && ((work) => void defer(work)),
   )
 }
 
@@ -95,13 +96,24 @@ describe('POST /api/sot/report, staked (T45)', () => {
     expect(await res.json()).toEqual({ stored: false })
   })
 
-  it('sends the final report when the last day is already over, and still answers 200 if it fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('sends the final report in the background when the last day is already over, and still answers 200 if it fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: true, stored: true, lastDayOver: true })
     vi.mocked(final.sendFinalReport).mockResolvedValueOnce({ ok: false, reason: 'retry', error: 'rpc down' })
-    const res = await post(body)
+    const deferred: Promise<unknown>[] = []
+    const res = await post(body, (work) => deferred.push(work))
     expect(res.status).toBe(200)
     expect(final.sendFinalReport).toHaveBeenCalledWith(db, body.challenge, body.wallet)
+    expect(deferred).toHaveLength(1)
+    await deferred[0]
+    expect(error).toHaveBeenCalledWith('[oracle] final report failed', body.challenge, body.wallet, 'rpc down')
+  })
+
+  it('does not wait for the final report before answering', async () => {
+    vi.mocked(staked.storeStakedReport).mockResolvedValueOnce({ ok: true, stored: true, lastDayOver: true })
+    vi.mocked(final.sendFinalReport).mockReturnValueOnce(new Promise(() => {}))
+    const res = await post(body, () => {})
+    expect(res.status).toBe(200)
   })
 
   it('answers 400 when the report is rejected for good, e.g. the challenge is settled', async () => {

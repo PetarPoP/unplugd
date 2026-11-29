@@ -155,6 +155,53 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
   }
 }
 
+/** After this long past `settleAfter` a claim settles even if the oracle's reports are missing, so a lost oracle key cannot lock stakes forever. */
+export const SETTLE_ANYWAY_AFTER_S = 3 * 86_400
+
+/**
+ * Whether a claim has to wait for the oracle's final reports first: settling
+ * (by anyone) ends `report_days`, and every day not on-chain by then counts as
+ * over the limit. Only an Active challenge can still receive them.
+ */
+export function mustAwaitResults(challenge: Pick<ChallengeAccount, 'state' | 'start' | 'days' | 'daySeconds'>, nowSec: number): boolean {
+  return challenge.state === ChallengeState.Active && nowSec <= dayStart(challenge, challenge.days + 1) + SETTLE_ANYWAY_AFTER_S
+}
+
+/** A day the phone sent (minutes) that is not on-chain yet. */
+export interface PendingDay {
+  day: number
+  minutes: number
+}
+
+/**
+ * The player as the final report will leave them. The oracle puts the days
+ * on-chain once, after the last day (T45), so during the challenge the chain
+ * knows nothing: a stored day over the limit shows as lost (and its daily
+ * loss as paid), within it as won. On-chain days stay as they are, and a
+ * challenge that is no longer Active is already final.
+ */
+export function withPendingDays(challenge: ChallengeAccount, participant: Participant, pending: readonly PendingDay[]): Participant {
+  if (challenge.state !== ChallengeState.Active || participant.refunded) return participant
+  const perDay = challenge.stake / BigInt(challenge.days)
+  let { reportedDays, lostDays, lost } = participant
+  for (const { day, minutes } of pending) {
+    if (day < 0 || day >= challenge.days || bit(reportedDays, day)) continue
+    reportedDays |= 1n << BigInt(day)
+    if (minutes > challenge.dailyLimitMin) {
+      lostDays |= 1n << BigInt(day)
+      lost = lost + perDay > participant.staked ? participant.staked : lost + perDay
+    }
+  }
+  return { ...participant, reportedDays, lostDays, lost }
+}
+
+/** Minutes per day for Stats: what the chain reported, plus stored days the chain does not have yet. */
+export function withPendingMinutes(onChain: ReadonlyMap<number, number>, pending: readonly PendingDay[]): Map<number, number> {
+  const minutes = new Map(onChain)
+  for (const { day, minutes: m } of pending) if (!minutes.has(day)) minutes.set(day, m)
+  return minutes
+}
+
 /** The same sum `claim_refund` pays: unreported days count as over the limit. */
 export function refundOf(challenge: ChallengeAccount, me: Participant): bigint {
   const remaining = me.staked - me.lost

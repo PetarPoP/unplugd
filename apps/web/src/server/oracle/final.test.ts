@@ -3,7 +3,7 @@ import { generateKeyPairSigner, type Address, type KeyPairSigner, type ReadonlyU
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ChallengeState } from '../../generated'
 import { insertChainReport } from '../db/chainReports'
-import { finalizeChallenge, finalizeIfOver, minutesVector, NO_REPORT, sendFinalReport, type FinalDeps } from './final'
+import { minutesVector, NO_REPORT, sendFinalReport, type FinalDeps } from './final'
 import { challengeData, DAY_S, fakeChainDb, fakeRpc, NOW_S, poolData } from './test-helpers'
 
 let oracle: KeyPairSigner
@@ -12,7 +12,6 @@ let mint: Address
 let creator: Address
 let challenge: Address
 let alice: Address
-let bob: Address
 
 const newAddress = async () => (await generateKeyPairSigner()).address
 
@@ -23,7 +22,6 @@ beforeAll(async () => {
   creator = await newAddress()
   challenge = await newAddress()
   alice = await newAddress()
-  bob = await newAddress()
 })
 
 afterEach(() => vi.restoreAllMocks())
@@ -119,39 +117,3 @@ describe('sendFinalReport', () => {
   })
 })
 
-describe('finalizeChallenge', () => {
-  it('reports every participant that sent days, and skips the rest', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const sent: unknown[] = []
-    const fake = fakeChainDb()
-    for (const wallet of [alice, bob]) await insertChainReport(fake.db, { challenge, wallet, day: 0, minutes: 10, device: wallet, now: NOW_S })
-    const stranger = await newAddress()
-    const participants = async () => [alice, stranger, bob].map((user) => ({ data: { user } }))
-    const summary = await finalizeChallenge(fake.db, challenge, deps(chain({ sent }), { participants }))
-    // alice and bob are sent, the stranger never reported a day.
-    expect(summary).toEqual({ reported: 2, skipped: 1, failed: 0 })
-    expect(sent).toHaveLength(2)
-  })
-
-  it('counts failures', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const db = await withReports(alice, [[0, 10]])
-    const status = { confirmationStatus: 'confirmed', err: { InstructionError: [0, { Custom: 3005 }] } }
-    const summary = await finalizeChallenge(db, challenge, deps(chain({ status }), { participants: async () => [{ data: { user: alice } }] }))
-    expect(summary).toEqual({ reported: 0, skipped: 0, failed: 1 })
-  })
-})
-
-describe('finalizeIfOver', () => {
-  it('does nothing before the last day ends, and asks only once a minute', async () => {
-    const participants = vi.fn(async () => [])
-    const early = await finalizeIfOver(fakeChainDb().db, challenge, deps(chain({ start: NOW_S - DAY_S }), { participants }))
-    expect(early).toBeNull()
-    expect(participants).not.toHaveBeenCalled()
-
-    const first = await finalizeIfOver(fakeChainDb().db, challenge, deps(chain(), { participants }))
-    expect(first).toEqual({ reported: 0, skipped: 0, failed: 0 })
-    expect(await finalizeIfOver(fakeChainDb().db, challenge, deps(chain(), { participants }))).toBeNull()
-    expect(participants).toHaveBeenCalledTimes(1)
-  })
-})

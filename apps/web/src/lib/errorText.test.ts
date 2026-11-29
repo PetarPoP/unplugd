@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FreePlayUnavailableError, NotConnectedError, NotEnoughUsdcError } from './data/errors'
+import { FreePlayUnavailableError, NotConnectedError, NotEnoughUsdcError, ResultsPendingError } from './data/errors'
 import { errorText } from './errorText'
 import en from './i18n/en'
 import hr from './i18n/hr'
@@ -9,6 +9,8 @@ describe('errorText', () => {
     expect(errorText(new NotConnectedError(), hr)).toBe(hr.error.notConnected)
     expect(errorText(new NotEnoughUsdcError(), en)).toBe(en.error.notEnoughUsdc)
     expect(errorText(new FreePlayUnavailableError(), hr)).toBe(hr.error.freePlayUnavailable)
+    expect(errorText(new ResultsPendingError(), en)).toBe('Results are still being recorded on-chain. Try again in a minute.')
+    expect(errorText(new ResultsPendingError(), hr)).toBe(hr.error.resultsPending)
   })
 
   it('passes other errors through', () => {

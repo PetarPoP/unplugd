@@ -351,6 +351,7 @@ const hr: Messages = {
     notConnectedBody: 'Za ovo treba tvoj Solana novčanik. Poveži ga na početnom ekranu ili u Postavkama.',
     notEnoughUsdc: 'Nemaš dovoljno testnog USDC-a za ulog. U Postavkama piše gdje ga nabaviti.',
     freePlayUnavailable: 'Besplatna igra još nije uključena: unplugd program na devnetu i dalje traži ulog. Zasad postavi ulog.',
+    resultsPending: 'Rezultati se još upisuju na lanac. Pokušaj ponovno za minutu.',
   },
 }
 

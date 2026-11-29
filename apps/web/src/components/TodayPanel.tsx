@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { retryDelayMs } from '../lib/backoff'
 import { rememberClaim } from '../lib/claimed'
 import { type Challenge, reloadData, useClaimRefund } from '../lib/data'
 import { errorText } from '../lib/errorText'
@@ -42,25 +43,38 @@ export function TodayPanel({ challenge, size }: { challenge: Challenge; size: Si
   return <Finished challenge={challenge} size={size} waitSeconds={phase === 'waiting' ? challenge.settleAfter - now : null} />
 }
 
-/** Challenges already sent for their final report in this page load. */
-const finalAsked = new Set<string>()
-
 /**
- * A finished staked challenge: ask the oracle once to put everyone's days
- * on-chain (T45), then reload so the refund shows what was recorded.
+ * A finished staked challenge: ask the oracle to put everyone's days on-chain
+ * (T45) and reload when something landed, so the refund shows what was
+ * recorded. While the answer is not `done` (RPC trouble, many players) it asks
+ * again with a growing wait, for as long as the page is open.
  */
 function useFinalReport(challenge: Challenge, phase: Phase) {
   const address = challenge.inviteCode
   const staked = challenge.stake > 0n
   const over = phase === 'waiting' || phase === 'claim'
   useEffect(() => {
-    if (!staked || !over || finalAsked.has(address)) return
-    finalAsked.add(address)
-    finalizeMyChallenge({ data: { challengeAddress: address } })
-      .then(({ reported }) => {
-        if (reported > 0) reloadData()
-      })
-      .catch(() => finalAsked.delete(address))
+    if (!staked || !over) return
+    let stopped = false
+    let attempt = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const retry = () => {
+      if (!stopped) timer = setTimeout(ask, retryDelayMs(attempt++))
+    }
+    const ask = () => {
+      finalizeMyChallenge({ data: { challengeAddress: address } })
+        .then(({ reported, done }) => {
+          if (stopped) return
+          if (reported > 0) reloadData()
+          if (!done) retry()
+        })
+        .catch(retry)
+    }
+    ask()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
   }, [address, staked, over])
 }
 

@@ -28,3 +28,16 @@ export async function chainReportsOf(db: Db, challenge: string, wallet: string):
     .all<ChainReportRow>()
   return results
 }
+
+export interface ChainReportOfWallet extends ChainReportRow {
+  wallet: string
+}
+
+/** Every stored day of a challenge, for all its players (one query). */
+export async function chainReportsOfChallenge(db: Db, challenge: string): Promise<ChainReportOfWallet[]> {
+  const { results } = await db
+    .prepare('SELECT wallet, day, minutes FROM chain_reports WHERE challenge = ? ORDER BY wallet, day')
+    .bind(challenge)
+    .all<ChainReportOfWallet>()
+  return results
+}

@@ -6,7 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_SOLANA_RPC_URL?: string
   readonly VITE_USDC_MINT?: string
   readonly VITE_UNPLUGD_PROGRAM_ID?: string
-  /** Public key of the oracle that signs report_day (T29); the secret stays on the server. */
+  /** Public key of the oracle that signs report_days (T29, T45); the secret stays on the server. */
   readonly VITE_ORACLE_ADDRESS?: string
   /** The site invite links point at; production builds default to https://unplugd.pop-sites.workers.dev. */
   readonly VITE_SITE_URL?: string
@@ -18,4 +18,6 @@ declare module 'cloudflare:workers' {
     DB: import('./server/db/store').Db
     ORACLE_SECRET_KEY?: string
   }
+  /** Keeps the invocation alive for `work` after the response is sent. */
+  export function waitUntil(work: Promise<unknown>): void
 }
