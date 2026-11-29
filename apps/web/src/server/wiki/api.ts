@@ -40,6 +40,8 @@ export interface WikiRaceView {
   target: string
   startAt: number | null
   deadline: number
+  /** Seconds the race runs once started; null for a race that runs to the end of the day. */
+  lengthS: number | null
   /** The server's clock, so the countdown and the timer match on both phones. */
   now: number
   me: { ready: boolean; path: string[]; finishedAt: number | null; hidden: number }
@@ -72,6 +74,7 @@ export const getWikiRace = createServerFn({ method: 'POST' })
       target: race.target,
       startAt: race.startAt,
       deadline: race.deadline,
+      lengthS: race.lengthS,
       now: ctx.now,
       me: { ready: mine.ready, path: mine.path, finishedAt: mine.finishedAt, hidden: mine.hidden },
       them: { ready: them.ready, clicks: clicksOf(them), finished: them.finishedAt !== null },

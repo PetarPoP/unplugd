@@ -11,6 +11,7 @@ interface RaceRow {
   target_title: string
   start_at: number | null
   deadline: number
+  length_s: number | null
 }
 
 interface RunnerRow {
@@ -26,7 +27,14 @@ export interface StoredRunner extends Runner {
   ready: boolean
 }
 
-const toRace = (r: RaceRow): Race => ({ lang: r.lang, start: r.start_title, target: r.target_title, startAt: r.start_at, deadline: r.deadline })
+const toRace = (r: RaceRow): Race => ({
+  lang: r.lang,
+  start: r.start_title,
+  target: r.target_title,
+  startAt: r.start_at,
+  deadline: r.deadline,
+  lengthS: r.length_s,
+})
 
 const toRunner = (r: RunnerRow): StoredRunner => ({
   player: r.player_id,
@@ -40,8 +48,8 @@ const toRunner = (r: RunnerRow): StoredRunner => ({
 export async function insertRace(db: Db, duelId: string, race: Race, players: [string, string]): Promise<void> {
   try {
     await db
-      .prepare('INSERT INTO wiki_races (duel_id, lang, start_title, target_title, start_at, deadline) VALUES (?, ?, ?, ?, NULL, ?)')
-      .bind(duelId, race.lang, race.start, race.target, race.deadline)
+      .prepare('INSERT INTO wiki_races (duel_id, lang, start_title, target_title, start_at, deadline, length_s) VALUES (?, ?, ?, ?, NULL, ?, ?)')
+      .bind(duelId, race.lang, race.start, race.target, race.deadline, race.lengthS)
       .run()
     for (const player of players) {
       await db.prepare('INSERT INTO wiki_runners (duel_id, player_id, path) VALUES (?, ?, ?)').bind(duelId, player, JSON.stringify([race.start])).run()
@@ -67,9 +75,9 @@ export async function setReady(db: Db, duelId: string, player: string, now: numb
   await db.prepare('UPDATE wiki_runners SET ready_at = ? WHERE duel_id = ? AND player_id = ? AND ready_at IS NULL').bind(now, duelId, player).run()
 }
 
-/** Sets the start once; a second call (the other player at the same moment) keeps the first. */
-export async function setStart(db: Db, duelId: string, startAt: number): Promise<void> {
-  await db.prepare('UPDATE wiki_races SET start_at = ? WHERE duel_id = ? AND start_at IS NULL').bind(startAt, duelId).run()
+/** Sets the start and the race's own deadline once; a second call (the other player at the same moment) keeps the first. */
+export async function setStart(db: Db, duelId: string, startAt: number, deadline: number): Promise<void> {
+  await db.prepare('UPDATE wiki_races SET start_at = ?, deadline = ? WHERE duel_id = ? AND start_at IS NULL').bind(startAt, deadline, duelId).run()
 }
 
 /**

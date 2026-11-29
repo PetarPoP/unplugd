@@ -62,8 +62,9 @@ switched, the crew invited anytime and a finished challenge played again
 (T42); the crew sees each other's minutes live, players have nicknames,
 and a challenge has a name instead of a pool target (T43). A finished
 challenge shows the results, and Pool where the money came from (T46).
-Crew members duel once a day for a sticker, by screen time (T44) or in a
-wiki race through Wikipedia, checked click by click on the server (T47).
+Crew members duel once a day, by screen time (T44) or in a wiki race of
+3, 5 or 10 minutes through Wikipedia, checked click by click on the server
+(T47, T53); stickers are dropped.
 Staked days are stored in the database and go on-chain once per player after
 the last day (`report_days`); Home and Stats show the stored days meanwhile,
 and a claim waits for the final reports (T45). The phones send live minutes
@@ -90,7 +91,7 @@ every 3 minutes while the screen is on, and Home mutes old ones (T52).
 | T15 | ~~Crew invite link (`/j/<code>`)~~ (done) | `feat/invite-link` | P1 | T12 | Pop |
 | T16 | ~~Stats: real data~~ (done) | `feat/screen-stats` | P1 | T13 | Pop |
 | T17 | ~~Game modes: list from config~~ (done) | `feat/screen-modes` | P1 | — | Pop |
-| T18 | SOT duel mode (challenge a friend, stickers at stake) | `feat/sot-duel` | P2 | T07, T12, T37 | |
+| T18 | ~~SOT duel mode (challenge a friend, stickers at stake)~~ (dropped) | `feat/sot-duel` | - | - | |
 | T19 | ~~Desktop layout for the other screens~~ (done) | `feat/desktop-layout` | P2 | — | Pop |
 | T20 | ~~Devnet faucet step (SOL + USDC)~~ (done) | `feat/devnet-faucet` | P1 | T05 | Ivan |
 | T21 | Deploy the program to devnet and the web app (Vercel / Cloudflare) | `chore/deploy` | P0 | T07, T13, T29 | |
@@ -106,10 +107,10 @@ every 3 minutes while the screen is on, and Home mutes old ones (T52).
 | T31 | ~~Link the phone from the web app (`/link-device`, deep links)~~ (done) | `feat/link-device` | P0 | T24 | punff |
 | T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | Pop |
 | T33 | ~~Program: day length per challenge (short demo days)~~ (done) | `program/day-length` | P0 | T07 | punff |
-| T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
+| T34 | ~~Program: sticker album, packs and sticker matches~~ (dropped) | `program/stickers` | - | - | |
 | T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
-| T36 | Sličice: album screen and pack opening | `feat/sticker-album` | P1 | T34 | |
-| T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
+| T36 | ~~Sličice: album screen and pack opening~~ (dropped) | `feat/sticker-album` | - | - | |
+| T37 | ~~Sticker games: šareno-jednako, pole-cijele, bliža~~ (dropped) | `feat/sticker-games` | - | - | |
 | T38 | Free play: a challenge with a stake of 0 (web part done, program change pending) | `feat/free-play` | P1 | T12 | Pop |
 | T39 | Site links open the Android app (App Links; written, phone check pending) | `feat/app-links` | P1 | T24, T21 | Pop |
 | T40 | ~~Database for everything but money; free play without a wallet~~ (done) | `feat/db-backend` | P0 | T38 | punff |
@@ -123,8 +124,9 @@ every 3 minutes while the screen is on, and Home mutes old ones (T52).
 | T48 | Optional daily crew game: whoever joins for the day, only the one with the most minutes loses | `feat/crew-game` | P2 | T44 | |
 | T49 | Cron backstop for final reports (Cloudflare cron trigger): finalize every staked challenge that is over, so the reports do not depend on someone opening the app | `feat/final-reports-cron` | P1 | T45 | |
 | T50 | Program: `settle` oracle-only until `settleAfter` + a grace period, so nobody can settle before the final reports (needs a redeploy; today only the app's claim waits) | `program/settle-grace` | P1 | T45 | |
-| T51 | Duel stakes in money: a 1v1 loss counted in the database and paid out with the final report | `feat/duel-stakes` | P2 | T45 | |
+| T51 | Duel stakes in money (staked challenges only): the sender sets an amount, the loser pays it into the crew pool at the end (program change + redeploy) | `feat/duel-stakes` | P1 | T45, T53 | |
 | T52 | ~~Live crew minutes every few minutes, not every 15+~~ (done) | `fix/live-often` | P0 | T43 | punff |
+| T53 | ~~Wiki race length (3, 5 or 10 min) and no more stickers~~ (done) | `feat/wiki-race-length` | P1 | T47 | Pop |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -273,33 +275,24 @@ and dark.
 - The web app, the oracle (`send.ts`), the demo script and the Android parser (`ChallengeAccount`) read the new field. The account layout changes, so the program is redeployed and old devnet challenges stop decoding.
 - Done: `day_seconds` is the last field of `Challenge` (offset 114), so the other offsets the Android app reads stay the same. `NewChallenge.daySeconds` (default 86 400); a short-day challenge starts a minute after it is created, a real one at the next local midnight (the form option comes with T12). A short day needs a limit shorter than the day, and `report_day` caps the minutes at the day length. The demo uses 10-minute days (`DEMO_DAY_SECONDS`). The Android app also runs its report job 20 s after each day ends (the hourly job stays as the catch-up). Redeployed on devnet (program extended by 100 KB, room for T34). Tests: a 3-day challenge of 5-minute days in LiteSVM, the oracle's day check, the web day math and the Android parser and windows.
 
-### T34 · Sticker album, packs and matches (program)
-The "sličice" layer, like the sticker albums we collected as kids. The
-money stays the same; stickers are only for fun and bragging, never
-money.
-- `Album` (`["album", user]`): how many of each sticker the player owns, and unopened packs. `join_challenge` creates it with one free pack.
-- Every day under the limit (`report_day`) earns a pack; a challenge with no day lost earns two more at `claim_refund`. You collect by staying off the phone.
-- `open_pack` draws stickers (common, rare, shiny) from the slot hash.
-- `Match` (`["match", challenger, match_id]`): two players bet duplicates only (a player always keeps one of each), the winner takes all. The challenger commits to a secret, the opponent accepts with a pick and a random value, the challenger reveals; if they never reveal in time, the opponent wins. The secret and the opponent's value make the randomness, so nobody can see the result first.
-  - šareno-jednako: two stickers are flipped, the opponent calls "same" or "mixed";
-  - pole-cijele: the challenger hides an odd or even stack, the opponent guesses;
-  - bliža: both throw at a wall at a hidden distance, closer wins;
-  - SOT duel (T18): the stickers go to whoever lost fewer days in a shared challenge.
-- LiteSVM tests for every instruction.
+### T34, T36, T37, T18 · Stickers (dropped)
+Decided with Pop (T53): no stickers. A duel is won or lost, and in a
+staked challenge it is for money (T51).
+
+### T53 · Wiki race length, no more stickers (done)
+- The sender picks how long a wiki race runs: 3, 5 or 10 minutes (`WIKI_LENGTHS_MIN`, default 5). The race's deadline is the end of the duel's day until both are ready; at the start it becomes the start plus the length, never past the end of the day (`deadlineAtStart`, migration `0006_wiki_race_length.sql`, `length_s`; NULL for races sent before, which keep running to the end of the day). The race page shows the length in the lobby and the time left while racing.
+- Stickers are gone: no sticker count next to names, no sticker words in the duel texts; the duel lines show the game's icon. A free-play duel is only won or lost.
+
+### T51 · Duel stakes in money (decided with Pop, not started)
+- Only in staked challenges; free-play duels stay without money. When sending a duel (screen time or wiki race) the sender types an amount in USDC; the receiver sees it and accepts or declines.
+- The loser owes the amount to the crew pool (pool_vault), not to the winner. They pay it themselves at the end of the challenge (a transfer they sign). So that an unpaid debt cannot be kept, `claim_refund` takes what is still owed out of the refund first.
+- Needed first: duels in staked challenges at all. The server only knows devices (sessions) and a staked crew is wallets, and `players.wallet` is never written; duels reference D1 `challenges`, which are free play only; screen-time duels read D1 `day_reports`, staked days are in `chain_reports`.
+- Program (smallest change, no layout change of existing accounts): a `DuelDebt` PDA `["duel_debt", challenge, user]` (owed, paid) set by the oracle with the final report, `pay_duel_debt` (user → pool_vault), and `claim_refund` taking any unpaid debt first. LiteSVM tests, IDL, `pnpm codegen`, and a redeploy with `sec get unplugd-deployer`.
 
 ### T35 · Local end-to-end run
 - A script that starts `solana-test-validator` with the program and a test USDC mint, funds players, and runs the web app against it, so the whole flow works without devnet faucets.
 - A dev-only test wallet (Wallet Standard, keypair in the browser) for checking the screens with several players; never in a production build.
 - A phone simulator that signs the device link and the day reports like the Android app, to test the oracle without a phone.
-
-### T36 · Sličice: album and packs (web)
-- Album screen: numbered slots, owned stickers, duplicates count, missing ones; rarity frames.
-- Pack opening with a reveal animation ("NEW" / duplicate), off under reduced motion.
-- Home shows unopened packs. All text in en and hr, light and dark.
-
-### T37 · Sticker games (web)
-- Challenge a crew member to a game with duplicates, accept, reveal on its own, show the result.
-- The SOT duel (T18) uses the same flow with a shared challenge.
 
 ### T25 · Crew dispute (dropped)
 It was for screenshot check-ins, which are dropped with iOS.
@@ -365,14 +358,14 @@ Why: one transaction and one transfer per day and player was slow, cost fees eve
 Decided with the team: for now a duel is decided by screen time only; Pop adds a wiki race as the second game (T47). No money in duels yet (T51).
 - Once per pair per challenge day, whoever sends it (`duels` table, migration 0003, `UNIQUE(challenge_id, day, pair_key)`); a declined one still uses up the day. Only the receiver answers; a pending duel expires when its day ends.
 - Fewer minutes that day wins once both day reports exist; the result is decided once, when the game is read (`resolveSotDuels`), and never changes. A draw changes nothing.
-- Each duel is for one sticker: a player's count is wins minus losses in the challenge, shown next to their name.
+- Each duel was for one sticker, with a wins-minus-losses count next to the name; both were removed in T53.
 - Home: an inbox card for duels you got (accept / decline), "waiting for Pop" for ones you sent, and today's results. The bolt button shows only when you can still duel that player today. Staked challenges have no duels yet.
 - `DuelGame` (`src/lib/games/types.ts`) is a union of the games; T47 turned it into a registry (`src/lib/games/README.md`).
 - Also: before the phone's first minutes, Home shows the whole limit with "no minutes yet" instead of a dash.
 - Checked with two players in the browser on the local database (send, inbox, second duel refused, accept, result after both reports), light and dark, en and hr. Server tests for every rule.
 
 ### T47 · Wiki race (done)
-Decided with Pop: a second 1v1 game, only as a duel inside a crew, never when starting a challenge. For a sticker like every duel; money in duels is T51, so no program change.
+Decided with Pop: a second 1v1 game, only as a duel inside a crew, never when starting a challenge. For a sticker like every duel at the time (stickers dropped in T53); money in duels is T51, so no program change.
 - **Game registry**: every duel game is an id in `DUEL_GAMES`, its rules in `src/lib/games/<id>.ts`, its screens in `GAME_SCREENS` (`registry.tsx`) and its server side in `SERVER_GAMES` (`src/server/games/index.ts`). Screen time moved onto it without a change in behaviour. How to add a game: `src/lib/games/README.md`.
 - **Race**: the sender picks English or Croatian Wikipedia; the server picks a start and target from a list of pairs a few clicks apart (`src/server/wiki/pairs.ts`) and stores them as Wikipedia titles them (migration 0005). Both press Ready, the race starts 5 s later for both, and runs until the duel's day ends.
 - **Every click is checked on the server**: the link must be on the article the player is on now, from the article's own link list (`action=parse`); a click from anywhere else (a replay, a second tab) is refused, and two clicks at once cannot both land (the path is updated only from the path it had). First one to the target wins once their second is over; same second: fewer clicks; nobody there by the end of the day: a draw.

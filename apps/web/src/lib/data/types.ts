@@ -27,8 +27,6 @@ export interface Player {
   /** Days the phone never reported; they count as over the limit at the claim. */
   unreportedDays: number
   paidToPool: bigint
-  /** Duels won minus duels lost in this challenge (T44); 0 where there are no duels. */
-  stickers: number
   /** You can send this player a duel today: running challenge, no duel between you two yet today. */
   canDuel: boolean
 }

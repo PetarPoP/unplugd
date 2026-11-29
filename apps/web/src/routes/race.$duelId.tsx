@@ -161,7 +161,10 @@ function Lobby({ view, name, refresh }: { view: WikiRaceView; name: string; refr
   return (
     <>
       <Endpoints view={view} />
-      <p className="m-0 text-[15px] text-ink-soft">{t.wiki.readyBody}</p>
+      <p className="m-0 text-[15px] text-ink-soft">
+        {t.wiki.readyBody}
+        {view.lengthS !== null && ` ${t.wiki.lasts(view.lengthS / 60)}`}
+      </p>
       <PrimaryCta tone="lavender" onClick={() => void ready()} disabled={busy || view.me.ready || !accepted} note={error ?? waiting}>
         {t.wiki.ready}
       </PrimaryCta>
@@ -246,6 +249,7 @@ function Running({ view, now, name, refresh }: { view: WikiRaceView; now: number
           <span className="truncate font-display text-[20px] leading-tight font-extrabold">{view.target}</span>
         </span>
         <Stat label={t.wiki.time} value={t.wiki.seconds(Math.max(0, now - view.startAt!))} />
+        {view.lengthS !== null && <Stat label={t.wiki.left} value={t.wiki.seconds(Math.max(0, view.deadline - now))} />}
         <Stat label={t.wiki.clicks} value={clicksOf(view.me)} />
       </div>
       <p className="m-0 text-[13px] text-ink-soft" aria-label={t.wiki.yourPath}>

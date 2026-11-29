@@ -64,18 +64,6 @@ describe('duels in the game', () => {
     id, challenge_id: 'C', day, from_player: from, to_player: to, game: 'sot', status,
     result: result && JSON.stringify(result), created_at: START, answered_at: null,
   })
-  const won = { game: 'sot', winner: 'from', from: 3, to: 8 }
-
-  it('counts won minus lost duels as stickers, and a draw moves none', () => {
-    const crew = toFreeGame(
-      { ...game, duels: [duel('1', 0, 'accepted', won), duel('2', 1, 'accepted', won, ANA, ME), duel('3', 2, 'accepted', { ...won, winner: 'draw' }), duel('4', 2, 'declined', null)] },
-      during(3),
-    ).crew
-    // ME won duel 1 and lost duel 2.
-    expect(crew.map((p) => p.stickers)).toEqual([0, 0])
-    const more = toFreeGame({ ...game, duels: [duel('1', 0, 'accepted', won), duel('5', 1, 'accepted', won)] }, during(3)).crew
-    expect(more.map((p) => p.stickers)).toEqual([2, -2])
-  })
 
   it('lets me duel someone once per day, in both directions, while the challenge runs', () => {
     const none = toFreeGame(game, during(3)).crew

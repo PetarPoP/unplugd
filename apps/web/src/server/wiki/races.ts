@@ -2,13 +2,24 @@
 // together, checks every click against the links of the article the player is
 // on, and decides the duel. The rules themselves are in src/lib/games/wiki.ts.
 import type { GameResult, Side, WikiLang } from '../../lib/games/types'
-import { applyClick, clickProblem, COUNTDOWN_S, decideRace, isWikiLang, stepProblem, type ClickError, type Race } from '../../lib/games/wiki'
+import {
+  applyClick,
+  clickProblem,
+  COUNTDOWN_S,
+  deadlineAtStart,
+  decideRace,
+  isWikiLang,
+  isWikiLength,
+  stepProblem,
+  type ClickError,
+  type Race,
+} from '../../lib/games/wiki'
 import { getDuel, setDuelResult, type Db, type DuelRow } from '../db/store'
 import { pickPair } from './pairs'
 import { countHidden, getRace, insertRace, moveRunner, runnersOf, setReady, setStart, type StoredRunner } from './store'
 import { WikiError, type Article } from './wikipedia'
 
-export type RaceErrorCode = ClickError | 'not-found' | 'not-yours' | 'not-accepted' | 'bad-lang' | 'wiki-unavailable'
+export type RaceErrorCode = ClickError | 'not-found' | 'not-yours' | 'not-accepted' | 'bad-lang' | 'bad-length' | 'wiki-unavailable'
 
 /** The page maps `code` to a translated message, as for duels. */
 export class RaceError extends Error {
@@ -28,11 +39,12 @@ export interface RaceContext {
   clock: () => number
 }
 
-/** Start and target for a new race, as Wikipedia titles them now (after redirects). */
+/** Start and target for a new race, as Wikipedia titles them now (after redirects), and how long it runs. */
 export interface RacePlan {
   lang: WikiLang
   start: string
   target: string
+  lengthS: number
 }
 
 async function loadOrFail(load: Loader, lang: WikiLang, title: string): Promise<Article> {
@@ -46,11 +58,12 @@ async function loadOrFail(load: Loader, lang: WikiLang, title: string): Promise<
 
 /** Runs before the duel is stored, so a duel never exists without its articles. */
 export async function planRace(load: Loader, options: unknown, random = Math.random): Promise<RacePlan> {
-  const lang = (options as { lang?: unknown } | null)?.lang
+  const { lang, minutes } = (options ?? {}) as { lang?: unknown; minutes?: unknown }
   if (!isWikiLang(lang)) throw new RaceError('bad-lang')
+  if (!isWikiLength(minutes)) throw new RaceError('bad-length')
   const [start, target] = pickPair(lang, random)
   const [a, b] = await Promise.all([loadOrFail(load, lang, start), loadOrFail(load, lang, target)])
-  return { lang, start: a.title, target: b.title }
+  return { lang, start: a.title, target: b.title, lengthS: minutes * 60 }
 }
 
 export async function createRace(db: Db, duel: { id: string; from: string; to: string; deadline: number }, plan: RacePlan): Promise<void> {
@@ -91,7 +104,10 @@ export async function markReady(ctx: RaceContext, duelId: string, player: string
   if (ctx.now >= race.deadline) throw new RaceError('over')
   await setReady(ctx.db, duelId, player, ctx.now)
   const runners = await runnersOf(ctx.db, duelId)
-  if (runners.length === 2 && runners.every((r) => r.ready)) await setStart(ctx.db, duelId, ctx.now + COUNTDOWN_S)
+  if (runners.length === 2 && runners.every((r) => r.ready)) {
+    const startAt = ctx.now + COUNTDOWN_S
+    await setStart(ctx.db, duelId, startAt, deadlineAtStart(race, startAt))
+  }
 }
 
 /** The article the player is on; only once the race started, so nobody reads ahead. */
