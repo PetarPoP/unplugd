@@ -196,6 +196,22 @@ pub fn report_day_ix(oracle: &Pubkey, pool: &Pubkey, challenge: &Pubkey, user: &
     )
 }
 
+pub fn report_days_ix(oracle: &Pubkey, pool: &Pubkey, challenge: &Pubkey, user: &Pubkey, mint: &Pubkey, minutes: Vec<u16>) -> Instruction {
+    ix(
+        unplugd::instruction::ReportDays { minutes },
+        unplugd::accounts::ReportDay {
+            oracle: *oracle,
+            pool: *pool,
+            challenge: *challenge,
+            participant: participant_pda(challenge, user),
+            mint: *mint,
+            stake_vault: stake_vault_pda(challenge),
+            pool_vault: pool_vault_pda(pool),
+            token_program: spl_token::ID,
+        },
+    )
+}
+
 pub fn settle_ix(caller: &Pubkey, challenge: &Pubkey) -> Instruction {
     ix(unplugd::instruction::Settle {}, unplugd::accounts::Settle { caller: *caller, challenge: *challenge })
 }

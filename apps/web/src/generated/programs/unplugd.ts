@@ -58,6 +58,7 @@ import {
   getJoinPoolInstruction,
   getProposePayoutInstruction,
   getReportDayInstructionAsync,
+  getReportDaysInstructionAsync,
   getSettleInstruction,
   parseApprovePayoutInstruction,
   parseClaimRefundInstruction,
@@ -68,6 +69,7 @@ import {
   parseJoinPoolInstruction,
   parseProposePayoutInstruction,
   parseReportDayInstruction,
+  parseReportDaysInstruction,
   parseSettleInstruction,
   type ApprovePayoutInput,
   type ClaimRefundAsyncInput,
@@ -85,9 +87,11 @@ import {
   type ParsedJoinPoolInstruction,
   type ParsedProposePayoutInstruction,
   type ParsedReportDayInstruction,
+  type ParsedReportDaysInstruction,
   type ParsedSettleInstruction,
   type ProposePayoutInput,
   type ReportDayAsyncInput,
+  type ReportDaysAsyncInput,
   type SettleInput,
 } from "../instructions";
 import {
@@ -195,6 +199,7 @@ export enum UnplugdInstruction {
   JoinPool,
   ProposePayout,
   ReportDay,
+  ReportDays,
   Settle,
 }
 
@@ -305,6 +310,17 @@ export function identifyUnplugdInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([123, 98, 199, 139, 236, 221, 209, 149]),
+      ),
+      0,
+    )
+  ) {
+    return UnplugdInstruction.ReportDays;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([175, 42, 185, 87, 144, 131, 102, 212]),
       ),
       0,
@@ -348,6 +364,9 @@ export type ParsedUnplugdInstruction<
   | ({
       instructionType: UnplugdInstruction.ReportDay;
     } & ParsedReportDayInstruction<TProgram>)
+  | ({
+      instructionType: UnplugdInstruction.ReportDays;
+    } & ParsedReportDaysInstruction<TProgram>)
   | ({
       instructionType: UnplugdInstruction.Settle;
     } & ParsedSettleInstruction<TProgram>);
@@ -418,6 +437,13 @@ export function parseUnplugdInstruction<TProgram extends string>(
       return {
         instructionType: UnplugdInstruction.ReportDay,
         ...parseReportDayInstruction(instruction),
+      };
+    }
+    case UnplugdInstruction.ReportDays: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: UnplugdInstruction.ReportDays,
+        ...parseReportDaysInstruction(instruction),
       };
     }
     case UnplugdInstruction.Settle: {
@@ -498,6 +524,11 @@ export type UnplugdPluginInstructions = {
     input: ReportDayAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getReportDayInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  reportDays: (
+    input: ReportDaysAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getReportDaysInstructionAsync> &
     SelfPlanAndSendFunctions;
   settle: (
     input: SettleInput,
@@ -601,6 +632,14 @@ export function unplugdProgram(
             addSelfPlanAndSendFunctions(
               client,
               getReportDayInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          reportDays: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getReportDaysInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

@@ -7,6 +7,7 @@ pub mod join_challenge;
 pub mod join_pool;
 pub mod propose_payout;
 pub mod report_day;
+pub mod report_days;
 pub mod settle;
 
 pub use approve_payout::*;
@@ -18,4 +19,5 @@ pub use join_challenge::*;
 pub use join_pool::*;
 pub use propose_payout::*;
 pub use report_day::*;
+pub use report_days::*;
 pub use settle::*;

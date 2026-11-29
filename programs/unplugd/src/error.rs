@@ -58,4 +58,8 @@ pub enum UnplugdError {
     InvalidDayLength,
     #[msg("A short day needs a daily limit shorter than the day")]
     LimitLongerThanDay,
+    #[msg("More days than the challenge has")]
+    TooManyDays,
+    #[msg("There is no new day to report")]
+    NothingToReport,
 }

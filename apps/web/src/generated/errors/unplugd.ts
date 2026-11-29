@@ -71,6 +71,10 @@ export const UNPLUGD_ERROR__ALREADY_REFUNDED = 0x1789; // 6025
 export const UNPLUGD_ERROR__INVALID_DAY_LENGTH = 0x178a; // 6026
 /** LimitLongerThanDay: A short day needs a daily limit shorter than the day */
 export const UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY = 0x178b; // 6027
+/** TooManyDays: More days than the challenge has */
+export const UNPLUGD_ERROR__TOO_MANY_DAYS = 0x178c; // 6028
+/** NothingToReport: There is no new day to report */
+export const UNPLUGD_ERROR__NOTHING_TO_REPORT = 0x178d; // 6029
 
 export type UnplugdError =
   | typeof UNPLUGD_ERROR__ALREADY_APPROVED
@@ -92,6 +96,7 @@ export type UnplugdError =
   | typeof UNPLUGD_ERROR__JOIN_CLOSED
   | typeof UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY
   | typeof UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS
+  | typeof UNPLUGD_ERROR__NOTHING_TO_REPORT
   | typeof UNPLUGD_ERROR__NOT_ORACLE
   | typeof UNPLUGD_ERROR__NOT_POOL_MEMBER
   | typeof UNPLUGD_ERROR__OVERFLOW
@@ -99,6 +104,7 @@ export type UnplugdError =
   | typeof UNPLUGD_ERROR__POOL_FULL
   | typeof UNPLUGD_ERROR__STAKE_TOO_SMALL
   | typeof UNPLUGD_ERROR__START_IN_PAST
+  | typeof UNPLUGD_ERROR__TOO_MANY_DAYS
   | typeof UNPLUGD_ERROR__WRONG_MINT
   | typeof UNPLUGD_ERROR__WRONG_RECIPIENT;
 
@@ -124,6 +130,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [UNPLUGD_ERROR__JOIN_CLOSED]: `Joining is closed after the first day`,
     [UNPLUGD_ERROR__LIMIT_LONGER_THAN_DAY]: `A short day needs a daily limit shorter than the day`,
     [UNPLUGD_ERROR__NOT_ENOUGH_APPROVALS]: `A payout needs approval from more than half of the members`,
+    [UNPLUGD_ERROR__NOTHING_TO_REPORT]: `There is no new day to report`,
     [UNPLUGD_ERROR__NOT_ORACLE]: `Only the challenge's oracle can report days`,
     [UNPLUGD_ERROR__NOT_POOL_MEMBER]: `Only pool members can do this`,
     [UNPLUGD_ERROR__OVERFLOW]: `Arithmetic overflow`,
@@ -131,6 +138,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [UNPLUGD_ERROR__POOL_FULL]: `The pool is full`,
     [UNPLUGD_ERROR__STAKE_TOO_SMALL]: `The stake must be at least one base unit per day`,
     [UNPLUGD_ERROR__START_IN_PAST]: `The challenge cannot start in the past`,
+    [UNPLUGD_ERROR__TOO_MANY_DAYS]: `More days than the challenge has`,
     [UNPLUGD_ERROR__WRONG_MINT]: `This token is not the pool's token`,
     [UNPLUGD_ERROR__WRONG_RECIPIENT]: `This is not the payout's recipient`,
   };

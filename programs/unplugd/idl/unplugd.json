@@ -856,6 +856,151 @@
       ]
     },
     {
+      "name": "report_days",
+      "docs": [
+        "Oracle only: every day of one player in one transaction, after the last",
+        "day ends. Entry `d` is day `d`'s minutes; `u16::MAX` means not reported."
+      ],
+      "discriminator": [
+        123,
+        98,
+        199,
+        139,
+        236,
+        221,
+        209,
+        149
+      ],
+      "accounts": [
+        {
+          "name": "oracle",
+          "signer": true,
+          "relations": [
+            "challenge"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "challenge"
+          ]
+        },
+        {
+          "name": "challenge",
+          "writable": true,
+          "relations": [
+            "participant"
+          ]
+        },
+        {
+          "name": "participant",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  116,
+                  105,
+                  99,
+                  105,
+                  112,
+                  97,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenge"
+              },
+              {
+                "kind": "account",
+                "path": "participant.user",
+                "account": "Participant"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "challenge"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "minutes",
+          "type": {
+            "vec": "u16"
+          }
+        }
+      ]
+    },
+    {
       "name": "settle",
       "docs": [
         "Anyone, after the last day and the grace period."
@@ -1095,6 +1240,16 @@
       "code": 6027,
       "name": "LimitLongerThanDay",
       "msg": "A short day needs a daily limit shorter than the day"
+    },
+    {
+      "code": 6028,
+      "name": "TooManyDays",
+      "msg": "More days than the challenge has"
+    },
+    {
+      "code": 6029,
+      "name": "NothingToReport",
+      "msg": "There is no new day to report"
     }
   ],
   "types": [

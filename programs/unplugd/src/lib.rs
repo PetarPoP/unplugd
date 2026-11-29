@@ -38,6 +38,12 @@ pub mod unplugd {
         instructions::report_day::handle_report_day(ctx, day, minutes)
     }
 
+    /// Oracle only: every day of one player in one transaction, after the last
+    /// day ends. Entry `d` is day `d`'s minutes; `u16::MAX` means not reported.
+    pub fn report_days(ctx: Context<ReportDay>, minutes: Vec<u16>) -> Result<()> {
+        instructions::report_days::handle_report_days(ctx, minutes)
+    }
+
     /// Anyone, after the last day and the grace period.
     pub fn settle(ctx: Context<Settle>) -> Result<()> {
         instructions::settle::handle_settle(ctx)

@@ -112,7 +112,7 @@ Crew members duel once a day for a sticker, by screen time (T44).
 | T42 | ~~Switch challenges, invite anytime, play again with the same crew~~ (done) | `feat/crew-flow` | P0 | T40 | punff |
 | T43 | ~~Live crew minutes, nicknames, no pool target~~ (done) | `feat/live-crew` | P0 | T42 | punff |
 | T44 | ~~Daily 1v1 for a sticker (once per pair per day, accept / decline, fewer minutes wins)~~ (done) | `feat/daily-duels` | P0 | T43 | punff |
-| T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41) | `program/settle-once` | P1 | T44 | |
+| T45 | Money moves once: losses, 1v1s and crew games are counted in the database daily and paid out in one transaction per player at the end (replaces T41). Part 1 done: the program's `report_days` (all days of a player in one transaction, one transfer). Part 2: the oracle stores staked day reports in D1 and sends `report_days` after the last day (`feat/settle-once-oracle`). Duel money comes after | `program/settle-once` | P1 | T44 | punff |
 | T46 | ~~Finished-challenge results and where the pool money came from~~ (done) | `feat/pool-ledger` | P0 | T43 | punff |
 | T47 | Wiki race: a second 1v1 game next to screen time (add it to `DuelGame` in `src/lib/games/types.ts` and the duel screen's game cards) | `feat/wiki-race` | P0 | T44 | Pop |
 | T48 | Optional daily crew game: whoever joins for the day, only the one with the most minutes loses | `feat/crew-game` | P2 | T44 | |
