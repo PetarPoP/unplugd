@@ -9,6 +9,8 @@ import {
   dayIndex,
   history,
   longestStreak,
+  newestPayoutIds,
+  payWithVote,
   pickCurrent,
   readChallenge,
   refundOf,
@@ -189,6 +191,20 @@ describe('payouts', () => {
     }
     expect(toPayout(OTHER, payout, 4, ME, ME)).toMatchObject({ approvals: 1, needed: 3, approvedByMe: true, executed: false, recipient: ME })
     expect(toPayout(OTHER, payout, 4, null, OTHER).approvedByMe).toBe(false)
+  })
+
+  it('reads only the newest 50 payouts', () => {
+    expect(newestPayoutIds(3n)).toEqual([0n, 1n, 2n])
+    const ids = newestPayoutIds(120n)
+    expect([ids.length, ids[0], ids.at(-1)]).toEqual([50, 70n, 119n])
+  })
+
+  it('pays with the vote only when it cannot fail', () => {
+    const ok = { approvalsAfterVote: 2, members: 3, inPool: 10n, amount: 5n, recipientExists: true }
+    expect(payWithVote(ok)).toBe(true)
+    expect(payWithVote({ ...ok, approvalsAfterVote: 1 })).toBe(false)
+    expect(payWithVote({ ...ok, inPool: 4n })).toBe(false)
+    expect(payWithVote({ ...ok, recipientExists: false })).toBe(false)
   })
 
   it('derives the payout PDA from the pool and the payout id', async () => {

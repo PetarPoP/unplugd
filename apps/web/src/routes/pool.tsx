@@ -50,6 +50,9 @@ function PoolScreen({ pool }: { pool: PoolData }) {
         <div className="h-3 overflow-hidden rounded-full bg-on-accent/12">
           <div className="grow-x h-3 rounded-full bg-white/85 motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(progress, 100)}%` }} />
         </div>
+        {pool.paidOut > 0n && (
+          <span className="text-[13px] font-semibold">{t.pool.paidOutLine(usdc(pool.paidOut), usdc(pool.collected - pool.paidOut))}</span>
+        )}
       </section>
 
       <section aria-label={t.pool.playersAria} className="rounded-3xl bg-card px-3.5 pt-3.5 pb-1.5">

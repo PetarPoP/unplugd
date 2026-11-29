@@ -22,7 +22,7 @@ import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from '../data/types'
 import { client } from './client'
 import { PROGRAM_ADDRESS, USDC_MINT } from './config'
-import { approvalsNeeded, dayStart, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool, toWeek } from './map'
+import { dayStart, newestPayoutIds, payWithVote, pickCurrent, readChallenge, toChallenge, toInvite, toPayout, toPlayer, toPool, toWeek } from './map'
 import {
   findChallengePda,
   findParticipantsOfChallenge,
@@ -288,10 +288,10 @@ export async function joinChallenge(code: string): Promise<void> {
   await send(instructions)
 }
 
-/** Every payout proposal of a pool, newest first. */
+/** The newest payout proposals of a pool, newest first. */
 export async function loadPayouts(poolAddress: string, me: Address | null): Promise<Payout[]> {
   const pool = await fetchPool(client.rpc, address(poolAddress))
-  const ids = Array.from({ length: Number(pool.data.payoutCount) }, (_, i) => BigInt(i))
+  const ids = newestPayoutIds(pool.data.payoutCount)
   const addresses = await Promise.all(ids.map((id) => findPayoutPda(pool.address, id)))
   const payouts = (await fetchAllMaybePayout(client.rpc, addresses)).flatMap((p) => (p.exists ? [p] : []))
   // The payout names a token account; show the wallet that owns it.
@@ -332,9 +332,16 @@ export async function approvePayout(poolAddress: string, payoutAddress: string):
   const instructions: Instruction[] = [
     getApprovePayoutInstruction({ member: signer, pool: pool.address, payout: payout.address }, programConfig),
   ]
-  if (approvalsNeeded(pool.data.members.length) <= payout.data.approvals.length + 1) {
-    instructions.push(await executeInstruction(signer, pool.address, payout.address, payout.data.recipient))
-  }
+  const recipient = await fetchMaybeToken(client.rpc, payout.data.recipient)
+  const payNow = payWithVote({
+    approvalsAfterVote: payout.data.approvals.length + 1,
+    members: pool.data.members.length,
+    inPool: pool.data.collected - pool.data.paidOut,
+    amount: payout.data.amount,
+    recipientExists: recipient.exists,
+  })
+  // If paying could fail, send the vote alone: a failed payment would undo the vote too.
+  if (payNow) instructions.push(await executeInstruction(signer, pool.address, payout.address, payout.data.recipient))
   await send(instructions)
 }
 

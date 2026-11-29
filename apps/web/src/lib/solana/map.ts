@@ -242,3 +242,22 @@ export function pickCurrent<T extends Candidate>(candidates: T[], nowSec: number
   if (over[0]) return over[0]
   return [...candidates].sort((a, b) => Number(b.challenge.data.start - a.challenge.data.start))[0]
 }
+
+/** How many payouts the Pool screen reads: one RPC call takes at most 100 accounts. */
+export const PAYOUTS_SHOWN = 50
+
+/** Ids of the newest payouts: payouts are never closed, so a pool can have more than one call can read. */
+export function newestPayoutIds(payoutCount: bigint): bigint[] {
+  const count = Number(payoutCount)
+  const first = Math.max(0, count - PAYOUTS_SHOWN)
+  return Array.from({ length: count - first }, (_, i) => BigInt(first + i))
+}
+
+/**
+ * Whether a vote should also pay out, in the same transaction: only when it
+ * makes the majority and the payment cannot fail for lack of money or a
+ * missing receiving account (a failed payment would undo the vote).
+ */
+export function payWithVote(p: { approvalsAfterVote: number; members: number; inPool: bigint; amount: bigint; recipientExists: boolean }): boolean {
+  return p.approvalsAfterVote >= approvalsNeeded(p.members) && p.inPool >= p.amount && p.recipientExists
+}

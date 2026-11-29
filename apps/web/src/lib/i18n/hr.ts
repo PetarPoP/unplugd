@@ -151,6 +151,7 @@ const hr: Messages = {
     playersAria: 'Igrači u poolu',
     daysOver: (n) => `${n} ${n === 1 ? 'dan' : 'dana'} preko`,
     targetOf: (amount) => `od ${amount} USDC`,
+    paidOutLine: (paid, left) => `${paid} USDC isplaćeno · ${left} USDC preostalo`,
     available: (amount) => `${amount} USDC je sad u poolu`,
     payouts: 'Isplate',
     payoutsBody: 'Pool trošite zajedno: isplata ide kad za nju glasa više od pola ekipe.',

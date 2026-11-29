@@ -152,6 +152,7 @@ const en = {
     playersAria: 'Players in the pool',
     daysOver: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} over`,
     targetOf: (amount: string) => `of ${amount} USDC`,
+    paidOutLine: (paid: string, left: string) => `${paid} USDC paid out · ${left} USDC left`,
     available: (amount: string) => `${amount} USDC in the pool now`,
     payouts: 'Payouts',
     payoutsBody: 'Spend the pool together: a payout goes out when more than half of the crew votes for it.',
