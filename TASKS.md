@@ -48,7 +48,9 @@ whole challenge fits in a demo, read by the web app, the oracle, the
 demo script and the Android app, which also reports right after each
 day ends (T33), New challenge sends the real transaction with a pool
 target and a real / 10-minute demo day choice, and checks the form
-against the program's rules before the wallet opens (T12), Home shows
+against the program's rules before the wallet opens (T12), the web
+app live on Cloudflare Workers at https://unplugd.pop-sites.workers.dev
+(T21, web part), Home shows
 the countdown to day 1, the minutes left while it runs, and after the
 last day the refund with a Claim button (`settle` + `claim_refund`);
 the desktop header shows the streak and balance again (T13), Pool shows
@@ -198,6 +200,7 @@ and dark.
 ### T21 · Deploy
 - Program on devnet: already deployed early for T10 (the T07 version, ID in `Anchor.toml`, `declare_id!` and `.env.example`; keys in `sec`, steps in `programs/unplugd/README.md`). T21 redeploys the final version.
 - Web on Vercel or Cloudflare (HTTPS is required for a PWA).
+- Web done (`chore/deploy`): Cloudflare Worker `unplugd` (Cloudflare Vite plugin, `apps/web/wrangler.jsonc`, `pnpm cf-deploy`), live at https://unplugd.pop-sites.workers.dev. Checked over HTTPS: all pages, the manifest and service worker (installable; Chromium reports no installability error besides incognito), offline start, `/j/<code>`, `/.well-known/assetlinks.json`, and `POST /api/sot/report` answering. Still open, so T21 stays open: (1) the Worker secret `ORACLE_SECRET_KEY` (`sec get unplugd-oracle`, only punff has it) via `wrangler secret put`; until then reports get 503 and wait on the phone; (2) a demo RPC URL (Helius) in `VITE_SOLANA_RPC_URL` and a redeploy; (3) the final program redeploy (after T34 / T38); (4) the release signing key, its fingerprint in `assetlinks.json`, the APK built with `-Punplugd.siteUrl=https://unplugd.pop-sites.workers.dev` and linked from the site.
 - The domain serves `/.well-known/assetlinks.json` for the Android TWA (T24), and the signed APK is linked from the site. Make one release signing key (in `sec`), sign the APK with it, add its SHA-256 fingerprint to `apps/web/public/.well-known/assetlinks.json`, and build with `-Punplugd.siteUrl=https://<domain>`; only then does the app open full screen without a URL bar. Also pass `-Punplugd.rpcUrl=<demo RPC>`: the app reads every tracked challenge account each hour, and the public devnet RPC rate-limits.
 
 ### T22 · Demo

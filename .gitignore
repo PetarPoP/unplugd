@@ -15,3 +15,7 @@ test-ledger/
 id.json
 .DS_Store
 __pycache__/
+
+# Cloudflare (T21): Wrangler state and local secrets
+.wrangler/
+.dev.vars*
