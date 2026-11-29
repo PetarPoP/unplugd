@@ -114,7 +114,20 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
     inviteCode: address,
     // The oracle can report until one day after the last day; then anyone can settle.
     reportable: challenge.state === ChallengeState.Active && current <= challenge.days,
+    startsAt: dayStart(challenge, 0),
+    endsAt: dayStart(challenge, challenge.days),
+    settleAfter: dayStart(challenge, challenge.days + 1),
+    refund: refundOf(challenge, me),
   }
+}
+
+/** The same sum `claim_refund` pays: unreported days count as over the limit. */
+export function refundOf(challenge: ChallengeAccount, me: Participant): bigint {
+  const remaining = me.staked - me.lost
+  let unreported = 0
+  for (let d = 0; d < challenge.days; d++) if (!bit(me.reportedDays, d)) unreported++
+  const penalty = BigInt(unreported) * (challenge.stake / BigInt(challenge.days))
+  return penalty >= remaining ? 0n : remaining - penalty
 }
 
 export function toPool(pool: PoolAccount): Pool {

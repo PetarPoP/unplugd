@@ -1,16 +1,18 @@
 // Reads and writes of the unplugd program for the data hooks (T10).
 import { TOKEN_PROGRAM_ADDRESS, fetchMaybeToken, findAssociatedTokenPda } from '@solana-program/token'
-import { address, type Address, type Instruction, type TransactionSigner } from '@solana/kit'
+import { address, fetchEncodedAccounts, type Address, type Instruction, type TransactionSigner } from '@solana/kit'
 import {
   ChallengeState,
-  fetchAllMaybeChallenge,
+  decodeChallenge,
   fetchMaybeChallenge,
   fetchPool,
   findPoolPda,
   getCreateChallengeInstructionAsync,
   getCreatePoolInstructionAsync,
   getJoinChallengeInstructionAsync,
+  getClaimRefundInstructionAsync,
   getJoinPoolInstruction,
+  getSettleInstruction,
 } from '../../generated'
 import { NotConnectedError, NotEnoughUsdcError } from '../data/errors'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from '../data/types'
@@ -41,16 +43,29 @@ export interface Game {
 }
 
 /**
+ * The challenges at these addresses. One in an older account layout (made
+ * before a program upgrade, e.g. T33's `day_seconds`) cannot be decoded and
+ * counts as missing, so it does not break the wallet's newer challenges.
+ */
+async function fetchReadableChallenges(addresses: Address[]) {
+  const accounts = await fetchEncodedAccounts(client.rpc, addresses)
+  return accounts.map((account) => {
+    try {
+      return decodeChallenge(account)
+    } catch {
+      return null
+    }
+  })
+}
+
+/**
  * The wallet's current challenge: the active one it joined (latest start
  * first), else the latest one it has not claimed its refund from yet.
  */
 export async function loadGame(user: Address): Promise<Game | null> {
   const mine = (await findParticipantsOfUser(user)).filter((p) => !p.data.refunded)
   if (mine.length === 0) return null
-  const challenges = await fetchAllMaybeChallenge(
-    client.rpc,
-    mine.map((p) => p.data.challenge),
-  )
+  const challenges = await fetchReadableChallenges(mine.map((p) => p.data.challenge))
   const candidates = mine
     .map((participant, i) => ({ participant, challenge: challenges[i] }))
     .flatMap(({ participant, challenge }) => (challenge?.exists ? [{ participant, challenge }] : []))
@@ -220,6 +235,35 @@ export async function createChallenge(input: NewChallenge): Promise<CreatedChall
   const { instructions, challenge } = await createChallengeInstructions(signer, input, oracle, userToken)
   await send(instructions)
   return { inviteCode: challenge }
+}
+
+/**
+ * Pays back what is left of the wallet's stake once the challenge is over:
+ * `settle` first if nobody has yet, then `claim_refund`.
+ */
+export async function claimRefund(code: string): Promise<void> {
+  const signer = walletSigner()
+  const challengeAddress = parseInviteCode(code)
+  const challenge = challengeAddress ? await fetchMaybeChallenge(client.rpc, challengeAddress) : null
+  if (!challenge?.exists) throw new Error('This challenge does not exist.')
+  const instructions: Instruction[] = []
+  if (challenge.data.state === ChallengeState.Active) {
+    instructions.push(getSettleInstruction({ caller: signer, challenge: challenge.address }, programConfig))
+  }
+  instructions.push(
+    await getClaimRefundInstructionAsync(
+      {
+        user: signer,
+        pool: challenge.data.pool,
+        challenge: challenge.address,
+        mint: USDC_MINT,
+        userToken: await usdcAccount(signer.address),
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      },
+      programConfig,
+    ),
+  )
+  await send(instructions)
 }
 
 /** Joins the pool if needed and pays the stake (`join_pool`, `join_challenge`). */

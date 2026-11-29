@@ -3,13 +3,13 @@ import { BottomNav } from '../components/BottomNav'
 import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
-import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
+import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen, StreakPill } from '../components/ui'
+import { TodayPanel } from '../components/TodayPanel'
 import { useEffect, type CSSProperties } from 'react'
 import { tellAppAboutChallenge } from '../lib/androidApp'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
-import { useCountUp } from '../lib/motion'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/home')({
   component: Home,
 })
 
-const percentLeft = (minutes: number, c: Challenge) => Math.round((minutes / c.dailyLimitMin) * 100)
+
 const daysLeft = (c: Challenge) => c.days - c.day
 
 function Home() {
@@ -59,9 +59,7 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
       </header>
 
       <section aria-label={t.home.leftToday} className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
-        <span className="font-mono text-xs font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-        <BigMinutes challenge={challenge} className="text-[136px] tracking-[-3px]" unitClass="text-4xl" />
-        {challenge.leftTodayMin !== null && <LimitBar percentLeft={percentLeft(challenge.leftTodayMin, challenge)} />}
+        <TodayPanel challenge={challenge} size="mobile" />
         <HistoryDots challenge={challenge} />
       </section>
 
@@ -82,15 +80,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-muted">
             {t.home.dayOf(challenge.day, challenge.days)} · {challenge.mode}
           </span>
-          <span className="font-mono text-[13px] font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-          <BigMinutes challenge={challenge} className="text-[clamp(120px,14vw,200px)] tracking-[-4px]" unitClass="text-[0.26em]" />
-          {challenge.leftTodayMin !== null && (
-            <LimitBar
-              percentLeft={percentLeft(challenge.leftTodayMin, challenge)}
-              className="w-[min(380px,100%)] gap-1.5"
-              segment="h-3.5"
-            />
-          )}
+          <TodayPanel challenge={challenge} size="desktop" />
           <Link
             to="/challenge/new"
             className="mt-2 flex min-h-[58px] items-center justify-center rounded-full bg-lime px-[30px] font-display text-[22px] font-extrabold text-on-accent"
@@ -104,18 +94,6 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
         </div>
       </main>
     </div>
-  )
-}
-
-function BigMinutes({ challenge, className, unitClass }: { challenge: Challenge; className: string; unitClass: string }) {
-  const { t } = useI18n()
-  // Null until the phone reports today's minutes (T24).
-  const minutes = useCountUp(challenge.leftTodayMin ?? 0)
-  return (
-    <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${className}`}>
-      {challenge.leftTodayMin === null ? '—' : minutes}
-      <span className={`font-bold tracking-normal text-muted ${unitClass}`}> {t.common.min}</span>
-    </span>
   )
 }
 

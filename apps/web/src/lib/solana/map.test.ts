@@ -8,6 +8,7 @@ import {
   dayIndex,
   history,
   longestStreak,
+  refundOf,
   streak,
   toChallenge,
   toPlayer,
@@ -109,6 +110,20 @@ describe('toChallenge', () => {
     expect(toChallenge(OTHER, challenge(3), participant([], []), during(4)).reportable).toBe(false)
     const settled = { ...challenge(3), state: ChallengeState.Settled }
     expect(toChallenge(OTHER, settled, participant([], []), during(1)).reportable).toBe(false)
+  })
+
+  it('knows when it starts, ends and can be settled', () => {
+    const c = toChallenge(OTHER, challenge(3), participant([], []), START - 1)
+    expect([c.startsAt, c.endsAt, c.settleAfter]).toEqual([START, START + 3 * SECONDS_PER_DAY, START + 4 * SECONDS_PER_DAY])
+  })
+
+  it('refunds like claim_refund: unreported days count as lost', () => {
+    // 7 days at 10 USDC: day 1 lost (already taken), days 0 and 2–6 reported → 60 back.
+    const all = [0, 1, 2, 3, 4, 5, 6]
+    expect(refundOf(challenge(), participant(all, [1]))).toBe(60_000_000n)
+    // Days 5 and 6 never reported → 2 more × 10 USDC go to the pool.
+    expect(refundOf(challenge(), participant([0, 1, 2, 3, 4], [1]))).toBe(40_000_000n)
+    expect(refundOf(challenge(), participant([], []))).toBe(0n)
   })
 
   it("counts days in the challenge's own day length", () => {
