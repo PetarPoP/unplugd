@@ -114,3 +114,14 @@ fun reportOutcome(status: Int?, retryAfter: String?, body: String? = null): Repo
 }
 
 private fun retrySeconds(header: String?): Long = header?.trim()?.toLongOrNull()?.coerceAtLeast(1) ?: DEFAULT_RETRY_SECONDS
+
+/** A free challenge's schedule from the site's `GET /api/challenge/<id>` (T38). */
+fun parseFreeSchedule(json: String): ChallengeSchedule {
+  val body = org.json.JSONObject(json)
+  return ChallengeSchedule(
+    start = body.getLong("start"),
+    days = body.getInt("days"),
+    settled = body.optBoolean("settled", false),
+    daySeconds = body.getLong("daySeconds"),
+  )
+}

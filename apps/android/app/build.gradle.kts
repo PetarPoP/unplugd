@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
   alias(libs.plugins.android.application)
 }
@@ -20,7 +22,7 @@ android {
     buildConfigField("String", "RPC_URL", "\"$rpcUrl\"")
     buildConfigField("String", "PROGRAM_ID", "\"$programId\"")
     manifestPlaceholders["siteUrl"] = siteUrl
-    manifestPlaceholders["siteHost"] = java.net.URI(siteUrl).host
+    manifestPlaceholders["siteHost"] = URI(siteUrl).host
     // The site this app may open full screen; the site's assetlinks.json must list this app back (T21).
     resValue(
       "string",
@@ -55,4 +57,6 @@ dependencies {
   implementation(libs.bouncycastle)
 
   testImplementation(libs.junit)
+  // The real org.json for JVM tests; Android's own is a stub there.
+  testImplementation("org.json:json:20240303")
 }

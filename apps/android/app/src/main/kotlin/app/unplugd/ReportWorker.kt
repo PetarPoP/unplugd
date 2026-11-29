@@ -27,7 +27,8 @@ class ReportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
   override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
     val store = Store(applicationContext)
     val usage = UsageSource(applicationContext)
-    val (wallet, linkSignature) = store.link ?: return@withContext Result.success()
+    // Without a wallet link the phone reports for itself (free play, T38): its own key as the wallet, no link.
+    val (wallet, linkSignature) = store.link ?: (store.deviceKey.address to "")
     if (!usage.hasAccess()) return@withContext Result.success()
     if (System.currentTimeMillis() < store.retryAt) {
       // Keep the chain going: the oracle asked for a retry at retryAt, not an hour later.

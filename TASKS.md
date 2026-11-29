@@ -101,6 +101,8 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T37 | Sticker games: šareno-jednako, pole-cijele, bliža | `feat/sticker-games` | P1 | T34, T36 | |
 | T38 | Free play: a challenge with a stake of 0 (web part done, program change pending) | `feat/free-play` | P1 | T12 | Pop |
 | T39 | Site links open the Android app (App Links; written, phone check pending) | `feat/app-links` | P1 | T24, T21 | Pop |
+| T40 | ~~Database for everything but money; free play without a wallet~~ (done) | `feat/db-backend` | P0 | T38 | punff |
+| T41 | Staked challenges: settle on-chain once at the end (no per-day `report_day`) | `program/settle-once` | P1 | T40 | |
 
 Every UI task: all new text through i18n in every language, checked in
 light and dark (AGENTS.md §5).
@@ -280,3 +282,15 @@ It was for screenshot check-ins, which are dropped with iOS.
 ### T26 · Check wallet connection on real devices (dropped)
 Not a task of its own: the wallet is checked on the phone as part of
 the demo (T22), including Mobile Wallet Adapter inside the TWA (T24).
+
+### T40 · Database for everything but money (done)
+Decided with the team: the blockchain only holds money (stakes, the pool, payouts). Players, challenges, crews and screen time live in a database, so free play needs no wallet, no SOL and no wallet popups.
+- Cloudflare D1 (`unplugd`, binding `DB` in `apps/web/wrangler.jsonc`), schema in `apps/web/migrations/`: players (id = the phone's device address, nickname, linked wallet), challenges, members, day_reports. `pnpm db:migrate` (local), `pnpm cf-deploy` applies migrations on deploy.
+- Login: the Android app opens every page with `session=<device>.<issued>.<signature>` signed by its device key (`sessionMessage` in `src/lib/oracle/messages.ts` and `Messages.kt`), valid 30 days (`src/server/db/session.ts`). Outside the app the page makes its own key (`src/lib/session.ts`), so screens work on desktop too; screen time only comes from the phone.
+- Server functions in `src/server/db/api.ts`; the page maps the rows to the screens' types in `src/lib/db/map.ts`. The data hooks use a free challenge first, then the wallet's on-chain one. A stake of 0 creates a free challenge; invites and joining work without a wallet.
+- Day reports: a phone without a wallet link reports for itself (its key as the wallet); `POST /api/sot/report` stores free challenges' days in D1 (same 200 / 400 / 503 answers), staked ones still go on-chain. The app reads a free challenge's schedule from `GET /api/challenge/<id>` (ids are base58 like addresses, so the app's checks accept them). The app opens Home directly; the link page only comes back after a failed link.
+- Also fixed: `build.gradle.kts` used `java.net.URI` inline, which Gradle's Kotlin DSL resolves to the `java` extension, so the Android build on main was broken; now imported.
+- Checked: end to end on the local dev server with two browsers and no wallet (create, invite, join, a phone report stored, Home streak and Stats average). 89 web tests, 32 Android JVM tests.
+
+### T41 · Settle staked challenges once at the end
+- Replace the per-day `report_day` with one oracle-signed transaction per player after the last day (lost days from the database): lost stake to the pool, the rest back. Fewer transactions, and the program no longer needs every day.
