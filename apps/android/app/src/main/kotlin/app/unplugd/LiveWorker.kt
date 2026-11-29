@@ -41,6 +41,8 @@ class LiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
     val delay = nextLiveDelay(schedules.values.toList(), System.currentTimeMillis())
     Log.i(TAG, "live run done, next in ${delay?.let { "${it / 1000} s" } ?: "never"}")
+    // Replaced by an app open while the HTTP call blocked: the new run queues the next one, not this one.
+    if (isStopped) return@withContext Result.success()
     delay?.let { next(applicationContext, it) }
     Result.success()
   }
@@ -70,7 +72,8 @@ class LiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
       connection.outputStream.use { it.write(liveBody(store.deviceKey, address, day, minutes, now / 1000).toByteArray()) }
       val status = connection.responseCode
       Log.i(TAG, "live $address day $day: $minutes min, $status")
-      if (status == 200) store.liveSent = store.liveSent + (address to LiveSent(day, minutes, now))
+      // A 400/401 (left the crew, a wrong clock) will not get better by asking every 3 minutes.
+      if (status == 200 || status == 400 || status == 401) store.liveSent = store.liveSent + (address to LiveSent(day, minutes, now))
     } catch (e: IOException) {
       Log.w(TAG, "live failed", e)
     } finally {

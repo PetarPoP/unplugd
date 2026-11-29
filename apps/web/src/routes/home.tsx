@@ -310,8 +310,10 @@ function HistoryDots({ challenge }: { challenge: Challenge }) {
 }
 
 function minutesColor(p: Player, now: number) {
-  if (p.leftTodayMin === null || isStale(p, now)) return 'text-muted'
+  if (p.leftTodayMin === null) return 'text-muted'
+  // Minutes only grow, so over the limit stays true even when the number is old.
   if (p.leftTodayMin < 0) return 'text-danger'
+  if (isStale(p, now)) return 'text-muted'
   if (p.leftTodayMin < 30) return 'text-amber'
   return 'text-green'
 }
