@@ -39,6 +39,14 @@ export interface Challenge {
   inviteCode: string
   /** Not settled and before the oracle's last report: the phone still reports this challenge. */
   reportable: boolean
+  /** Unix seconds when day 1 starts. */
+  startsAt: number
+  /** Unix seconds when the last day ends. */
+  endsAt: number
+  /** Unix seconds from when the challenge can be settled and refunds claimed (one day after the end). */
+  settleAfter: number
+  /** What claiming pays out now: the stake minus losses, minus stake / days for every day never reported. */
+  refund: bigint
 }
 
 export interface Pool {

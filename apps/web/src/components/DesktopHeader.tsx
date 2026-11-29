@@ -1,9 +1,45 @@
-import { Link } from '@tanstack/react-router'
+import { ClientOnly, Link } from '@tanstack/react-router'
+import { Component, type ReactNode, Suspense } from 'react'
+import { useMyChallenge } from '../lib/data'
 import { useI18n } from '../lib/i18n'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { mainTabs } from './BottomNav'
 import { LanguageSwitch, ThemeSwitch } from './PrefSwitches'
 import { PowerIcon, SettingsIcon } from './icons'
-import { IconLink } from './ui'
+import { BalancePill, IconLink, StreakPill } from './ui'
+
+/** Streak and balance of the wallet's challenge; nothing without one, or below lg where the header is hidden. */
+function ChallengePills() {
+  // The header stays mounted on phones (only hidden), so skip loading the challenge there.
+  if (!useMediaQuery('(min-width: 64rem)')) return null
+  return <Pills />
+}
+
+function Pills() {
+  const challenge = useMyChallenge()
+  if (!challenge) return null
+  return (
+    <>
+      <StreakPill days={challenge.streak} className="h-10" />
+      <BalancePill amount={challenge.myBalance} className="h-10" />
+    </>
+  )
+}
+
+/**
+ * The header is on every screen, including those that work without a wallet
+ * (Modes, Settings). If the challenge cannot be read, it leaves the pills
+ * out instead of turning the whole screen into an error.
+ */
+class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 /** Top bar on wide screens (lg and up). Replaces the bottom navigation there. */
 export function DesktopHeader() {
@@ -39,9 +75,13 @@ export function DesktopHeader() {
           <LanguageSwitch compact />
           <ThemeSwitch compact />
         </div>
-        {/* T13: streak and balance pills come back here with real data. The data
-            hooks throw until then, and the header is shared by screens that must
-            keep working (Modes, Settings). */}
+        <ClientOnly>
+          <Quiet>
+            <Suspense fallback={null}>
+              <ChallengePills />
+            </Suspense>
+          </Quiet>
+        </ClientOnly>
         <IconLink to="/settings" label={t.nav.settings}>
           <SettingsIcon size={20} />
         </IconLink>

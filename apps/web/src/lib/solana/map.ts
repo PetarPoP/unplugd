@@ -2,7 +2,8 @@
 // Pure functions of the decoded accounts and the current time, so they are
 // easy to test. Nothing here is made up: what the chain does not know (today's
 // minutes, names) is null or derived from the wallet address.
-import { ChallengeState, type Challenge as ChallengeAccount, type Participant, type Pool as PoolAccount } from '../../generated'
+import type { MaybeAccount, MaybeEncodedAccount } from '@solana/kit'
+import { ChallengeState, decodeChallenge, type Challenge as ChallengeAccount, type Participant, type Pool as PoolAccount } from '../../generated'
 import type { Challenge, DayResult, Invite, Player, Pool, Tone, WeekStats } from '../data/types'
 import { shortAddress } from './wallet'
 
@@ -114,7 +115,20 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
     inviteCode: address,
     // The oracle can report until one day after the last day; then anyone can settle.
     reportable: challenge.state === ChallengeState.Active && current <= challenge.days,
+    startsAt: dayStart(challenge, 0),
+    endsAt: dayStart(challenge, challenge.days),
+    settleAfter: dayStart(challenge, challenge.days + 1),
+    refund: refundOf(challenge, me),
   }
+}
+
+/** The same sum `claim_refund` pays: unreported days count as over the limit. */
+export function refundOf(challenge: ChallengeAccount, me: Participant): bigint {
+  const remaining = me.staked - me.lost
+  let unreported = 0
+  for (let d = 0; d < challenge.days; d++) if (!bit(me.reportedDays, d)) unreported++
+  const penalty = BigInt(unreported) * (challenge.stake / BigInt(challenge.days))
+  return penalty >= remaining ? 0n : remaining - penalty
 }
 
 export function toPool(pool: PoolAccount): Pool {
@@ -164,4 +178,29 @@ export function toInvite(pool: PoolAccount, challenge: ChallengeAccount, members
     days: challenge.days,
     members: members.map((p) => toPlayer(p, me)),
   }
+}
+
+/** A Challenge account, or null when its data is in an older layout (made before a program upgrade, e.g. T33's `day_seconds`). */
+export function readChallenge<T extends string>(account: MaybeEncodedAccount<T>): MaybeAccount<ChallengeAccount, T> | null {
+  try {
+    return decodeChallenge(account)
+  } catch {
+    return null
+  }
+}
+
+interface Candidate {
+  challenge: { data: Pick<ChallengeAccount, 'start' | 'days' | 'daySeconds'> }
+}
+
+/**
+ * Which of the wallet's unrefunded challenges Home shows: one that is over
+ * comes first (earliest end first), so its refund cannot get lost behind a
+ * newer challenge; else the one that started (or starts) last.
+ */
+export function pickCurrent<T extends Candidate>(candidates: T[], nowSec: number): T | undefined {
+  const end = (c: T) => dayStart(c.challenge.data, c.challenge.data.days)
+  const over = candidates.filter((c) => end(c) <= nowSec).sort((a, b) => end(a) - end(b))
+  if (over[0]) return over[0]
+  return [...candidates].sort((a, b) => Number(b.challenge.data.start - a.challenge.data.start))[0]
 }

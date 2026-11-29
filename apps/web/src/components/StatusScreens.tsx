@@ -26,7 +26,7 @@ function StatusLayout({
         <PowerIcon size={30} />
       </span>
       <h1 className="m-0 font-display text-[34px] font-extrabold">{title}</h1>
-      {body && <p className="m-0 max-w-[300px] text-[15px] text-ink-soft">{body}</p>}
+      {body && <p className="m-0 max-w-[300px] text-[15px] [overflow-wrap:anywhere] text-ink-soft">{body}</p>}
       {action}
       {withNav && <BottomNav />}
     </Screen>

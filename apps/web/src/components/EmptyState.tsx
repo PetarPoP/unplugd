@@ -5,10 +5,15 @@ import { PowerIcon } from './icons'
 import { Screen } from './ui'
 
 /** Shown when the connected wallet has no challenge or no pool yet. */
-export function EmptyState({ kind }: { kind: 'challenge' | 'pool' }) {
+export function EmptyState({ kind, note }: { kind: 'challenge' | 'pool'; /** A short good news line above, e.g. a refund that just arrived. */ note?: string }) {
   const { t } = useI18n()
   return (
     <Screen desktop="narrow" className="items-center justify-center gap-4 px-6 pb-[104px] text-center lg:pt-24">
+      {note && (
+        <p role="status" className="m-0 rounded-full bg-lime-soft px-4 py-2 text-sm font-semibold text-green">
+          {note}
+        </p>
+      )}
       <span className="status-icon flex size-16 items-center justify-center rounded-full bg-lime text-on-accent">
         <PowerIcon size={30} />
       </span>

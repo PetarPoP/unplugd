@@ -3,13 +3,14 @@ import { BottomNav } from '../components/BottomNav'
 import { DesktopHeader } from '../components/DesktopHeader'
 import { EmptyState } from '../components/EmptyState'
 import { GiftIcon, SettingsIcon } from '../components/icons'
-import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, LimitBar, MonoLabel, Screen, StreakPill } from '../components/ui'
-import { useEffect, type CSSProperties } from 'react'
+import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen, StreakPill } from '../components/ui'
+import { TodayPanel } from '../components/TodayPanel'
+import { useEffect, useMemo, type CSSProperties } from 'react'
+import { takeClaim } from '../lib/claimed'
 import { tellAppAboutChallenge } from '../lib/androidApp'
 import { formatMinutes } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { type Challenge, type Player, useCrew, useMyChallenge, usePool } from '../lib/data'
-import { useCountUp } from '../lib/motion'
 
 export const Route = createFileRoute('/home')({
   // Reads Solana data, which only exists in the browser (AGENTS.md §6.2).
@@ -17,18 +18,22 @@ export const Route = createFileRoute('/home')({
   component: Home,
 })
 
-const percentLeft = (minutes: number, c: Challenge) => Math.round((minutes / c.dailyLimitMin) * 100)
-const daysLeft = (c: Challenge) => c.days - c.day
+/** Before day 1 there is no current day, so nothing is used up yet. */
+const hasStarted = (c: Challenge) => Date.now() / 1000 >= c.startsAt
+const daysLeft = (c: Challenge) => (hasStarted(c) ? c.days - c.day : c.days)
 
 function Home() {
+  const { t, usdc } = useI18n()
   const challenge = useMyChallenge()
+  // A refund just claimed in this tab: Home lost the challenge, so say where the money went.
+  const claimed = useMemo(() => (challenge ? null : takeClaim()), [challenge])
   // The creator never passes /j/<code>; tell the Android app here, while the challenge
   // can still be reported (the app drops finished ones, so sending those would bounce).
   const code = challenge?.reportable ? challenge.inviteCode : undefined
   useEffect(() => {
     if (code) tellAppAboutChallenge(code)
   }, [code])
-  if (!challenge) return <EmptyState kind="challenge" />
+  if (!challenge) return <EmptyState kind="challenge" note={claimed === null ? undefined : t.home.claimed(usdc(claimed))} />
   return (
     <>
       <div className="lg:hidden">
@@ -47,7 +52,7 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
     <Screen className="gap-[18px] px-5 pt-[18px] pb-[104px]">
       <header className="flex items-center justify-between gap-2">
         <span className="font-mono text-[13px] font-bold tracking-[1px] text-muted">
-          {t.home.dayOf(challenge.day, challenge.days)}
+          {hasStarted(challenge) && t.home.dayOf(challenge.day, challenge.days)}
         </span>
         <div className="flex gap-2">
           <StreakPill days={challenge.streak} />
@@ -58,10 +63,8 @@ function HomeMobile({ challenge }: { challenge: Challenge }) {
         </div>
       </header>
 
-      <section aria-label={t.home.leftToday} className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
-        <span className="font-mono text-xs font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-        <BigMinutes challenge={challenge} className="text-[136px] tracking-[-3px]" unitClass="text-4xl" />
-        {challenge.leftTodayMin !== null && <LimitBar percentLeft={percentLeft(challenge.leftTodayMin, challenge)} />}
+      <section className="flex flex-col items-center gap-3 pt-1 pb-0.5 text-center">
+        <TodayPanel challenge={challenge} size="mobile" />
         <HistoryDots challenge={challenge} />
       </section>
 
@@ -78,19 +81,11 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
     <div className="flex min-h-dvh flex-col bg-canvas">
       <DesktopHeader />
       <main className="stagger mx-auto flex w-full max-w-[1120px] flex-1 flex-wrap items-center gap-10 px-[clamp(16px,4vw,48px)] pt-8 pb-14">
-        <section aria-label={t.home.leftToday} className="flex min-w-0 flex-[1_1_420px] flex-col items-center gap-[18px] text-center">
+        <section className="flex min-w-0 flex-[1_1_420px] flex-col items-center gap-[18px] text-center">
           <span className="font-mono text-[13px] font-bold tracking-[2px] text-muted">
-            {t.home.dayOf(challenge.day, challenge.days)} · {challenge.mode}
+            {hasStarted(challenge) ? `${t.home.dayOf(challenge.day, challenge.days)} · ${challenge.mode}` : challenge.mode}
           </span>
-          <span className="font-mono text-[13px] font-bold tracking-[2px] text-green">{t.home.leftToday}</span>
-          <BigMinutes challenge={challenge} className="text-[clamp(120px,14vw,200px)] tracking-[-4px]" unitClass="text-[0.26em]" />
-          {challenge.leftTodayMin !== null && (
-            <LimitBar
-              percentLeft={percentLeft(challenge.leftTodayMin, challenge)}
-              className="w-[min(380px,100%)] gap-1.5"
-              segment="h-3.5"
-            />
-          )}
+          <TodayPanel challenge={challenge} size="desktop" />
           <Link
             to="/challenge/new"
             className="mt-2 flex min-h-[58px] items-center justify-center rounded-full bg-lime px-[30px] font-display text-[22px] font-extrabold text-on-accent"
@@ -104,18 +99,6 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
         </div>
       </main>
     </div>
-  )
-}
-
-function BigMinutes({ challenge, className, unitClass }: { challenge: Challenge; className: string; unitClass: string }) {
-  const { t } = useI18n()
-  // Null until the phone reports today's minutes (T24).
-  const minutes = useCountUp(challenge.leftTodayMin ?? 0)
-  return (
-    <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${className}`}>
-      {challenge.leftTodayMin === null ? '—' : minutes}
-      <span className={`font-bold tracking-normal text-muted ${unitClass}`}> {t.common.min}</span>
-    </span>
   )
 }
 

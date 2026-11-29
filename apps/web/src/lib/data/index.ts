@@ -12,13 +12,15 @@
 // chain does not know is null: today's minutes (from the phone, T24) and the
 // minutes per day (from the oracle, T29). Players are named by their address.
 import { client } from '../solana/client'
-import { createChallenge, joinChallenge, loadGame, loadInvite, type Game } from '../solana/game'
+import { claimRefund, createChallenge, joinChallenge, loadGame, loadInvite, type Game } from '../solana/game'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
 import type { Challenge, CreatedChallenge, Invite, NewChallenge, Player, Pool, WeekStats } from './types'
 
 export type * from './types'
 export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
+/** Makes every data hook load again (after a transaction, or when a challenge changes phase). */
+export { invalidateResources as reloadData } from '../solana/resource'
 export { shortAddress, useBalances, useSignText, useWallet } from '../solana/wallet'
 export type { Balances, BalancesResult, WalletInfo, WalletOption } from '../solana/wallet'
 
@@ -75,6 +77,11 @@ export function useCreateChallenge(): (input: NewChallenge) => Promise<CreatedCh
 export function useInvite(code: string): Invite | null {
   const address = useWalletAddress()
   return useResource(`invite:${code}:${address ?? ''}`, () => loadInvite(code, address))
+}
+
+/** After the challenge: settles it if needed and pays back what is left of the stake (`settle` + `claim_refund`). */
+export function useClaimRefund(): (inviteCode: string) => Promise<void> {
+  return claimRefund
 }
 
 /** Joins the challenge of an invite code and pays the stake (`join_pool` if needed + `join_challenge`). */
