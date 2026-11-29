@@ -15,4 +15,5 @@ export * from "./joinChallenge";
 export * from "./joinPool";
 export * from "./proposePayout";
 export * from "./reportDay";
+export * from "./reportDays";
 export * from "./settle";
