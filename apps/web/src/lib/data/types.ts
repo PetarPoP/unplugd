@@ -47,6 +47,8 @@ export interface Challenge {
   settleAfter: number
   /** What claiming pays out now: the stake minus losses, minus stake / days for every day never reported. */
   refund: bigint
+  /** The key that signs the day reports (`report_day`). */
+  oracle: string
 }
 
 export interface Pool {
@@ -77,12 +79,23 @@ export interface Payout {
   executed: boolean
 }
 
-export interface WeekStats {
-  /** Minutes per day this week, Monday to Sunday; null until the oracle's reports can be read (T29). */
-  minutes: (number | null)[]
+/** One day of the challenge on Stats. */
+export interface DayStat {
+  /** 1-based. */
+  day: number
+  result: DayResult
+  /** Screen time the oracle reported for the day; null before its report. */
+  minutes: number | null
+}
+
+/** The connected wallet's challenge so far, from the chain and the oracle's `DayReported` events. */
+export interface ChallengeStats {
+  days: DayStat[]
+  /** Average of the reported days; null before the first report. */
   avgPerDayMin: number | null
   daysWithinLimit: number
-  daysTotal: number
+  /** Days that have a result (under or over the limit). */
+  daysWithResult: number
   longestStreak: number
 }
 

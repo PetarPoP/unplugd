@@ -1,10 +1,12 @@
 import { address, type Address, getAddressEncoder, getProgramDerivedAddress, getU64Encoder, getUtf8Encoder } from '@solana/kit'
 import { describe, expect, it } from 'vitest'
-import { ChallengeState, Mode, type Challenge, type Participant, type Payout } from '../../generated'
+import { ChallengeState, DAY_REPORTED_EVENT_DISCRIMINATOR, getDayReportedEventEncoder, Mode, type Challenge, type Participant, type Payout } from '../../generated'
 import { PROGRAM_ADDRESS } from './config'
 import { findChallengePda, findPayoutPda } from './program'
 import {
   approvalsNeeded,
+  chartWindow,
+  dayReportsFromTransaction,
   dayStart,
   dayIndex,
   history,
@@ -18,9 +20,8 @@ import {
   toChallenge,
   toPayout,
   toPlayer,
-  toWeek,
+  toStats,
   toneFor,
-  weekStart,
 } from './map'
 
 const ME: Address = address('9Hzk9rpjBKRMDpcSVq4i5NGpd73jMAmyfYU63gFMNJLL')
@@ -228,16 +229,55 @@ describe('toPlayer', () => {
   })
 })
 
-describe('toWeek', () => {
-  it('counts only days with a result that started this week', () => {
-    const now = during(6)
-    const week = toWeek(challenge(), participant([0, 1, 2, 3, 4, 5], [2]), now)
-    const firstThisWeek = Math.ceil((weekStart(now) - START) / SECONDS_PER_DAY)
-    const counted = [0, 1, 2, 3, 4, 5].filter((d) => d >= firstThisWeek)
-    expect(week.daysTotal).toBe(counted.length)
-    expect(week.daysWithinLimit).toBe(counted.filter((d) => d !== 2).length)
-    expect(week.longestStreak).toBe(3)
-    expect(week.minutes).toEqual(Array(7).fill(null))
+describe('day reports', () => {
+  const event = (challengeAddr: Address, user: Address, day: number, minutes: number) =>
+    'Program data: ' +
+    btoa(
+      String.fromCharCode(
+        ...getDayReportedEventEncoder().encode({ challenge: challengeAddr, user, day, minutes, overLimit: minutes > 180, loss: 0n }),
+      ),
+    )
+
+  const ORACLE = address('B73t98zU5ZCe6pU5S22yBfbpFSpwtqk1N1GgKFjEWdPu')
+  const FAKE = '11111111111111111111111111111111'
+  const source = { challenge: OTHER, user: ME, oracle: ORACLE, program: PROGRAM_ADDRESS }
+  const report = (...lines: string[]) => [`Program ${PROGRAM_ADDRESS} invoke [1]`, 'Program log: Instruction: ReportDay', ...lines, `Program ${PROGRAM_ADDRESS} success`]
+  // The event's 8-byte prefix alone: a forged line that would fail to decode.
+  const truncated = 'Program data: ' + btoa(String.fromCharCode(...DAY_REPORTED_EVENT_DISCRIMINATOR))
+
+  it('reads the DayReported events of this player in this challenge', () => {
+    const logs = report(
+      event(OTHER, ME, 2, 150),
+      event(OTHER, OTHER, 2, 999), // someone else
+      event(ME, ME, 3, 999), // another challenge
+      'Program data: not base64 ***',
+      truncated,
+    )
+    expect([...dayReportsFromTransaction({ logs, signers: [ORACLE] }, source)]).toEqual([[2, 150]])
+  })
+
+  it('ignores events another program logs, or a transaction the oracle did not sign', () => {
+    const forged = [`Program ${FAKE} invoke [1]`, event(OTHER, ME, 4, 1), `Program ${FAKE} success`]
+    expect(dayReportsFromTransaction({ logs: forged, signers: [ORACLE] }, source).size).toBe(0)
+    expect(dayReportsFromTransaction({ logs: report(event(OTHER, ME, 4, 1)), signers: [ME] }, source).size).toBe(0)
+  })
+
+  it('shows up to 14 days, ending today once past day 14', () => {
+    expect(chartWindow(7, 3, 14)).toEqual({ from: 0, to: 7, moved: false })
+    expect(chartWindow(30, 3, 14)).toEqual({ from: 0, to: 14, moved: false })
+    expect(chartWindow(30, 20, 14)).toEqual({ from: 6, to: 20, moved: true })
+    expect(chartWindow(30, 30, 14)).toEqual({ from: 16, to: 30, moved: true })
+  })
+
+  it('puts minutes and results per day and averages the reported days', () => {
+    const stats = toStats(['won', 'lost', 'won', 'won', 'today', 'future'], new Map([[0, 100], [1, 200], [2, 120]]))
+    expect(stats.days.slice(0, 2)).toEqual([
+      { day: 1, result: 'won', minutes: 100 },
+      { day: 2, result: 'lost', minutes: 200 },
+    ])
+    expect(stats.days[3]?.minutes).toBeNull()
+    expect(stats).toMatchObject({ avgPerDayMin: 140, daysWithinLimit: 3, daysWithResult: 4, longestStreak: 2 })
+    expect(toStats(['future'], new Map()).avgPerDayMin).toBeNull()
   })
 })
 

@@ -2,16 +2,18 @@
 // Pure functions of the decoded accounts and the current time, so they are
 // easy to test. Nothing here is made up: what the chain does not know (today's
 // minutes, names) is null or derived from the wallet address.
-import type { MaybeAccount, MaybeEncodedAccount } from '@solana/kit'
+import { containsBytes, type MaybeAccount, type MaybeEncodedAccount } from '@solana/kit'
 import {
   ChallengeState,
+  DAY_REPORTED_EVENT_DISCRIMINATOR,
   decodeChallenge,
+  parseDayReportedEvent,
   type Challenge as ChallengeAccount,
   type Participant,
   type Payout as PayoutAccount,
   type Pool as PoolAccount,
 } from '../../generated'
-import type { Challenge, DayResult, Invite, Payout, Player, Pool, Tone, WeekStats } from '../data/types'
+import type { Challenge, ChallengeStats, DayResult, DayStat, Invite, Payout, Player, Pool, Tone } from '../data/types'
 import { shortAddress } from './wallet'
 
 /** Unix time when day `day` (0-based) starts; day `days` is the oracle's extra day after the last one. */
@@ -126,6 +128,7 @@ export function toChallenge(address: string, challenge: ChallengeAccount, me: Pa
     endsAt: dayStart(challenge, challenge.days),
     settleAfter: dayStart(challenge, challenge.days + 1),
     refund: refundOf(challenge, me),
+    oracle: challenge.oracle,
   }
 }
 
@@ -174,35 +177,73 @@ export function toPayout(
   }
 }
 
-/** Monday 00:00 local time of the week that contains `nowSec`. */
-export function weekStart(nowSec: number): number {
-  const date = new Date(nowSec * 1000)
-  const sinceMonday = (date.getDay() + 6) % 7
-  date.setHours(0, 0, 0, 0)
-  date.setDate(date.getDate() - sinceMonday)
-  return Math.floor(date.getTime() / 1000)
+const PROGRAM_DATA = 'Program data: '
+
+/** A transaction as Stats reads it: its log lines and the addresses that signed it. */
+export interface ReportTransaction {
+  logs: readonly string[]
+  signers: readonly string[]
+}
+
+/** Who may have written a report: the challenge, the player, the challenge's oracle and the unplugd program. */
+export interface ReportSource {
+  challenge: string
+  user: string
+  oracle: string
+  program: string
+}
+
+const INVOKE = /^Program (\w+) invoke \[\d+\]$/
+const DONE = /^Program (\w+) (success|failed)/
+
+function decodeEvent(line: string) {
+  try {
+    const bytes = Uint8Array.from(atob(line.slice(PROGRAM_DATA.length)), (c) => c.charCodeAt(0))
+    return containsBytes(bytes, DAY_REPORTED_EVENT_DISCRIMINATOR, 0) ? parseDayReportedEvent(bytes) : null
+  } catch {
+    return null
+  }
 }
 
 /**
- * This week from the chain: which challenge days ended this week and how
- * many stayed under the limit. Minutes per day are null until the oracle's
- * reports can be read back (T29 / T16).
+ * The days the oracle reported for the player, from one transaction: every
+ * `report_day` emits `DayReported` (T30) as a `Program data:` line. Anyone can
+ * send a transaction that lists the player's account and logs anything, so
+ * only events logged while the unplugd program runs, in a transaction the
+ * challenge's oracle signed, count. Returns day (0-based) -> minutes.
  */
-export function toWeek(challenge: ChallengeAccount, me: Participant, nowSec: number): WeekStats {
-  const days = history(challenge, me, nowSec)
-  const from = weekStart(nowSec)
-  let daysTotal = 0
-  let daysWithinLimit = 0
-  days.forEach((result, d) => {
-    if (dayStart(challenge, d) < from || (result !== 'won' && result !== 'lost')) return
-    daysTotal++
-    if (result === 'won') daysWithinLimit++
-  })
+export function dayReportsFromTransaction(tx: ReportTransaction, source: ReportSource): Map<number, number> {
+  const days = new Map<number, number>()
+  if (!tx.signers.includes(source.oracle)) return days
+  for (const line of dataLinesOf(tx.logs, source.program)) {
+    const event = decodeEvent(line)
+    if (event?.challenge === source.challenge && event.user === source.user) days.set(event.day, event.minutes)
+  }
+  return days
+}
+
+/** The `Program data:` lines logged while `program` itself runs (not a program it calls, nor another one). */
+function dataLinesOf(logs: readonly string[], program: string): string[] {
+  const running: string[] = []
+  const lines: string[] = []
+  for (const line of logs) {
+    const invoke = INVOKE.exec(line)
+    if (invoke?.[1]) running.push(invoke[1])
+    else if (DONE.test(line)) running.pop()
+    else if (line.startsWith(PROGRAM_DATA) && running.at(-1) === program) lines.push(line)
+  }
+  return lines
+}
+
+/** Per challenge day: the result and the reported minutes, plus the totals Stats shows. */
+export function toStats(days: DayResult[], minutes: ReadonlyMap<number, number>): ChallengeStats {
+  const stats: DayStat[] = days.map((result, d) => ({ day: d + 1, result, minutes: minutes.get(d) ?? null }))
+  const reported = stats.flatMap((s) => (s.minutes === null ? [] : [s.minutes]))
   return {
-    minutes: Array<number | null>(7).fill(null),
-    avgPerDayMin: null,
-    daysWithinLimit,
-    daysTotal,
+    days: stats,
+    avgPerDayMin: reported.length ? Math.round(reported.reduce((a, b) => a + b, 0) / reported.length) : null,
+    daysWithinLimit: days.filter((d) => d === 'won').length,
+    daysWithResult: days.filter((d) => d === 'won' || d === 'lost').length,
     longestStreak: longestStreak(days),
   }
 }
@@ -260,4 +301,15 @@ export function newestPayoutIds(payoutCount: bigint): bigint[] {
  */
 export function payWithVote(p: { approvalsAfterVote: number; members: number; inPool: bigint; amount: bigint; recipientExists: boolean }): boolean {
   return p.approvalsAfterVote >= approvalsNeeded(p.members) && p.inPool >= p.amount && p.recipientExists
+}
+
+/**
+ * Which days the Stats chart shows: up to `size`, ending at the current day
+ * (1-based), or the first `size` days early in the challenge. `moved` is true
+ * once the window no longer starts at day 1.
+ */
+export function chartWindow(total: number, day: number, size: number): { from: number; to: number; moved: boolean } {
+  const to = Math.min(total, Math.max(day, size))
+  const from = Math.max(0, to - size)
+  return { from, to, moved: from > 0 }
 }

@@ -8,9 +8,10 @@
 //   is confirmed and rejects with a readable Error (NotConnectedError when no
 //   wallet is connected).
 //
-// The data comes from the unplugd program (src/lib/solana/game.ts). What the
-// chain does not know is null: today's minutes (from the phone, T24) and the
-// minutes per day (from the oracle, T29). Players are named by their address.
+// The data comes from the unplugd program (src/lib/solana/game.ts); the
+// minutes per day come from the oracle's DayReported events (useStats). What
+// the chain does not know is null: today's minutes, which only the phone has
+// (T32). Players are named by their address.
 import { client } from '../solana/client'
 import {
   approvePayout,
@@ -19,14 +20,16 @@ import {
   executePayout,
   joinChallenge,
   loadGame,
+  loadDayReports,
   loadInvite,
   loadPayouts,
   proposePayout,
   type Game,
 } from '../solana/game'
+import { toStats } from '../solana/map'
 import { useResource, useWaitForWallet } from '../solana/resource'
 import { useWallet } from '../solana/wallet'
-import type { Challenge, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool, WeekStats } from './types'
+import type { Challenge, ChallengeStats, CreatedChallenge, Invite, NewChallenge, Payout, Player, Pool } from './types'
 
 export type * from './types'
 export { isNotConnected, NotConnectedError, NotEnoughUsdcError } from './errors'
@@ -62,17 +65,13 @@ export function useCrew(): Player[] {
   return useGame()?.crew ?? []
 }
 
-const noWeek: WeekStats = {
-  minutes: Array<number | null>(7).fill(null),
-  avgPerDayMin: null,
-  daysWithinLimit: 0,
-  daysTotal: 0,
-  longestStreak: 0,
-}
-
-/** Screen time of the connected wallet this week. */
-export function useWeek(): WeekStats {
-  return useGame()?.week ?? noWeek
+/** The wallet's challenge day by day, with the minutes the oracle reported (`DayReported` events). */
+export function useStats(challenge: Challenge): ChallengeStats {
+  const address = useWalletAddress()
+  const minutes = useResource(`days:${challenge.inviteCode}:${address ?? ''}`, () =>
+    address ? loadDayReports(challenge, address) : Promise.resolve(new Map<number, number>()),
+  )
+  return toStats(challenge.history, minutes)
 }
 
 /**
