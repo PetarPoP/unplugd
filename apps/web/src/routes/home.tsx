@@ -7,13 +7,14 @@ import { Avatar, BalancePill, CountUsdc, DuelButton, IconLink, MonoLabel, Screen
 import { TodayPanel } from '../components/TodayPanel'
 import { NicknameSheet } from '../components/Nickname'
 import { ChallengeSwitcher, InviteButton } from '../components/Crew'
-import { Suspense, useEffect, useMemo, type CSSProperties } from 'react'
+import { Suspense, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { takeClaim } from '../lib/claimed'
 import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
 import { tellAppAboutChallenges } from '../lib/androidApp'
 import { refreshResources } from '../lib/solana/resource'
 import { formatMinutes } from '../lib/format'
+import { isFreePlay } from '../lib/challengeForm'
 import { useI18n } from '../lib/i18n'
 import type { Messages } from '../lib/i18n/en'
 import { type Challenge, type Player, useCrew, useMyChallenge, useMyChallenges, useMyName, usePool } from '../lib/data'
@@ -92,14 +93,18 @@ function markAsked(player: string) {
  * Home is client-only (`ssr: false`), so localStorage can be read while rendering.
  */
 function AskNickname() {
-  const me = useMyName()
+  // The last answer the server gave: a failed reload (null) must not close an open prompt.
+  const loaded = useMyName()
+  const last = useRef(loaded)
+  if (loaded) last.current = loaded
+  const me = last.current
   // Read once per player, not per render: marking it below must not close the open prompt.
   const id = me?.id
   const asked = useMemo(() => id === undefined || readAsked(id), [id])
-  const ask = !asked && me !== null && me.name === null
+  const ask = !asked && me?.name === null
   useEffect(() => {
-    if (ask && me) markAsked(me.id)
-  }, [ask, me])
+    if (ask && id) markAsked(id)
+  }, [ask, id])
   if (!ask) return null
   return <NicknameSheet current={null} startOpen />
 }
@@ -155,7 +160,7 @@ function MobileHeader({ challenge, name, free }: { challenge: Challenge; name: s
 function HomeMobile({ challenge }: { challenge: Challenge }) {
   const pool = usePool()
   // The rules need a stake of at least one unit per day, so 0 means free play (T40).
-  const free = challenge.stake === 0n
+  const free = isFreePlay(challenge.stake)
   const name = pool?.goalLabel ?? challenge.mode
   const finished = Date.now() / 1000 >= challenge.endsAt
   return (
@@ -275,7 +280,7 @@ function HomeDesktop({ challenge }: { challenge: Challenge }) {
           </Link>
         </section>
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
-          {Date.now() / 1000 >= challenge.endsAt ? <Results challenge={challenge} free={challenge.stake === 0n} /> : <TeamToday challenge={challenge} />}
+          {Date.now() / 1000 >= challenge.endsAt ? <Results challenge={challenge} free={isFreePlay(challenge.stake)} /> : <TeamToday challenge={challenge} />}
           <PoolCard showIcon={false} />
         </div>
       </main>
