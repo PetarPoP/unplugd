@@ -91,7 +91,7 @@ day with the minutes from the oracle's `DayReported` events (T16).
 | T29 | ~~Oracle: sign and send `report_day`~~ (done) | `feat/oracle-send` | P0 | T07, T09, T10 | punff |
 | T30 | ~~Program: `DayReported` event in `report_day`~~ (done) | `program/report-event` | P1 | T07 | punff |
 | T31 | ~~Link the phone from the web app (`/link-device`, deep links)~~ (done) | `feat/link-device` | P0 | T24 | punff |
-| T32 | Today's minutes from the phone on Home (`leftTodayMin`) | `feat/today-minutes` | P1 | T24, T13 | |
+| T32 | ~~Today's minutes from the phone on Home (`leftTodayMin`)~~ (done) | `feat/today-minutes` | P1 | T24, T13 | Pop |
 | T33 | ~~Program: day length per challenge (short demo days)~~ (done) | `program/day-length` | P0 | T07 | punff |
 | T34 | Program: sticker album, packs and sticker matches | `program/stickers` | P1 | T33 | |
 | T35 | Local end-to-end run: test validator, dev wallet, phone simulator | `chore/local-e2e` | P0 | T33 | |
@@ -223,6 +223,7 @@ and dark.
 ### T32 · Today's minutes on Home
 - Home's "left today" needs the phone's minutes so far today; only finished days reach the chain. The app already computes them (`UsageSource.minutes`).
 - One way: the app opens `/home?todayMin=<n>` and refreshes it when the page comes back to the front; or a TWA `postMessage` channel. Pick one and keep the number display-only (the oracle never trusts it).
+- Done with deep links, like T31: when Home opens or comes back to the front with minutes older than 2 min, the page sends `unplugd://today?from=<start of the current challenge day>` (at most once a minute, only inside the app, `src/lib/androidApp.ts`). The app counts the screen time since `from` (`UsageSource.minutes`, `from` not in the future and at most one day back) and reopens `/home?…&today=<from>:<minutes>:<at>` (`webAppPath`). Home shows the limit minus those minutes for the current day only (`useMyLeftToday`), and "+n min" in red when over. The web part is tested (vitest); the Kotlin part (`MainActivity`, `WebAppPathTest`) was written without an Android SDK, so it was not built, its JVM tests were not run, and it was not tried on a phone.
 
 ### T33 · Day length per challenge (done)
 - `Challenge.day_seconds` (120 to 86 400 in whole minutes, set in `create_challenge`) replaces the fixed 24 h everywhere: day ends, the join window (end of day 1), the oracle's grace period (one day). Real challenges use 86 400.

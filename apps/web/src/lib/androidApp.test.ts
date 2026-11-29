@@ -1,5 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { challengeUrl, isInAndroidApp, linkUrl, parseDevice, rememberAppLaunch, tellAppAboutChallenge } from './androidApp'
+import {
+  askAppForToday,
+  challengeUrl,
+  isFresh,
+  isInAndroidApp,
+  linkUrl,
+  minutesSince,
+  parseDevice,
+  parseToday,
+  rememberAppLaunch,
+  tellAppAboutChallenge,
+  TODAY_STALE_S,
+  todayFromApp,
+} from './androidApp'
 
 const device = '9Xraswx9bNSiSNKxz8uwQ4BYMoL5p8ykUZELDxZeqdmQ'
 
@@ -71,5 +84,41 @@ describe('tellAppAboutChallenge', () => {
     open('http://localhost/home?tracked=')
     tellAppAboutChallenge(device)
     expect(window.location.href).toBe(challengeUrl(device))
+  })
+})
+
+describe("today's minutes from the app (T32)", () => {
+  it('reads today=<from>:<minutes>:<at> and keeps it for the tab', () => {
+    open('http://localhost/home?tracked=A1&today=1800000000:47:1800003600')
+    expect(todayFromApp()).toEqual({ from: 1_800_000_000, minutes: 47, at: 1_800_003_600 })
+    open('http://localhost/pool')
+    expect(todayFromApp()?.minutes).toBe(47)
+  })
+
+  it('ignores a broken value', () => {
+    expect(parseToday('1:2')).toBeNull()
+    expect(parseToday('a:b:c')).toBeNull()
+    expect(parseToday('1:-2:3')).toBeNull()
+  })
+
+  it('uses the minutes only for the same day start, and asks again when old', () => {
+    const today = { from: 1000, minutes: 30, at: 2000 }
+    expect(minutesSince(today, 1000)).toBe(30)
+    expect(minutesSince(today, 4600)).toBeNull()
+    expect(isFresh(today, 1000, 2000 + TODAY_STALE_S)).toBe(true)
+    expect(isFresh(today, 1000, 2001 + TODAY_STALE_S)).toBe(false)
+  })
+
+  it('asks only inside the app, and at most once a minute', () => {
+    askAppForToday(1000, 5000)
+    expect(window.location.href).toBe('http://localhost/home')
+    open('http://localhost/home?tracked=')
+    askAppForToday(1000, 5000)
+    expect(window.location.href).toBe('unplugd://today?from=1000')
+    window.location.href = 'http://localhost/home'
+    askAppForToday(1000, 5030)
+    expect(window.location.href).toBe('http://localhost/home')
+    askAppForToday(1000, 5060)
+    expect(window.location.href).toBe('unplugd://today?from=1000')
   })
 })

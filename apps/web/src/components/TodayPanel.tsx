@@ -6,6 +6,7 @@ import { formatCountdown } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import { useCountUp } from '../lib/motion'
 import { phaseOf } from '../lib/phase'
+import { useMyLeftToday } from '../lib/todayMinutes'
 import { useNow } from '../lib/useNow'
 import { CountUsdc, LimitBar } from './ui'
 
@@ -35,7 +36,7 @@ export function TodayPanel({ challenge, size }: { challenge: Challenge; size: Si
     }
   }, [phase])
   if (phase === 'upcoming') return <Countdown seconds={challenge.startsAt - now} size={size} />
-  if (phase === 'running') return <MinutesLeft challenge={challenge} size={size} />
+  if (phase === 'running') return <MinutesLeft challenge={challenge} size={size} now={now} />
   return <Finished challenge={challenge} size={size} waitSeconds={phase === 'waiting' ? challenge.settleAfter - now : null} />
 }
 
@@ -54,20 +55,22 @@ function Countdown({ seconds, size }: { seconds: number; size: Size }) {
   )
 }
 
-function MinutesLeft({ challenge, size }: { challenge: Challenge; size: Size }) {
+function MinutesLeft({ challenge, size, now }: { challenge: Challenge; size: Size; now: number }) {
   const { t } = useI18n()
   const s = sizes[size]
-  // Null until the phone reports today's minutes (T32).
-  const minutes = useCountUp(challenge.leftTodayMin ?? 0)
-  const left = challenge.leftTodayMin
+  // From the Android app (T32); null in a plain browser or until the app answers.
+  const left = useMyLeftToday(challenge, now)
+  const over = left !== null && left < 0
+  // Over the limit, the big number is how far over.
+  const minutes = useCountUp(Math.abs(left ?? 0))
   return (
     <>
-      <Label>{t.home.leftToday}</Label>
-      <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${s.big}`}>
-        {left === null ? '—' : minutes}
+      <Label>{over ? t.home.overToday : t.home.leftToday}</Label>
+      <span className={`font-display leading-[0.85] font-extrabold tabular-nums ${over ? 'text-danger' : ''} ${s.big}`}>
+        {left === null ? '—' : over ? `+${minutes}` : minutes}
         <span className={`font-bold tracking-normal text-muted ${s.unit}`}> {t.common.min}</span>
       </span>
-      {left !== null && <LimitBar percentLeft={Math.round((left / challenge.dailyLimitMin) * 100)} {...(s.bar ?? {})} />}
+      {left !== null && <LimitBar percentLeft={Math.max(0, Math.round((left / challenge.dailyLimitMin) * 100))} {...(s.bar ?? {})} />}
     </>
   )
 }

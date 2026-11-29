@@ -49,6 +49,8 @@ export interface Challenge {
   refund: bigint
   /** The key that signs the day reports (`report_day`). */
   oracle: string
+  /** Length of one day in seconds (86 400, or shorter for demo challenges). */
+  daySeconds: number
 }
 
 export interface Pool {

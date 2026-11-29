@@ -47,6 +47,7 @@ Deep links, opened by the page (`unplugd://…`):
 | --- | --- |
 | `unplugd://link?wallet=…&signature=…` | the wallet signed `deviceLinkMessage(wallet, device)`; `signature` is base64, URL-encoded |
 | `unplugd://challenge?address=…` | the player is in a challenge |
+| `unplugd://today?from=<unix seconds>` | Home wants the screen time since the start of the challenge's current day (T32) |
 
 Any page can open these links, so the app checks them: it keeps a link only
 if the signature verifies (and asks before switching to another wallet), and
@@ -59,6 +60,14 @@ linked (with `rejected=1` after a link that did not check out), then at
 `/home`. Every page gets `tracked=<addresses>`, the challenges the app
 reports, so the page sends `unplugd://challenge` only for a missing one
 that can still be reported.
+
+Home shows today's minutes from the phone, because only finished days
+reach the chain. When Home opens, or comes back to the front, with
+minutes older than 2 minutes, the page sends `unplugd://today?from=…`
+(at most once a minute). The app counts the screen time from `from`
+(not in the future, at most one day back) until now and reopens
+`/home?…&today=<from>:<minutes>:<at>`. The number is only shown; the
+oracle never sees it.
 
 ## Reporting
 

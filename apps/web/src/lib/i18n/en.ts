@@ -46,6 +46,7 @@ const en = {
   home: {
     dayOf: (day: number, days: number) => `DAY ${day} / ${days}`,
     leftToday: 'LEFT TODAY',
+    overToday: 'OVER THE LIMIT TODAY',
     limitLeft: (pct: number) => `${pct} percent of the daily limit left`,
     history: (lost: number, won: number, day: number, left: number) =>
       `Challenge: ${lost} days lost, ${won} won, today is day ${day}, ${left} days to go`,

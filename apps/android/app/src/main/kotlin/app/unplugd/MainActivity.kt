@@ -22,6 +22,7 @@ import com.google.androidbrowserhelper.trusted.TwaLauncher
  * which any page can open, so neither is trusted as is:
  *   unplugd://link?wallet=…&signature=…   kept only if the signature checks out
  *   unplugd://challenge?address=…         its schedule is read from the chain
+ *   unplugd://today?from=<unix seconds>    reopens Home with the screen time since then (display only)
  */
 class MainActivity : Activity() {
   private lateinit var store: Store
@@ -31,6 +32,8 @@ class MainActivity : Activity() {
   private var pendingLink: Pair<String, String>? = null
   /** The last `unplugd://link` did not check out; the page says so and offers to sign again. */
   private var linkRejected = false
+  /** Screen time the page asked for with `unplugd://today`, passed on the next page load. */
+  private var today: TodayMinutes? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -64,7 +67,24 @@ class MainActivity : Activity() {
     when (uri.host) {
       "link" -> linkFrom(uri)?.let(::acceptLink) ?: run { linkRejected = true }
       "challenge" -> uri.getQueryParameter("address")?.takeIf { Base58.decodeAddress(it) != null }?.let(store::track)
+      "today" -> todayFrom(uri)?.let { minutes ->
+        today = minutes
+        // Open the page again so it gets the minutes; onResume opens it.
+        launcher?.destroy()
+        launcher = null
+      }
     }
+  }
+
+  /**
+   * Screen time since `from`, the start of the challenge's current day (the
+   * page knows it). Home only shows it; the oracle never sees this number.
+   */
+  private fun todayFrom(uri: Uri): TodayMinutes? {
+    val now = System.currentTimeMillis()
+    val from = uri.getQueryParameter("from")?.toLongOrNull()?.takeIf { isTodayStart(it * 1000, now) } ?: return null
+    val minutes = usage.minutes(from * 1000, now) ?: return null
+    return TodayMinutes(from, minutes, now / 1000)
   }
 
   /** The link if the wallet really signed this phone's device key; anything else is ignored. */
@@ -102,8 +122,10 @@ class MainActivity : Activity() {
       device = store.deviceKey.address.takeIf { store.link == null },
       tracked = store.challenges.map { it.address },
       rejected = linkRejected,
+      today = today,
     )
     linkRejected = false
+    today = null
     // Chrome verifies the site most reliably and opens it without a URL bar.
     val twa = TwaLauncher(this, CHROME.takeIf { isInstalled(it) })
     launcher = twa
@@ -161,18 +183,26 @@ class MainActivity : Activity() {
   }
 }
 
+/** Whole minutes of screen time from `from` until `at` (both Unix seconds). */
+data class TodayMinutes(val from: Long, val minutes: Int, val at: Long)
+
+/** A day start the page may ask about: not in the future, and at most one real day back. */
+fun isTodayStart(fromMillis: Long, nowMillis: Long): Boolean = fromMillis in (nowMillis - DAY_MILLIS)..nowMillis
+
 /**
  * The page the app opens: `/link-device?device=…` until the phone is linked
  * (with `rejected=1` after a link that did not check out), else `/home`.
  * Every page gets `tracked=<addresses>`, the challenges the app reports, so
  * the page sends a deep link for any it is missing (apps/web/src/lib/androidApp.ts).
+ * Home also gets `today=<from>:<minutes>:<at>` after the page asked for it.
  */
-fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean): String {
+fun webAppPath(device: String?, tracked: List<String>, rejected: Boolean, today: TodayMinutes? = null): String {
   val query = buildList {
     if (device != null) add("device=$device")
     if (device != null && rejected) add("rejected=1")
     // Base58 addresses need no URL encoding.
     add("tracked=${tracked.joinToString(",")}")
+    if (device == null && today != null) add("today=${today.from}:${today.minutes}:${today.at}")
   }.joinToString("&")
   return (if (device != null) "/link-device" else "/home") + "?" + query
 }

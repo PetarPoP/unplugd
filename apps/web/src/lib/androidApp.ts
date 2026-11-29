@@ -71,3 +71,73 @@ export function tellAppAboutChallenge(address: string) {
   write([...tracked].join(','))
   window.location.href = challengeUrl(address)
 }
+
+/**
+ * Today's screen time from the app (T32): the app opens Home with
+ * `today=<from>:<minutes>:<at>` after the page asked with
+ * `unplugd://today?from=<from>`. Display only; the oracle never sees it.
+ */
+export interface TodayFromApp {
+  /** Unix seconds the minutes count from: the start of the challenge's current day. */
+  from: number
+  minutes: number
+  /** Unix seconds when the app counted them. */
+  at: number
+}
+
+const TODAY_PARAM = 'today'
+const TODAY_KEY = 'unplugd-app-today'
+const ASKED_KEY = 'unplugd-app-today-asked'
+/** Older minutes are asked for again when Home is shown. */
+export const TODAY_STALE_S = 120
+/** Never ask more often than this, so a lost answer cannot make a loop. */
+const ASK_EVERY_S = 60
+
+export function parseToday(value: string | null): TodayFromApp | null {
+  const parts = value?.split(':').map(Number)
+  if (!parts || parts.length !== 3 || !parts.every((n) => Number.isSafeInteger(n) && n >= 0)) return null
+  const [from, minutes, at] = parts as [number, number, number]
+  return { from, minutes, at }
+}
+
+function readStored(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    // Without storage the page asks again on the next look.
+  }
+}
+
+/** The latest minutes the app sent in this tab, or null. */
+export function todayFromApp(): TodayFromApp | null {
+  const fromUrl = new URLSearchParams(window.location.search).get(TODAY_PARAM)
+  if (fromUrl !== null) store(TODAY_KEY, fromUrl)
+  return parseToday(fromUrl ?? readStored(TODAY_KEY))
+}
+
+/** The minutes used since `from`, if the app sent them for that day start; null otherwise. */
+export function minutesSince(today: TodayFromApp | null, from: number): number | null {
+  return today?.from === from ? today.minutes : null
+}
+
+/** Whether the app's minutes for `from` are recent enough not to ask again. */
+export function isFresh(today: TodayFromApp | null, from: number, nowSec: number): boolean {
+  return today?.from === from && nowSec - today.at <= TODAY_STALE_S
+}
+
+/** Asks the app for the minutes since `from` (it reopens Home with them). Only inside the app, at most once a minute. */
+export function askAppForToday(from: number, nowSec: number) {
+  if (!isInAndroidApp()) return
+  const asked = Number(readStored(ASKED_KEY))
+  if (Number.isFinite(asked) && nowSec - asked < ASK_EVERY_S) return
+  store(ASKED_KEY, String(nowSec))
+  window.location.href = `unplugd://today?${new URLSearchParams({ from: String(from) })}`
+}
